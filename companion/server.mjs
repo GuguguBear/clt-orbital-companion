@@ -30,6 +30,8 @@ const { values } = parseArgs({
     'latency-host': { type: 'string', default: process.env.CLT_COMPANION_LATENCY_HOST ?? 'auto' },
     once: { type: 'boolean', default: false },
     verbose: { type: 'boolean', default: false },
+    'no-controls': { type: 'boolean', default: false },
+    'dry-run-controls': { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
   },
 });
@@ -43,6 +45,8 @@ Usage: node companion/server.mjs [options]
   --interval <ms>           Telemetry cadence, 1000-10000 (default 2000)
   --latency-host <host>     ICMP probe target; "auto" = default gateway, "none" = off
   --once                    Collect one snapshot, print JSON, exit
+  --no-controls             Disable the optional media-control channel
+  --dry-run-controls        Accept media controls without injecting keys (tests)
   --verbose                 Log connections and helper diagnostics
   --help
 
@@ -73,6 +77,9 @@ if (!existsSync(helperPath)) {
   console.error(`Missing telemetry helper: ${helperPath}`);
   process.exit(1);
 }
+const mediaControlPath = resolve(__dirname, 'media-control.ps1');
+const controlsEnabled = !values['no-controls'] && existsSync(mediaControlPath);
+const mediaControlDryRun = values['dry-run-controls'] === true;
 const psExe = existsSync(`${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`)
   ? `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`
   : 'powershell.exe';
@@ -85,6 +92,10 @@ let lastStderr = '';
 let snapshotCount = 0;
 const onceWaiters = [];
 const clients = new Set();
+const MEDIA_CONTROL_ACTIONS = new Set(['prev', 'next', 'playpause', 'volup', 'voldown', 'mute']);
+const mediaControlQueue = [];
+let mediaControlHelper = null;
+let mediaControlBusy = false;
 
 function helloMessage() {
   return JSON.stringify({
@@ -95,7 +106,10 @@ function helloMessage() {
     data: {
       server: 'clt-companion',
       version: VERSION,
-      capabilities: ['host', 'metrics', 'processes', 'network', 'ports', 'activeWindow', 'latency'],
+      capabilities: [
+        'host', 'metrics', 'processes', 'network', 'ports', 'activeWindow', 'latency',
+        ...(controlsEnabled ? ['controls'] : []),
+      ],
       // This minimal daemon does not read notifications, IM, mail or the clipboard.
       eventBuckets: [],
     },
@@ -104,6 +118,87 @@ function helloMessage() {
 
 function snapshotEnvelope(data) {
   return JSON.stringify({ protocol: 'clt-hud', v: 1, type: 'snapshot', ts: Date.now(), data });
+}
+
+function ensureMediaControlHelper() {
+  if (!controlsEnabled || values.once || mediaControlDryRun) return null;
+  if (mediaControlHelper && !mediaControlHelper.killed) return mediaControlHelper;
+  let child;
+  try {
+    child = spawn(psExe, [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+      '-File', mediaControlPath,
+    ], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  } catch (err) {
+    if (values.verbose) console.error(`[companion] failed to start media helper: ${err.message}`);
+    return null;
+  }
+  mediaControlHelper = child;
+  const rl = createInterface({ input: child.stdout });
+  rl.on('line', (line) => {
+    const text = line.trim();
+    if (text !== 'ok' && text !== 'err') return;
+    if (text === 'err' && values.verbose) console.warn('[companion] media control action failed');
+    mediaControlBusy = false;
+    pumpMediaControls();
+  });
+  child.stderr.on('data', (chunk) => {
+    if (values.verbose) process.stderr.write(chunk);
+  });
+  child.on('error', (err) => {
+    if (mediaControlHelper === child) {
+      mediaControlHelper = null;
+      mediaControlBusy = false;
+      mediaControlQueue.length = 0;
+    }
+    if (values.verbose) console.error(`[companion] media helper error: ${err.message}`);
+  });
+  child.on('exit', () => {
+    if (mediaControlHelper === child) {
+      mediaControlHelper = null;
+      mediaControlBusy = false;
+      mediaControlQueue.length = 0;
+    }
+  });
+  return child;
+}
+
+function pumpMediaControls() {
+  if (mediaControlBusy || !mediaControlQueue.length) return;
+  if (!controlsEnabled) {
+    mediaControlQueue.length = 0;
+    return;
+  }
+  const action = mediaControlQueue.shift();
+  mediaControlBusy = true;
+  if (mediaControlDryRun) {
+    if (values.verbose) console.log(`[companion] media control ${action} (dry-run)`);
+    setTimeout(() => {
+      mediaControlBusy = false;
+      pumpMediaControls();
+    }, 20);
+    return;
+  }
+  const proc = ensureMediaControlHelper();
+  if (!proc || !proc.stdin || proc.stdin.destroyed) {
+    mediaControlBusy = false;
+    mediaControlQueue.length = 0;
+    return;
+  }
+  try {
+    proc.stdin.write(action + '\n');
+  } catch {
+    mediaControlBusy = false;
+    mediaControlQueue.length = 0;
+    try { proc.kill(); } catch { /* ignore */ }
+  }
+}
+
+function queueMediaControl(action) {
+  if (!controlsEnabled || !MEDIA_CONTROL_ACTIONS.has(action)) return;
+  if (mediaControlQueue.length >= 8) return;
+  mediaControlQueue.push(action);
+  pumpMediaControls();
 }
 
 function startHelper() {
@@ -148,7 +243,7 @@ function startHelper() {
         console.log(`[companion] telemetry live · ${data.host.hostname} · ${data.host.cpuModel}`);
         const temp = data.metrics.cpuTemp;
         console.log(temp == null
-          ? '[companion] cpu temperature: -- (AMD Ryzen needs an elevated terminal; start the administrator shortcut)'
+          ? '[companion] cpu temperature: -- (AMD Ryzen needs the administrator shortcut)'
           : `[companion] cpu temperature: ${temp.toFixed(1)}°C`);
       }
     }
@@ -178,6 +273,7 @@ function cleanup(code = 0) {
   closing = true;
   if (helperRestartTimer) clearTimeout(helperRestartTimer);
   try { helper?.kill(); } catch { /* ignore */ }
+  try { mediaControlHelper?.kill(); } catch { /* ignore */ }
   for (const ws of clients) {
     try { ws.close(1001, 'companion stopping'); } catch { /* ignore */ }
   }
@@ -206,6 +302,7 @@ if (values.once) {
     console.log(`[companion] WebSocket: ws://127.0.0.1:${port}  (loopback only${token ? ', token required' : ', no token'})`);
     console.log(`[companion] cadence: ${interval} ms · latency probe: ${latencyHost} · Ctrl+C to stop`);
     console.log(`[companion] no data is uploaded; clipboard / notifications are not read by this daemon.`);
+    if (values.verbose) console.log(`[companion] media controls: ${controlsEnabled ? (mediaControlDryRun ? 'dry-run' : 'enabled') : 'disabled'}`);
   });
   wss.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
@@ -236,6 +333,8 @@ if (values.once) {
         const msg = JSON.parse(String(raw));
         if (msg && msg.protocol === 'clt-hud' && msg.type === 'ping') {
           ws.send(JSON.stringify({ protocol: 'clt-hud', v: 1, type: 'pong', ts: Date.now() }));
+        } else if (msg && msg.protocol === 'clt-hud' && msg.v === 1 && msg.type === 'control' && typeof msg.action === 'string') {
+          queueMediaControl(msg.action);
         }
       } catch { /* ignore non-JSON client chatter */ }
     });
@@ -262,6 +361,7 @@ if (values.once) {
   }, 30000);
   wss.on('close', () => clearInterval(heartbeat));
   startHelper();
+  if (controlsEnabled && !mediaControlDryRun) ensureMediaControlHelper();
 }
 
 process.on('SIGINT', () => cleanup(0));

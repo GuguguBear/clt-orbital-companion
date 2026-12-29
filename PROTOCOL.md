@@ -17,13 +17,15 @@
   "data": {
     "server": "clt-companion",
     "version": "1.0.0",
-    "capabilities": ["host", "metrics", "processes", "network", "ports", "activeWindow", "latency"],
+    "capabilities": ["host", "metrics", "processes", "network", "ports", "activeWindow", "latency", "controls"],
     "eventBuckets": []
   }
 }
 ```
 
 `eventBuckets` 为空，表示本伴侣不提供系统通知/IM/邮件/剪贴板事件。客户端应继续把对应事件标为模拟或自行接入适配器。
+
+`capabilities` 中的 `controls` 表示伴侣接受白名单媒体控制指令（见 §2）。使用 `--no-controls` 启动时不会出现 `controls`。
 
 ### `snapshot`
 
@@ -131,13 +133,18 @@
 
 ## 2. 客户端 → 服务端
 
-只处理小型的 `ping`：
+只处理小型的 `ping` 和白名单 `control`：
 
 ```json
 { "protocol": "clt-hud", "v": 1, "type": "ping" }
+{ "protocol": "clt-hud", "v": 1, "type": "control", "action": "next" }
 ```
 
-其他消息会被忽略。所有消息都由服务端做长度上限和 `try/catch` 防御。
+- `control.action` 只能是 `prev`、`next`、`playpause`、`voldown`、`mute`、`volup`。服务端会丢弃未知动作。
+- 控制指令没有 ack；动作是否生效取决于当前 Windows 媒体会话/系统音量设置。
+- 每次最多排队 8 个动作并串行发送；通道可用性以 `hello.data.capabilities` 是否包含 `controls` 为准。
+- `--no-controls` 完全禁用通道；`--dry-run-controls` 仅用于测试，不注入任何键。
+- 其他消息会被忽略。所有消息都由服务端做长度上限和 `try/catch` 防御。
 
 ## 3. 连接与心跳
 
@@ -145,3 +152,4 @@
 - 服务端只绑定 `127.0.0.1`；启动时若端口被占用会报错并退出。
 - 只有 `--token` 非空时才要求 token；token 通过 URL 查询参数传入，不写入日志。
 - 客户端断开/重连不会影响采样器；重连后会立即收到 `hello` 和最新 `snapshot`。
+- token 同样保护 `control` 指令：启用 token 后，没有正确 token 的客户端无法读取数据，也不能触发媒体/音量控制。
