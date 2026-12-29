@@ -1,6 +1,6 @@
 # CLT // ORBITAL — Local Companion
 
-> 本地优先的 Windows 遥测伴侣。它通过回环 WebSocket 把真实系统指标提供给 **CLT // ORBITAL Live HUD**（Wallpaper Engine Web 壁纸）或任何兼容 `clt-hud v1` 的客户端。  
+> 本地优先的 Windows 遥测伴侣。它通过回环 WebSocket 把真实系统指标提供给 **CLT // ORBITAL Live HUD**（Wallpaper Engine Web 壁纸）或任何兼容 `clt-hud v1` 的客户端；可选媒体控制和显式开启的 Windows Toast 通知桥。  
 > 本仓库只包含伴侣组件；壁纸本体不在此仓库中。
 
 A local-only Windows telemetry companion for the **CLT // ORBITAL Live HUD** Wallpaper Engine web wallpaper and compatible `clt-hud v1` WebSocket clients.
@@ -10,15 +10,17 @@ A local-only Windows telemetry companion for the **CLT // ORBITAL Live HUD** Wal
 - **真实本机遥测**：CPU 负载、GPU 负载/显存占用、内存、系统盘容量与磁盘 IO、网络速率、默认网关延迟/抖动、活动端口、Top 进程、前台窗口、电池。
 - **可选真实 CPU 温度**：普通权限下尝试 ACPI 热区；AMD Ryzen ＋已安装的 AMD Ryzen Master SDK 可通过管理员模式读取封装温度。
 - **媒体播放控制**：兼容壁纸的媒体面板可通过伴侣发送上一首、播放/暂停、下一首、音量−、静音、音量+（无需管理员权限）。
+- **可选 Windows 系统通知**：使用 `--notifications` 显式开启后，通过 Windows 通知监听把启动后新到的 Toast 文本送入兼容壁纸的信号流；默认关闭，启动前已有通知不读取。
 - **回环 only**：只监听 `127.0.0.1:17890`，不开放局域网或公网；无云端、无账号、无遥测上传、无自动更新。
 - **可选 token**：需要通过壁纸传入共享 token 时使用 `?token=…`；没有 token 时仅接受本机连接。
-- **明确边界**：不读取系统通知、IM、邮件、剪贴板、键盘输入或屏幕内容；不安装服务或驱动。只有收到白名单控制指令时才发送系统媒体键/音量键。
+- **明确边界**：系统通知默认不读取，仅在 `--notifications` 时读取新到的 Toast；始终不读取 IM、邮件、日历、剪贴板、键盘输入或屏幕内容；不安装服务或驱动。只有收到白名单控制指令时才发送系统媒体键/音量键。
 
 ## 要求
 
 - Windows 10/11。
 - [Node.js](https://nodejs.org/) ≥ 20（实测 Node.js 26）。
 - Windows PowerShell 5.1（Windows 内置）。
+- 使用 `--notifications` 时，还需要当前 Windows 环境允许 `UserNotificationListener`（Toast）访问；不可用时伴侣会记录原因并继续以无通知模式运行。
 - 只有需要 **AMD Ryzen CPU 温度** 时才需要：本机已安装的 AMD Ryzen Master SDK（由 AMD 或主板厂商软件提供；本仓库不分发）。
 
 ## 快速开始
@@ -46,7 +48,15 @@ A local-only Windows telemetry companion for the **CLT // ORBITAL Live HUD** Wal
 
    连接成功后，兼容壁纸媒体面板的上一首、播放/暂停、下一首、音量−、静音、音量+ 会自动启用；未连接伴侣时按钮保持禁用。
 
-5. 要启用 AMD Ryzen CPU 温度，关闭普通窗口，改为：
+5. （可选）启用真实 Windows 通知：关闭普通窗口，改为：
+
+   ```powershell
+   npm start -- --notifications
+   ```
+
+   日志出现 `Windows notifications: live` 后，兼容壁纸会收到启动后新到的 Toast 通知；启动前已有的通知不会重放。需要 Windows 已允许通知访问；如果日志提示不可用，通知保持模拟，其他遥测不受影响。
+
+6. 要启用 AMD Ryzen CPU 温度，关闭普通窗口，改为：
 
    ```powershell
    npm run companion:admin
@@ -75,12 +85,15 @@ npm run once
 | `--once` | false | 打印一帧快照后退出。 |
 | `--no-controls` | false | 禁用媒体控制通道：不通告 `controls` 能力，不启动媒体 helper，壁纸端按钮禁用。 |
 | `--dry-run-controls` | false | 仅测试用：接受控制指令并记录日志，但不注入任何键。 |
+| `--notifications` | false | 显式启用 Windows Toast 通知桥：只转发启动后新到的 Toast（应用名、标题、正文）；启动前已有通知仅用于身份去重，不读取正文。默认关闭。 |
+| `--notifications-test` | false | 仅测试用：不通告/读取真实 Windows 通知，只在客户端发送 `test-notification` 时生成合成通知事件。普通使用不要带此参数。 |
 | `--verbose` | false | 输出连接/断开与 helper 诊断信息。 |
 | `--help` | — | 显示帮助。 |
 
 ```powershell
 npm start -- --port 17890 --interval 3000 --latency-host none --verbose
 npm start -- --token "use-a-long-random-token"
+npm start -- --notifications
 node companion/server.mjs --help
 ```
 
@@ -115,19 +128,33 @@ Wallpaper Engine 的 Web 媒体集成只提供只读监听（标题/艺术家/�
 - 音量按钮使用系统音量键，步进由 Windows 决定；本工具不读取或显示当前音量，也不提供进度拖动。部分播放器、远程桌面/锁屏会话或禁用媒体键的环境可能不响应系统媒体键。
 - 启用 token 后，控制指令同样要求认证；请只允许可信的本机客户端连接。
 
+## Windows 系统通知（可选）
+
+Windows 通知读取是**显式 opt-in**；默认 `npm start` 不读取通知。
+
+- 启用：`npm start -- --notifications`。该功能使用 Windows 的 `UserNotificationListener`（Toast 类型），普通权限即可查询/请求系统授权，不需要管理员权限。
+- 启动时已有的通知：`notifications.ps1` 只读取它们的应用 ID / 通知 ID / 创建时间作为基线，用于避免重放；**不会读取标题或正文**。
+- 运行期间的新通知：约每秒轮询当前操作中心，提取应用显示名和 Toast 文本（第一个文本为标题、其余用 ` · ` 连接为正文），以 `events` 消息中的 `notification` 桶发给兼容客户端。图片、按钮、输入框等非文本内容不会提取；无文本 Toast 会被跳过。
+- 能力发布：通知 helper 就绪后，服务端会将 `hello.data.eventBuckets` 更新为 `["notification"]`、在 `capabilities` 中通告 `notifications`，并向已连接客户端重新发送 `hello`。权限被拒、接口不可用或 helper 退出时，服务端不会再通告该桶，遥测和其他功能继续运行。
+- 兼容壁纸端会清除旧的同桶模拟通知，再把真实通知标为「宿主」来源；事件面板来源变为「混合」，其他消息桶仍为模拟。若客户端自行接入，请确保同样处理来源标注。
+- 范围限制：只处理启动后新出现、仍在操作中心的 Toast；启动前已有、已关闭/清除、helper 重启期间错过或仅原地更新且身份未变的通知不保证出现。只支持 Toast 类型，不读取 IM/邮件/日历/剪贴板。
+- 隐私：通知正文只经本机回环发出，不写磁盘、不发外网、默认不打印到终端（`--verbose` 也不打印正文）。通知文本可能包含验证码、姓名、地址等敏感信息；兼容壁纸应开启脱敏和黑名单。默认应用黑名单只覆盖少数密码管理器，请按需要调整。
+- 权限排查：若日志显示 `Windows notifications unavailable (access-denied/access-unspecified/winrt-unavailable)`，通知不会被读取；请检查 Windows 通知权限/当前会话是否支持该 WinRT API 后重启伴侣。`--notifications-test` 仅供自动化测试，不读取真实通知。
+
 ## 隐私与安全
 
 - 只用回环 WebSocket，没有账号系统、分析统计、崩溃报告或自动下载。
-- 不读取通知、IM、邮件、剪贴板、键盘、屏幕或文件内容。
+- 默认不读取通知；仅显式 `--notifications` 时读取启动后新到的 Windows Toast 文本（启动前已有通知只用于身份去重）。不读取 IM、邮件、日历、剪贴板、键盘、屏幕或文件内容。
 - 不监听键盘；媒体控制只在收到壁纸的白名单动作时注入系统媒体键/音量键，`--no-controls` 可完全关闭。
 - 不写入遥测历史；不安装服务/驱动/开机启动项。
+- 通知 helper 不保存通知正文；内存中最多保留 512 个已见通知身份用于去重，退出即清空。窗口/通知文本会发送到本机回环客户端，请使用兼容壁纸的脱敏/隐私模式。
 - **窗口标题和应用名可能包含敏感信息**，它们会发送到本机回环客户端。请使用兼容壁纸的脱敏/隐私模式；不要把含本机信息的 `npm run once` 输出发到公开 Issue。
 - 可选 token 通过回环 URL 查询参数传递，默认不写入日志。不需要 token 时请勿在不可信的本机环境中开放其他端口转发。
 - 完整的采集清单、管理员模式风险和仓库隐私约定见 [`PRIVACY.md`](PRIVACY.md)。
 
 ## 客户端协议
 
-WebSocket 消息为 UTF-8 JSON，协议名 `clt-hud`、版本 `1`。服务端会在连接时发送 `hello` 与最近一次 `snapshot`，默认每 2000 ms 推送一次快照；支持 `ping`/`pong` 和白名单 `control` 动作。控制能力通过 `hello.data.capabilities` 中的 `controls` 通告。字段、示例与限制见 [`PROTOCOL.md`](PROTOCOL.md)。
+WebSocket 消息为 UTF-8 JSON，协议名 `clt-hud`、版本 `1`。服务端会在连接时发送 `hello` 与最近一次 `snapshot`，默认每 2000 ms 推送一次快照；支持 `ping`/`pong` 和白名单 `control` 动作。控制能力通过 `hello.data.capabilities` 中的 `controls` 通告；通知桥就绪后会重新发送携带 `notifications` 能力与 `eventBuckets:["notification"]` 的 `hello`，并通过 `events` 消息推送通知事件。字段、示例与限制见 [`PROTOCOL.md`](PROTOCOL.md)。
 
 本仓库只实现采集端。壁纸端应自行执行字段钳制、HTML 转义以及隐私脱敏——伴侣传来的文本不等于可以直接信任的 HTML。
 
@@ -137,7 +164,7 @@ WebSocket 消息为 UTF-8 JSON，协议名 `clt-hud`、版本 `1`。服务端会
 npm test
 ```
 
-测试仅在 Windows 上运行：通过 Windows PowerShell 解析 AMD CLI 输出样例并检查使用 `GetPMTableData`；同时以 `-DryRun` 检查媒体控制 helper 的六动作白名单。测试不会启动 AMD CLI、不会触发 UAC、不会读取真实温度，也不会注入任何媒体/音量键。
+测试仅在 Windows 上运行：通过 Windows PowerShell 解析 AMD CLI 输出样例并检查使用 `GetPMTableData`；以 `-DryRun` 检查媒体控制 helper 的六动作白名单；以 `-SelfTest` 检查通知 helper 的事件形状、文本清理与长度边界。测试不会启动 AMD CLI、不会触发 UAC、不会读取真实温度、不会读取真实通知，也不会注入任何媒体/音量键。
 
 ## 目录结构
 
@@ -148,10 +175,12 @@ npm test
 │  ├─ telemetry.ps1       常驻 PowerShell 采样器
 │  ├─ amd-temp.ps1        可选的 AMD Ryzen Master SDK 温度桥
 │  ├─ media-control.ps1   媒体/音量键控制 helper
+│  ├─ notifications.ps1   可选的 Windows Toast 通知桥（--notifications）
 │  └─ start-elevated.ps1  UAC 启动器
 ├─ tests/
 │  ├─ amd-temp.test.mjs   温度输出解析测试
-│  └─ media-control.test.mjs 媒体控制白名单 dry-run 测试
+│  ├─ media-control.test.mjs 媒体控制白名单 dry-run 测试
+│  └─ notifications.test.mjs 通知 helper 自测
 ├─ start-companion.cmd    普通权限启动
 ├─ start-companion-admin.cmd 管理员温度模式启动
 ├─ package.json
@@ -166,9 +195,10 @@ npm test
 2. Download this repository and run `npm install`.
 3. Double-click `start-companion.cmd` (or run `npm start`). Keep the window open.
 4. Enable the local companion in a compatible wallpaper; the default endpoint is `ws://127.0.0.1:17890`.
-5. For AMD Ryzen CPU temperature, close the normal companion and run `start-companion-admin.cmd` as administrator through the UAC prompt. GPU temperature and CPU frequency are not collected.
+5. (Optional) Enable Windows toast notifications with `npm start -- --notifications`. Notifications already present at startup are ignored; access must be allowed by Windows. If the log reports notifications as unavailable, telemetry still works and the event feed stays simulated.
+6. For AMD Ryzen CPU temperature, close the normal companion and run `start-companion-admin.cmd` as administrator through the UAC prompt. GPU temperature and CPU frequency are not collected.
 
-When connected, compatible wallpapers can use the companion to send previous/next, play/pause, volume down/up and mute actions as Windows media/volume keys. Use `--no-controls` to disable this channel completely. The companion binds to `127.0.0.1` only. It does not read notifications, messages, mail, clipboard, keyboard input or screen contents. See [PRIVACY.md](PRIVACY.md) and [PROTOCOL.md](PROTOCOL.md).
+When connected, compatible wallpapers can use the companion to send previous/next, play/pause, volume down/up and mute actions as Windows media/volume keys. Use `--no-controls` to disable this channel completely. Notifications are off by default; with explicit `--notifications`, only newly arriving Windows toast notifications are read after startup. Messages, mail, calendar and clipboard are never read. The companion binds to `127.0.0.1` only. See [PRIVACY.md](PRIVACY.md) and [PROTOCOL.md](PROTOCOL.md).
 
 ## 许可与声明
 

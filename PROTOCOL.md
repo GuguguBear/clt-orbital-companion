@@ -17,15 +17,15 @@
   "data": {
     "server": "clt-companion",
     "version": "1.0.0",
-    "capabilities": ["host", "metrics", "processes", "network", "ports", "activeWindow", "latency", "controls"],
-    "eventBuckets": []
+    "capabilities": ["host", "metrics", "processes", "network", "ports", "activeWindow", "latency", "controls", "notifications"],
+    "eventBuckets": ["notification"]
   }
 }
 ```
 
-`eventBuckets` 为空，表示本伴侣不提供系统通知/IM/邮件/剪贴板事件。客户端应继续把对应事件标为模拟或自行接入适配器。
+`eventBuckets` 列出本进程当前实际提供的事件桶。默认（未使用 `--notifications`）为空；使用 `--notifications` 且 Windows 通知访问可用时为 `["notification"]`，IM/邮件/剪贴板始终不会出现。
 
-`capabilities` 中的 `controls` 表示伴侣接受白名单媒体控制指令（见 §2）。使用 `--no-controls` 启动时不会出现 `controls`。
+`capabilities` 中的 `notifications` 表示通知桥已就绪。通知 helper 稍后就绪、失效或重启时，服务端会向已连接客户端**再次发送 `hello`**；客户端应以最新的 `eventBuckets` 为准，并在停止模拟某个已覆盖桶时清理该桶的旧模拟事件。`controls` 表示伴侣接受白名单媒体控制指令（见 §2）；`--no-controls` 时不出现。
 
 ### `snapshot`
 
@@ -113,9 +113,9 @@
 { "protocol": "clt-hud", "v": 1, "type": "pong", "ts": 1798520000000 }
 ```
 
-### `events`（未启用）
+### `events`
 
-协议为未来适配器预留了事件消息类型：
+通知桥就绪时，服务端会为新出现的 Windows Toast 通知推送 `events`；没有新通知时不发送：
 
 ```json
 {
@@ -124,12 +124,13 @@
   "type": "events",
   "ts": 1798520000000,
   "data": [
-    { "id": "host-1", "ts": 1798520000000, "bucket": "security", "app": "Companion", "title": "示例", "body": "示例", "severity": "notice" }
+    { "id": "win-1a2b3c4d5e-12345-1798520000000", "ts": 1798520000000,
+      "bucket": "notification", "app": "Example App", "title": "示例标题", "body": "示例正文", "severity": "info" }
   ]
 }
 ```
 
-本仓库的 v1 不产生此类消息。`eventBuckets` 当前为空；不要假设通知、IM、邮件或剪贴板内容来自真实系统。
+当前仅产生 `notification` 桶的真实 Toast 事件（`--notifications` 时）。不要假设 IM、邮件、日历或剪贴板内容来自真实系统；这些桶没有事件适配器。仅凭 `hello` 中的声明不足以信任事件——客户端仍需自行做字段钳制、脱敏和 HTML 转义。通知 helper 默认忽略启动前已有的 Toast，只转发启动后新出现且仍在操作中心的 Toast 文本。
 
 ## 2. 客户端 → 服务端
 
@@ -145,6 +146,7 @@
 - 每次最多排队 8 个动作并串行发送；通道可用性以 `hello.data.capabilities` 是否包含 `controls` 为准。
 - `--no-controls` 完全禁用通道；`--dry-run-controls` 仅用于测试，不注入任何键。
 - 其他消息会被忽略。所有消息都由服务端做长度上限和 `try/catch` 防御。
+- `--notifications-test` 仅供自动化测试；在此模式下，带有效 token 的客户端可发送 `test-notification` 消息以生成合成通知事件，普通运行不启用。
 
 ## 3. 连接与心跳
 

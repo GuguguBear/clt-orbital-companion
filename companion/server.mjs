@@ -6,10 +6,13 @@
  * - Spawns one persistent Windows PowerShell helper that samples real telemetry
  *   with staggered Windows performance counters (CPU, GPU, memory, disk, NIC,
  *   ports, processes, foreground window).
+ * - With explicit --notifications, spawns an additional opt-in helper that
+ *   forwards newly arrived Windows toast notifications as clt-hud events.
  * - Pushes snapshots using the clt-hud v1 protocol. No cloud, no accounts.
  *
  * The wallpaper itself stays 100% static front-end; this daemon is separate and
- * optional. Clipboard / OS notifications are not read by this minimal daemon.
+ * optional. Clipboard is never read. Notifications are off unless explicitly
+ * requested with --notifications.
  */
 import { WebSocketServer, WebSocket } from 'ws';
 import { spawn } from 'node:child_process';
@@ -32,6 +35,8 @@ const { values } = parseArgs({
     verbose: { type: 'boolean', default: false },
     'no-controls': { type: 'boolean', default: false },
     'dry-run-controls': { type: 'boolean', default: false },
+    notifications: { type: 'boolean', default: false },
+    'notifications-test': { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
   },
 });
@@ -47,11 +52,15 @@ Usage: node companion/server.mjs [options]
   --once                    Collect one snapshot, print JSON, exit
   --no-controls             Disable the optional media-control channel
   --dry-run-controls        Accept media controls without injecting keys (tests)
+  --notifications           Read new Windows toast notifications (opt-in; default off)
+  --notifications-test      Test only: synthetic notification events, no Windows access
   --verbose                 Log connections and helper diagnostics
   --help
 
 Security: binds 127.0.0.1 only. No data leaves this computer except an optional
-ICMP ping to the target above (the default "auto" target is your local gateway).`);
+ICMP ping to the target above (the default "auto" target is your local gateway).
+Notifications are read only after explicit opt-in; toasts present at startup are
+ignored, and clipboard contents are never read.`);
   process.exit(0);
 }
 
@@ -80,6 +89,11 @@ if (!existsSync(helperPath)) {
 const mediaControlPath = resolve(__dirname, 'media-control.ps1');
 const controlsEnabled = !values['no-controls'] && existsSync(mediaControlPath);
 const mediaControlDryRun = values['dry-run-controls'] === true;
+const notificationsPath = resolve(__dirname, 'notifications.ps1');
+const notificationsTest = values['notifications-test'] === true;
+const notificationsRequested = values.notifications === true || notificationsTest;
+const notificationsHelperPresent = existsSync(notificationsPath);
+const notificationsEnabled = notificationsRequested && !values.once && (notificationsTest || notificationsHelperPresent);
 const psExe = existsSync(`${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`)
   ? `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`
   : 'powershell.exe';
@@ -96,6 +110,11 @@ const MEDIA_CONTROL_ACTIONS = new Set(['prev', 'next', 'playpause', 'volup', 'vo
 const mediaControlQueue = [];
 let mediaControlHelper = null;
 let mediaControlBusy = false;
+let notificationsHelper = null;
+let notificationsRestartTimer = null;
+let notificationsReady = notificationsEnabled && notificationsTest;
+let notificationsBlocked = false;
+let notificationTestSeq = 0;
 
 function helloMessage() {
   return JSON.stringify({
@@ -109,15 +128,69 @@ function helloMessage() {
       capabilities: [
         'host', 'metrics', 'processes', 'network', 'ports', 'activeWindow', 'latency',
         ...(controlsEnabled ? ['controls'] : []),
+        ...(notificationsReady ? ['notifications'] : []),
       ],
-      // This minimal daemon does not read notifications, IM, mail or the clipboard.
-      eventBuckets: [],
+      // Only optionally enabled sources are advertised; IM, mail and clipboard are never read.
+      eventBuckets: notificationsReady ? ['notification'] : [],
     },
   });
 }
 
 function snapshotEnvelope(data) {
   return JSON.stringify({ protocol: 'clt-hud', v: 1, type: 'snapshot', ts: Date.now(), data });
+}
+
+function eventsEnvelope(data) {
+  return JSON.stringify({ protocol: 'clt-hud', v: 1, type: 'events', ts: Date.now(), data });
+}
+
+function cleanEventText(value, max) {
+  return typeof value === 'string'
+    ? value.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
+    : '';
+}
+
+/**
+ * Normalize notification-only events before forwarding. Content is never logged.
+ * The wallpaper still applies its own privacy masking and size limits.
+ */
+function forwardNotificationEvents(rawEvents) {
+  if (!Array.isArray(rawEvents) || !rawEvents.length) return;
+  const data = [];
+  for (const raw of rawEvents.slice(0, 32)) {
+    if (!raw || typeof raw !== 'object' || raw.bucket !== 'notification') continue;
+    const app = cleanEventText(raw.app, 80) || 'Windows';
+    const title = cleanEventText(raw.title, 240);
+    const body = cleanEventText(raw.body, 600);
+    if (!title && !body) continue;
+    const ts = Number.isFinite(Number(raw.ts)) ? Number(raw.ts) : Date.now();
+    const id = cleanEventText(raw.id, 64) || `win-${ts.toString(36)}-${data.length}`;
+    data.push({
+      id,
+      ts,
+      bucket: 'notification',
+      app,
+      title: title || 'Windows notification',
+      body,
+      severity: 'info',
+    });
+  }
+  if (!data.length) return;
+  const payload = eventsEnvelope(data);
+  for (const ws of clients) {
+    if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 300_000) {
+      try { ws.send(payload); } catch { /* close handler cleans up */ }
+    }
+  }
+}
+
+function broadcastHello() {
+  const payload = helloMessage();
+  for (const ws of clients) {
+    if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 300_000) {
+      try { ws.send(payload); } catch { /* close handler cleans up */ }
+    }
+  }
 }
 
 function ensureMediaControlHelper() {
@@ -201,6 +274,86 @@ function queueMediaControl(action) {
   pumpMediaControls();
 }
 
+function scheduleNotificationsRestart() {
+  if (!notificationsEnabled || notificationsTest || notificationsBlocked || closing) return;
+  if (notificationsRestartTimer) return;
+  notificationsRestartTimer = setTimeout(() => {
+    notificationsRestartTimer = null;
+    startNotificationsHelper();
+  }, 2000);
+}
+
+function setNotificationsReady(ready) {
+  if (notificationsReady === ready) return;
+  notificationsReady = ready;
+  broadcastHello();
+}
+
+function startNotificationsHelper() {
+  if (!notificationsEnabled || notificationsTest || notificationsBlocked || closing) return;
+  if (notificationsHelper && !notificationsHelper.killed) return;
+  let child;
+  try {
+    child = spawn(psExe, [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+      '-File', notificationsPath, '-IntervalMs', '1000',
+    ], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (err) {
+    if (values.verbose) console.error(`[companion] failed to start notifications helper: ${err.message}`);
+    scheduleNotificationsRestart();
+    return;
+  }
+  notificationsHelper = child;
+  let notificationsStderr = '';
+  const rl = createInterface({ input: child.stdout });
+  rl.on('line', (line) => {
+    const text = line.trim();
+    if (!text.startsWith('{')) return;
+    let msg;
+    try {
+      msg = JSON.parse(text);
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'ready') {
+      notificationsBlocked = false;
+      if (!notificationsReady) {
+        notificationsReady = true;
+        broadcastHello();
+        console.log('[companion] Windows notifications: live (new toasts only; existing ignored)');
+      }
+    } else if (msg.type === 'events') {
+      forwardNotificationEvents(msg.data);
+    } else if (msg.type === 'unavailable') {
+      notificationsBlocked = true;
+      const reason = cleanEventText(msg.reason, 80) || 'unavailable';
+      setNotificationsReady(false);
+      console.warn(`[companion] Windows notifications unavailable (${reason}); restart after granting access`);
+    }
+  });
+  child.stderr.on('data', (chunk) => {
+    notificationsStderr = (notificationsStderr + chunk.toString('utf8')).slice(-2000);
+    if (values.verbose) process.stderr.write(chunk);
+  });
+  child.on('error', (err) => {
+    if (notificationsHelper === child) notificationsHelper = null;
+    if (values.verbose) console.error(`[companion] notifications helper error: ${err.message}`);
+    scheduleNotificationsRestart();
+  });
+  child.on('exit', (code) => {
+    if (notificationsHelper === child) notificationsHelper = null;
+    if (closing) return;
+    if (notificationsReady) {
+      setNotificationsReady(false);
+      console.warn('[companion] Windows notifications disconnected; retrying');
+    }
+    if (notificationsBlocked) return;
+    if (values.verbose) console.error(`[companion] notifications helper exited (code ${code})${notificationsStderr ? `; ${notificationsStderr.slice(-400)}` : ''}`);
+    scheduleNotificationsRestart();
+  });
+}
+
 function startHelper() {
   if (closing) return;
   const args = [
@@ -272,8 +425,10 @@ function cleanup(code = 0) {
   if (closing) return;
   closing = true;
   if (helperRestartTimer) clearTimeout(helperRestartTimer);
+  if (notificationsRestartTimer) clearTimeout(notificationsRestartTimer);
   try { helper?.kill(); } catch { /* ignore */ }
   try { mediaControlHelper?.kill(); } catch { /* ignore */ }
+  try { notificationsHelper?.kill(); } catch { /* ignore */ }
   for (const ws of clients) {
     try { ws.close(1001, 'companion stopping'); } catch { /* ignore */ }
   }
@@ -301,7 +456,19 @@ if (values.once) {
     console.log(`[companion] CLT // ORBITAL Companion ${VERSION}`);
     console.log(`[companion] WebSocket: ws://127.0.0.1:${port}  (loopback only${token ? ', token required' : ', no token'})`);
     console.log(`[companion] cadence: ${interval} ms · latency probe: ${latencyHost} · Ctrl+C to stop`);
-    console.log(`[companion] no data is uploaded; clipboard / notifications are not read by this daemon.`);
+    console.log('[companion] no data is uploaded; clipboard is never read. Notifications are off unless --notifications is used.');
+    if (notificationsRequested && !notificationsTest && !notificationsHelperPresent) {
+      console.error(`[companion] notifications helper missing: ${notificationsPath}; notifications disabled.`);
+    }
+    if (notificationsTest) {
+      console.log('[companion] Windows notifications: test mode (synthetic events only; no Windows access)');
+    } else if (!notificationsRequested) {
+      console.log('[companion] Windows notifications: off (opt-in with --notifications)');
+    } else if (notificationsEnabled) {
+      console.log('[companion] Windows notifications: starting (existing toasts will be ignored)');
+    } else {
+      console.log('[companion] Windows notifications: unavailable');
+    }
     if (values.verbose) console.log(`[companion] media controls: ${controlsEnabled ? (mediaControlDryRun ? 'dry-run' : 'enabled') : 'disabled'}`);
   });
   wss.on('error', (err) => {
@@ -335,6 +502,17 @@ if (values.once) {
           ws.send(JSON.stringify({ protocol: 'clt-hud', v: 1, type: 'pong', ts: Date.now() }));
         } else if (msg && msg.protocol === 'clt-hud' && msg.v === 1 && msg.type === 'control' && typeof msg.action === 'string') {
           queueMediaControl(msg.action);
+        } else if (notificationsTest && msg && msg.protocol === 'clt-hud' && msg.v === 1 && msg.type === 'test-notification') {
+          const ts = Date.now();
+          forwardNotificationEvents([{
+            id: `test-${ts.toString(36)}-${notificationTestSeq++}`,
+            ts,
+            bucket: 'notification',
+            app: cleanEventText(msg.app, 80) || 'CLT E2E',
+            title: cleanEventText(msg.title, 240) || 'Test notification',
+            body: cleanEventText(msg.body, 600),
+            severity: 'info',
+          }]);
         }
       } catch { /* ignore non-JSON client chatter */ }
     });
@@ -362,6 +540,7 @@ if (values.once) {
   wss.on('close', () => clearInterval(heartbeat));
   startHelper();
   if (controlsEnabled && !mediaControlDryRun) ensureMediaControlHelper();
+  if (notificationsEnabled && !notificationsTest) startNotificationsHelper();
 }
 
 process.on('SIGINT', () => cleanup(0));
