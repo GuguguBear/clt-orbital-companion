@@ -1,0 +1,147 @@
+# `clt-hud v1` 协议（伴侣端）
+
+默认端点：`ws://127.0.0.1:17890`；如启用 token，则使用 `ws://127.0.0.1:17890/?token=<token>`。所有消息都是 UTF-8 JSON 文本帧。
+
+## 1. 服务端 → 客户端
+
+### `hello`
+
+客户端连接后立即收到：
+
+```json
+{
+  "protocol": "clt-hud",
+  "v": 1,
+  "type": "hello",
+  "ts": 1798520000000,
+  "data": {
+    "server": "clt-companion",
+    "version": "1.0.0",
+    "capabilities": ["host", "metrics", "processes", "network", "ports", "activeWindow", "latency"],
+    "eventBuckets": []
+  }
+}
+```
+
+`eventBuckets` 为空，表示本伴侣不提供系统通知/IM/邮件/剪贴板事件。客户端应继续把对应事件标为模拟或自行接入适配器。
+
+### `snapshot`
+
+随后立即发送最近一次快照（如果已有），之后默认每 2000 ms 推送：
+
+```json
+{
+  "protocol": "clt-hud",
+  "v": 1,
+  "type": "snapshot",
+  "ts": 1798520000000,
+  "data": {
+    "ts": 1798520000000,
+    "source": "live",
+    "host": {
+      "hostname": "WORKSTATION",
+      "os": "Windows 11 Pro 10.0",
+      "arch": "AMD64",
+      "uptimeSec": 123456,
+      "cpuModel": "Example CPU",
+      "cores": 8,
+      "threads": 16,
+      "totalMemBytes": 34359738368,
+      "gpuModel": "Example GPU",
+      "gpuMemBytes": 8589934592,
+      "diskLabel": "C:",
+      "account": "user",
+      "ip": "192.0.2.10"
+    },
+    "metrics": {
+      "cpuLoad": 12.5,
+      "cpuTemp": null,
+      "cpuFreqGhz": null,
+      "gpuLoad": 30,
+      "gpuTemp": null,
+      "gpuVramUsedPct": 42.5,
+      "memUsedPct": 51.2,
+      "memUsedBytes": 18360985190,
+      "memTotalBytes": 34359738368,
+      "diskUsedPct": 43.4,
+      "diskUsedBytes": 487794950144,
+      "diskTotalBytes": 1024209543168,
+      "diskReadBps": 0,
+      "diskWriteBps": 12345,
+      "netDownBps": 12345,
+      "netUpBps": 2345,
+      "netLatencyMs": 2,
+      "netJitterMs": 1,
+      "batteryPct": null,
+      "processCount": 200,
+      "portCount": 120
+    },
+    "processes": [
+      { "pid": 1234, "name": "example", "cpu": 2.5, "memPct": 1.2, "memMb": 384.5 }
+    ],
+    "network": {
+      "iface": "Ethernet - Example Adapter",
+      "mode": "direct",
+      "detail": "192.0.2.1",
+      "ports": [
+        { "port": 443, "proto": "TCP", "count": 2 }
+      ]
+    },
+    "activeWindow": {
+      "app": "example",
+      "title": "Example Window"
+    }
+  }
+}
+```
+
+约定：
+
+- `processes`、`network.ports` 均有数量上限；`count` 是同一 `proto:port` 的聚合计数。
+- `cpuTemp`、`gpuTemp`、`cpuFreqGhz`、`batteryPct`、`netLatencyMs`、`netJitterMs` 等可能为 `null`。
+- 采样节拍是错开的：CPU/内存每拍；GPU/延迟每 2 拍；磁盘/进程每 3 拍；端口每 6 拍；路由/系统盘每 20 拍。因此同一快照内不同字段可能有不同的最近更新时间。
+- `data.activeWindow` 可能为 `null`。
+- 壁纸/客户端必须对长度、范围、HTML 转义和隐私脱敏做自己的防御性处理。不要将字段直接拼入 HTML。
+
+### `pong`
+
+收到应用层 ping 后返回：
+
+```json
+{ "protocol": "clt-hud", "v": 1, "type": "pong", "ts": 1798520000000 }
+```
+
+### `events`（未启用）
+
+协议为未来适配器预留了事件消息类型：
+
+```json
+{
+  "protocol": "clt-hud",
+  "v": 1,
+  "type": "events",
+  "ts": 1798520000000,
+  "data": [
+    { "id": "host-1", "ts": 1798520000000, "bucket": "security", "app": "Companion", "title": "示例", "body": "示例", "severity": "notice" }
+  ]
+}
+```
+
+本仓库的 v1 不产生此类消息。`eventBuckets` 当前为空；不要假设通知、IM、邮件或剪贴板内容来自真实系统。
+
+## 2. 客户端 → 服务端
+
+只处理小型的 `ping`：
+
+```json
+{ "protocol": "clt-hud", "v": 1, "type": "ping" }
+```
+
+其他消息会被忽略。所有消息都由服务端做长度上限和 `try/catch` 防御。
+
+## 3. 连接与心跳
+
+- 使用标准 WebSocket；服务端每 30 秒发送一次 WebSocket ping，不回应 pong 的连接会被断开。
+- 服务端只绑定 `127.0.0.1`；启动时若端口被占用会报错并退出。
+- 只有 `--token` 非空时才要求 token；token 通过 URL 查询参数传入，不写入日志。
+- 客户端断开/重连不会影响采样器；重连后会立即收到 `hello` 和最新 `snapshot`。

@@ -1,0 +1,21 @@
+{
+  "name": "clt-orbital-companion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local-only Windows telemetry companion for the CLT // ORBITAL Live HUD wallpaper and compatible clt-hud v1 WebSocket clients.",
+  "type": "module",
+  "license": "MIT",
+  "author": "CLT // ORBITAL contributors",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node companion/server.mjs",
+    "once": "node companion/server.mjs --once",
+    "companion:admin": "powershell -NoProfile -ExecutionPolicy Bypass -File companion/start-elevated.ps1",
+    "test": "node --test tests/amd-temp.test.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}
