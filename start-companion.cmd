@@ -12,10 +12,22 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-title CLT // ORBITAL - Local Companion
-echo [CLT] Starting the local companion at ws://127.0.0.1:17890
-echo       Enable "Connect to local companion" in the wallpaper's settings.
-echo       Keep this window open. Close it or press Ctrl+C to stop.
-echo       AMD Ryzen CPU temperature requires start-companion-admin.cmd.
-node companion\server.mjs
-pause
+title CLT // ORBITAL - Full Local Companion launcher
+echo ============================================================
+echo  CLT // ORBITAL - FULL local companion
+echo.
+echo  One launcher, all current companion features:
+echo    - real Windows telemetry
+echo    - CPU temperature attempt (administrator / AMD Ryzen SDK)
+echo    - new Windows toast notifications
+echo    - media/volume controls
+echo    - protected process termination (token required)
+echo    - on-demand network diagnostics (token required)
+echo.
+echo  Windows will show a UAC prompt. Approve it to continue.
+echo  The companion binds only to 127.0.0.1:17890 and prints the
+echo  shared token inside the elevated window for the wallpaper setup.
+echo  Keep that window open; close it or press Ctrl+C to stop.
+echo ============================================================
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0companion\start-elevated.ps1"
+if errorlevel 1 pause

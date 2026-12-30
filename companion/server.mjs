@@ -828,7 +828,7 @@ function startHelper() {
         console.log(`[companion] telemetry live · ${data.host.hostname} · ${data.host.cpuModel}`);
         const temp = data.metrics.cpuTemp;
         console.log(temp == null
-          ? '[companion] cpu temperature: -- (AMD Ryzen needs the administrator shortcut)'
+    ? '[companion] cpu temperature: -- (AMD Ryzen temperature needs the full launcher / administrator mode)'
           : `[companion] cpu temperature: ${temp.toFixed(1)}°C`);
       }
     }
@@ -908,7 +908,7 @@ if (values.once) {
     if (processControlsRequested && !processControlsHelperPresent) {
       console.error(`[companion] process-control helper missing: ${processControlPath}; process controls disabled.`);
     } else if (processControlsRequested && !token) {
-      console.error('[companion] process controls need a shared secret: add --token <secret> (start-companion-process.cmd generates one automatically); process controls disabled.');
+  console.error('[companion] process controls need a shared secret: add --token <secret> (start-companion.cmd generates one automatically); process controls disabled.');
     }
     const processStatus = processControlsEnabled
       ? `enabled${processControlDryRun ? ' (dry-run)' : ''} · token + allowed origin required`

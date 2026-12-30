@@ -12,7 +12,7 @@
   "scripts": {
     "start": "node companion/server.mjs",
     "once": "node companion/server.mjs --once",
-    "companion:admin": "powershell -NoProfile -ExecutionPolicy Bypass -File companion/start-elevated.ps1",
+    "companion:full": "powershell -NoProfile -ExecutionPolicy Bypass -File companion/start-elevated.ps1",
     "test": "node --test tests/amd-temp.test.mjs tests/media-control.test.mjs tests/notifications.test.mjs tests/process-control.test.mjs tests/net-probe.test.mjs"
   },
   "dependencies": {

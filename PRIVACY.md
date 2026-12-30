@@ -43,7 +43,7 @@
 - 不写注册表、不安装 Windows 服务、不创建开机启动项或计划任务。
 - 普通运行时只写 Node 依赖目录。
 - 通知桥不保存通知正文、不写通知历史；通知 helper 的内存中最多保留 512 个已见通知身份用于去重，进程退出即清空。
-- 进程控制启动快捷方式会在仓库根目录读取/生成 `.clt-process-token`（随机 token，供兼容壁纸与伴侣认证匹配）；该文件已被 `.gitignore` 忽略。不要提交、公开或分享它。未使用进程控制时不会创建该文件。
+- 完整功能启动器 `start-companion.cmd` 会在仓库根目录读取/生成 `.clt-process-token`（随机 token，供兼容壁纸与伴侣认证匹配）；该文件已被 `.gitignore` 忽略。不要提交、公开或分享它。只使用手动基础 `npm start` 且未指定 `--token` 时不会创建该文件。
 - 管理员温度模式调用 AMD CLI 时，会在当前用户的临时目录创建两个临时文件用于捕获 CLI 的 stdout/stderr，读取后立即删除；不会保留传感器历史。
 - 本项目不会自动修改 AMD SDK、驱动或 Windows 电源/游戏/隐私设置。
 
@@ -63,13 +63,13 @@
 
 ## 7. 可选进程结束
 
-- 进程结束是显式 opt-in：必须同时使用 `--allow-process-control` 与非空 `--token`。`start-companion-process.cmd` 会自动读取/生成 `.clt-process-token` 并打印 token；把相同值填入兼容壁纸的 `companion_token`。
+- 进程结束是显式 opt-in：必须同时使用 `--allow-process-control` 与非空 `--token`。唯一推荐启动器 `start-companion.cmd` 会以管理员权限一次开启完整功能，并自动读取/生成 `.clt-process-token` 后打印 token；把相同值填入兼容壁纸的 `companion_token`。
 - 非空 token 时所有 WebSocket 客户端都必须通过 `?token=` 校验。服务端另外检查浏览器 `Origin`，只允许本地壁纸（通常 `Origin: null`）或无 Origin 的本机客户端、回环开发地址；但 `file://` 与沙盒 iframe 都可能发送 `null`，因此 token 才是强制认证层。
 - `process-control.ps1` 是独立 PowerShell helper，仅在收到首个有效结束请求时启动。服务端与 helper 会拒绝伴侣自身、Windows 关键保护名（System、Idle、Registry、Memory Compression、Secure System、smss、csrss、wininit、winlogon、services、lsass、lsaiso、lsm、MsMpEng、fontdrvhost）、名称与 PID 不匹配的目标及权限不足的目标。
 - 成功时调用 `Stop-Process -Force`，**不会保存目标进程的数据，不可撤销**。不结束进程树；不提供挂起、优先级或启动项修改；不采集命令行参数、环境变量或进程内存。管理员进程通常需要以管理员身份启动伴侣，程序不会绕过 Windows 权限。
 - 结果只通过本机回环以 `control-result` 返回请求 ID、PID、名称、成功标志和有限的失败原因；不把底层异常文本、路径或 token 写入日志。
 - `--dry-run-controls` 使用 helper 的 `-DryRun` 执行完整身份/保护校验，但不真正结束进程；公开测试只对自己创建的一次性 Node 子进程执行 dry-run，不会结束真实应用。
-- 不使用该能力时（默认）不会通告 `process-controls`，也无法执行结束请求；如需彻底关闭相关能力，不要传入 `--allow-process-control` 并使用 `start-companion.cmd` 或 `start-companion-admin.cmd`。兼容壁纸应在结束前向用户显示明确的二次确认。
+- 手动 `npm start` 默认不会通告 `process-controls`，也无法执行结束请求；如需彻底关闭相关能力，不要传入 `--allow-process-control` 并使用基础 `npm start`（`start-companion.cmd` 是完整功能入口，会显式开启）。兼容壁纸应在结束前向用户显示明确的二次确认。
 
 ## 8. 按需网络诊断
 
@@ -82,7 +82,7 @@
 
 ## 9. 可选 Windows 通知
 
-- 通知桥仅在 `--notifications` 启动参数下运行；普通的 `npm start`、管理员温度快捷方式和兼容壁纸本身都不会读取通知。
+- 通知桥仅在显式 `--notifications` 启动参数下运行；手动 `npm start` 和兼容壁纸本身都不会读取通知，而推荐入口 `start-companion.cmd` 会自动带上该参数，因此双击前请确认你接受启动后新到 Toast 文本经本机回环显示。
 - `notifications.ps1` 调用 Windows 的 `UserNotificationListener`（Toast 类型），普通权限即可请求；它不绕过 Windows 权限、不直接读取通知数据库，也不使用 UI Automation/截图。
 - 启动时先查询/请求通知访问，再读取当前通知身份作为基线；**不读取已有通知的标题或正文**。只有该进程运行期间新出现的 Toast 才会被转换并发送。
 - 通知事件仅通过 `ws://127.0.0.1` 发给已连接的本机客户端（启用 token 时同样需要 token）。不发送到任何外部服务器、不写入文件、默认不打印到终端；`--verbose` 也不打印通知正文。

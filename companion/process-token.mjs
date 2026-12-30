@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Print (and on first run create) the local shared token used by the optional
- * process-control shortcut. The token lives in `.clt-process-token` at the
+ * Print (and on first run create) the local shared token used by the full
+ * companion launcher for process control and on-demand network diagnostics.
+ * The token lives in `.clt-process-token` at the
  * repository root, which is ignored by git. It never leaves this computer.
  *
  * Usage: node companion/process-token.mjs
