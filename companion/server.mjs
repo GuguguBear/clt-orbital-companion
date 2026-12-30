@@ -39,6 +39,9 @@ const { values } = parseArgs({
     'no-controls': { type: 'boolean', default: false },
     'dry-run-controls': { type: 'boolean', default: false },
     'allow-process-control': { type: 'boolean', default: false },
+    'probe-host': { type: 'string', default: process.env.CLT_NET_PROBE_HOST ?? '223.5.5.5' },
+    'probe-dns': { type: 'string', default: process.env.CLT_NET_PROBE_DNS ?? 'example.com' },
+    'probe-url': { type: 'string', default: process.env.CLT_NET_PROBE_URL ?? 'https://example.com/' },
     notifications: { type: 'boolean', default: false },
     'notifications-test': { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
@@ -57,15 +60,19 @@ Usage: node companion/server.mjs [options]
   --no-controls             Disable the optional media-control channel
   --dry-run-controls        Accept media/process controls without side effects (tests)
   --allow-process-control   Allow the wallpaper to terminate non-protected processes (opt-in; requires --token)
+  --probe-host <host>       Public ICMP target for on-demand probes (default 223.5.5.5)
+  --probe-dns <host>        DNS/TCP target for on-demand probes (default example.com)
+  --probe-url <url>         URL for the curl-based HTTP/TLS probe (default https://example.com/)
   --notifications           Read new Windows toast notifications (opt-in; default off)
   --notifications-test      Test only: synthetic notification events, no Windows access
   --verbose                 Log connections and helper diagnostics
   --help
 
-Security: binds 127.0.0.1 only. No data leaves this computer except an optional
-ICMP ping to the target above (the default "auto" target is your local gateway).
-Notifications are read only after explicit opt-in; toasts present at startup are
-ignored, and clipboard contents are never read.`);
+Security: binds 127.0.0.1 only. No data leaves this computer except optional
+ICMP probes and on-demand network diagnostics (which require a shared token and
+run only when the wallpaper requests them). Notifications are read only after
+explicit opt-in; toasts present at startup are ignored, and clipboard contents
+are never read.`);
   process.exit(0);
 }
 
@@ -73,12 +80,30 @@ const port = Number(values.port);
 const interval = Number(values.interval);
 const token = String(values.token ?? '');
 const latencyHost = String(values['latency-host'] ?? 'auto');
+const probeHost = String(values['probe-host'] ?? '').trim();
+const probeDns = String(values['probe-dns'] ?? '').trim();
+const probeUrl = String(values['probe-url'] ?? '').trim();
 if (!Number.isInteger(port) || port < 1024 || port > 65535) {
   console.error('Invalid --port: expected an integer between 1024 and 65535.');
   process.exit(2);
 }
 if (!Number.isFinite(interval) || interval < 1000 || interval > 10000) {
   console.error('Invalid --interval: expected 1000-10000 ms.');
+  process.exit(2);
+}
+if (!/^[A-Za-z0-9.:_-]{1,120}$/.test(probeHost)) {
+  console.error('Invalid --probe-host: expected a hostname or IP address without spaces.');
+  process.exit(2);
+}
+if (!/^[A-Za-z0-9.-]{1,160}$/.test(probeDns)) {
+  console.error('Invalid --probe-dns: expected a hostname.');
+  process.exit(2);
+}
+try {
+  const u = new URL(probeUrl);
+  if ((u.protocol !== 'http:' && u.protocol !== 'https:') || probeUrl.length > 300) throw new Error('unsupported');
+} catch {
+  console.error('Invalid --probe-url: expected an http:// or https:// URL.');
   process.exit(2);
 }
 if (process.platform !== 'win32') {
@@ -103,6 +128,10 @@ const processControlsRequested = values['allow-process-control'] === true;
 // connect at all.
 const processControlsEnabled = processControlsRequested && processControlsHelperPresent && !values.once && token.length > 0;
 const processControlDryRun = values['dry-run-controls'] === true;
+const netProbePath = resolve(__dirname, 'net-probe.ps1');
+const netProbeHelperPresent = existsSync(netProbePath);
+const netProbesEnabled = netProbeHelperPresent && !values.once && token.length > 0;
+const netProbeDryRun = values['dry-run-controls'] === true;
 const notificationsPath = resolve(__dirname, 'notifications.ps1');
 const notificationsTest = values['notifications-test'] === true;
 const notificationsRequested = values.notifications === true || notificationsTest;
@@ -111,6 +140,8 @@ const notificationsEnabled = notificationsRequested && !values.once && (notifica
 const psExe = existsSync(`${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`)
   ? `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`
   : 'powershell.exe';
+const curlPath = resolve(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'curl.exe');
+const curlAvailable = existsSync(curlPath);
 
 let helper = null;
 let closing = false;
@@ -126,6 +157,7 @@ const PROTECTED_PROCESS_NAMES = new Set([
   'smss', 'csrss', 'wininit', 'winlogon', 'services', 'lsass', 'lsaiso', 'lsm',
   'msmpeng', 'fontdrvhost',
 ]);
+const NET_PROBE_KINDS = new Set(['ping-gateway', 'ping-public', 'dns', 'tcp', 'http']);
 const mediaControlQueue = [];
 let mediaControlHelper = null;
 let mediaControlBusy = false;
@@ -133,6 +165,9 @@ let processControlHelper = null;
 let processControlBusy = false;
 let processControlCurrent = null;
 const processControlQueue = [];
+let netProbeChild = null;
+let netProbeTimer = null;
+let netProbeBusy = false;
 let notificationsHelper = null;
 let notificationsRestartTimer = null;
 let notificationsReady = notificationsEnabled && notificationsTest;
@@ -141,9 +176,9 @@ let notificationTestSeq = 0;
 
 /**
  * Browser pages loaded from the local wallpaper (file:// → Origin: null) or a
- * loopback dev server may ask to terminate processes when the operator opted
- * in. Remote web pages must never gain this capability just by finding the
- * loopback port.
+ * loopback dev server may ask for privileged controls when the operator opted
+ * in. Remote web pages must never gain these capabilities just by finding the
+ * loopback port; a shared token is the mandatory authentication layer.
  */
 function processOriginAllowed(origin) {
   if (!origin) return true; // Non-browser local clients (tests, CLI tools)
@@ -158,11 +193,16 @@ function processOriginAllowed(origin) {
 }
 
 function processControlAvailableFor(ws) {
-  return processControlsEnabled && Boolean(ws && ws.cltProcessOriginOk);
+  return processControlsEnabled && Boolean(ws && ws.cltOriginTrusted);
+}
+
+function netProbeAvailableFor(ws) {
+  return netProbesEnabled && Boolean(ws && ws.cltOriginTrusted);
 }
 
 function helloMessage(ws) {
   const processControlAvailable = processControlAvailableFor(ws);
+  const netProbeAvailable = netProbeAvailableFor(ws);
   return JSON.stringify({
     protocol: 'clt-hud',
     v: 1,
@@ -175,6 +215,7 @@ function helloMessage(ws) {
         'host', 'metrics', 'processes', 'network', 'ports', 'activeWindow', 'latency',
         ...(controlsEnabled ? ['controls'] : []),
         ...(processControlAvailable ? ['process-controls'] : []),
+        ...(netProbeAvailable ? ['net-probes'] : []),
         ...(notificationsReady ? ['notifications'] : []),
       ],
       // Only optionally enabled sources are advertised; IM, mail and clipboard are never read.
@@ -475,6 +516,196 @@ function handleProcessControlRequest(ws, msg) {
   pumpProcessControls();
 }
 
+function cleanNetProbeMetrics(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const key of ['sent', 'received', 'port', 'httpStatus']) {
+    if (typeof raw[key] === 'number' && Number.isFinite(raw[key])) {
+      out[key] = Math.max(0, Math.min(1_000_000, Math.round(raw[key])));
+    }
+  }
+  for (const key of ['lossPct', 'minMs', 'avgMs', 'maxMs', 'jitterMs', 'durationMs', 'dnsMs', 'connectMs', 'tlsMs', 'ttfbMs', 'totalMs']) {
+    if (typeof raw[key] === 'number' && Number.isFinite(raw[key])) {
+      out[key] = Math.max(0, Math.min(3_600_000, raw[key]));
+    }
+  }
+  if (Array.isArray(raw.addresses)) {
+    out.addresses = raw.addresses
+      .filter((item) => typeof item === 'string')
+      .map((item) => item.slice(0, 64))
+      .slice(0, 4);
+  }
+  return out;
+}
+
+function runNetProbeChild(ws, entry, child, options) {
+  netProbeChild = child;
+  let stdout = '';
+  let finished = false;
+  const finish = (ok, result, reason) => {
+    if (finished) return;
+    finished = true;
+    if (netProbeTimer) {
+      clearTimeout(netProbeTimer);
+      netProbeTimer = null;
+    }
+    if (netProbeChild === child) netProbeChild = null;
+    netProbeBusy = false;
+    try { child.kill(); } catch { /* ignore */ }
+    sendControlResult(ws, {
+      requestId: entry.requestId,
+      action: 'net-probe',
+      ok,
+      probe: entry.probe,
+      target: entry.target,
+      ...(ok ? { result } : { reason }),
+    });
+    if (values.verbose) console.log(`[companion] net probe ${entry.probe} ${ok ? 'ok' : reason}`);
+  };
+  child.stdout.on('data', (chunk) => { stdout = (stdout + chunk.toString('utf8')).slice(-12000); });
+  child.stderr.on('data', (chunk) => {
+    if (values.verbose) process.stderr.write(chunk);
+  });
+  child.on('error', () => finish(false, null, 'helper-error'));
+  child.on('exit', (code) => {
+    if (finished) return;
+    if (options.kind === 'http') {
+      const line = stdout.trim().split(/\r?\n/).pop() ?? '';
+      const parts = line.split('\t');
+      const nums = parts.map(Number);
+      if (code !== 0 || parts.length < 6 || !nums.every(Number.isFinite) || nums[0] <= 0) {
+        finish(false, null, 'http-failed');
+        return;
+      }
+      finish(true, cleanNetProbeMetrics({
+        httpStatus: nums[0],
+        dnsMs: Math.round(nums[1] * 1000),
+        connectMs: Math.round(nums[2] * 1000),
+        tlsMs: Math.round(nums[3] * 1000),
+        ttfbMs: Math.round(nums[4] * 1000),
+        totalMs: Math.round(nums[5] * 1000),
+      }), '');
+      return;
+    }
+    const line = stdout.trim().split(/\r?\n/).map((item) => item.trim()).filter((item) => item.startsWith('{')).pop();
+    let parsed = null;
+    try { parsed = JSON.parse(line); } catch { parsed = null; }
+    if (!parsed || typeof parsed !== 'object') {
+      finish(false, null, 'helper-error');
+      return;
+    }
+    if (parsed.ok !== true) {
+      finish(false, null, typeof parsed.reason === 'string' && /^[a-z-]{1,32}$/.test(parsed.reason) ? parsed.reason : 'probe-failed');
+      return;
+    }
+    finish(true, cleanNetProbeMetrics(parsed), '');
+  });
+  netProbeTimer = setTimeout(() => {
+    try { child.kill(); } catch { /* ignore */ }
+    finish(false, null, 'timeout');
+  }, options.timeoutMs);
+}
+
+function handleNetProbeRequest(ws, msg) {
+  const requestId = typeof msg.requestId === 'string' && /^[A-Za-z0-9._:-]{1,64}$/.test(msg.requestId)
+    ? msg.requestId
+    : '';
+  const probe = typeof msg.probe === 'string' ? msg.probe : '';
+  const reject = (reason) => {
+    sendControlResult(ws, {
+      requestId,
+      action: 'net-probe',
+      ok: false,
+      probe: NET_PROBE_KINDS.has(probe) ? probe : 'unknown',
+      target: '',
+      reason,
+    });
+    if (values.verbose) console.warn(`[companion] net probe rejected (${reason})`);
+  };
+  if (!netProbesEnabled) return reject('disabled');
+  if (!netProbeAvailableFor(ws)) return reject('forbidden-origin');
+  if (!requestId) return reject('bad-request');
+  if (!NET_PROBE_KINDS.has(probe)) return reject('bad-request');
+  if (netProbeBusy) return reject('busy');
+
+  let target = '';
+  if (probe === 'ping-gateway') {
+    target = netProbeDryRun ? '192.0.2.1' : String(latest?.network?.gateway ?? '').trim();
+    if (!/^[A-Za-z0-9.:_-]{1,120}$/.test(target)) return reject('no-gateway');
+  } else if (probe === 'ping-public') {
+    target = probeHost;
+  } else if (probe === 'dns' || probe === 'tcp') {
+    target = probeDns;
+  } else {
+    target = probeUrl;
+  }
+  if (probe === 'http' && !netProbeDryRun && !curlAvailable) return reject('unavailable');
+
+  const entry = { requestId, probe, target };
+  netProbeBusy = true;
+  if (netProbeDryRun) {
+    const mock = probe === 'dns'
+      ? { addresses: ['192.0.2.10', '192.0.2.11'], durationMs: 12 }
+      : probe === 'tcp'
+        ? { port: 443, durationMs: 9 }
+        : probe === 'http'
+          ? { httpStatus: 200, dnsMs: 4, connectMs: 7, tlsMs: 12, ttfbMs: 38, totalMs: 44 }
+          : { sent: 4, received: 4, lossPct: 0, minMs: 0.8, avgMs: 1.5, maxMs: 2.2, jitterMs: 0.4 };
+    setTimeout(() => {
+      netProbeBusy = false;
+      if (closing) return;
+      sendControlResult(ws, {
+        requestId,
+        action: 'net-probe',
+        ok: true,
+        probe,
+        target,
+        result: cleanNetProbeMetrics(mock),
+      });
+      if (values.verbose) console.log(`[companion] net probe ${probe} ok (dry-run)`);
+    }, 90);
+    return;
+  }
+
+  if (probe === 'http') {
+    const args = [
+      '--silent', '--show-error', '--output', process.platform === 'win32' ? 'NUL' : '/dev/null',
+      '--connect-timeout', '4', '--max-time', '8',
+      '--write-out', '%{http_code}\t%{time_namelookup}\t%{time_connect}\t%{time_appconnect}\t%{time_starttransfer}\t%{time_total}',
+      target,
+    ];
+    let child;
+    try {
+      child = spawn(curlPath, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch {
+      netProbeBusy = false;
+      reject('unavailable');
+      return;
+    }
+    runNetProbeChild(ws, entry, child, { kind: 'http', timeoutMs: 11000 });
+    return;
+  }
+
+  const action = probe === 'dns' ? 'dns' : probe === 'tcp' ? 'tcp' : 'ping';
+  const args = [
+    '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+    '-File', netProbePath,
+    '-Action', action,
+    '-Target', target,
+  ];
+  if (action === 'tcp') args.push('-Port', '443');
+  if (action === 'ping') args.push('-Count', '4', '-TimeoutMs', '1000');
+  let child;
+  try {
+    child = spawn(psExe, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch {
+    netProbeBusy = false;
+    reject('helper-error');
+    return;
+  }
+  runNetProbeChild(ws, entry, child, { kind: action, timeoutMs: action === 'ping' ? 12000 : 8000 });
+}
+
 function scheduleNotificationsRestart() {
   if (!notificationsEnabled || notificationsTest || notificationsBlocked || closing) return;
   if (notificationsRestartTimer) return;
@@ -630,6 +861,8 @@ function cleanup(code = 0) {
   try { helper?.kill(); } catch { /* ignore */ }
   try { mediaControlHelper?.kill(); } catch { /* ignore */ }
   try { processControlHelper?.kill(); } catch { /* ignore */ }
+  if (netProbeTimer) { clearTimeout(netProbeTimer); netProbeTimer = null; }
+  try { netProbeChild?.kill(); } catch { /* ignore */ }
   try { notificationsHelper?.kill(); } catch { /* ignore */ }
   for (const ws of clients) {
     try { ws.close(1001, 'companion stopping'); } catch { /* ignore */ }
@@ -658,7 +891,7 @@ if (values.once) {
     console.log(`[companion] CLT // ORBITAL Companion ${VERSION}`);
     console.log(`[companion] WebSocket: ws://127.0.0.1:${port}  (loopback only${token ? ', token required' : ', no token'})`);
     console.log(`[companion] cadence: ${interval} ms · latency probe: ${latencyHost} · Ctrl+C to stop`);
-    console.log('[companion] no data is uploaded; clipboard is never read. Notifications are off unless --notifications is used.');
+    console.log('[companion] no data is uploaded; clipboard is never read. On-demand probes require a shared token and only run when requested.');
     if (notificationsRequested && !notificationsTest && !notificationsHelperPresent) {
       console.error(`[companion] notifications helper missing: ${notificationsPath}; notifications disabled.`);
     }
@@ -683,6 +916,11 @@ if (values.once) {
         ? 'disabled (requires --token and process-control helper)'
         : 'off (opt-in with --allow-process-control --token)';
     console.log(`[companion] process controls: ${processStatus}`);
+    if (!netProbeHelperPresent) {
+      console.log('[companion] network probes: off (helper missing)');
+    } else {
+      console.log(`[companion] network probes: ${netProbesEnabled ? `on-demand${netProbeDryRun ? ' (dry-run)' : ''} · token required` : 'off (requires --token)'}`);
+    }
   });
   wss.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
@@ -704,9 +942,9 @@ if (values.once) {
       return;
     }
     const requestOrigin = req?.headers?.origin ?? '';
-    ws.cltProcessOriginOk = processControlsEnabled && processOriginAllowed(requestOrigin);
-    if (processControlsEnabled && !ws.cltProcessOriginOk && values.verbose) {
-      console.warn('[companion] process controls unavailable for this client origin');
+    ws.cltOriginTrusted = processOriginAllowed(requestOrigin);
+    if ((processControlsEnabled || netProbesEnabled) && !ws.cltOriginTrusted && values.verbose) {
+      console.warn('[companion] privileged controls unavailable for this client origin');
     }
     clients.add(ws);
     if (values.verbose) console.log(`[companion] client connected (${clients.size} active)`);
@@ -720,6 +958,7 @@ if (values.once) {
           ws.send(JSON.stringify({ protocol: 'clt-hud', v: 1, type: 'pong', ts: Date.now() }));
         } else if (msg && msg.protocol === 'clt-hud' && msg.v === 1 && msg.type === 'control' && typeof msg.action === 'string') {
           if (msg.action === 'kill-process') handleProcessControlRequest(ws, msg);
+          else if (msg.action === 'net-probe') handleNetProbeRequest(ws, msg);
           else queueMediaControl(msg.action);
         } else if (notificationsTest && msg && msg.protocol === 'clt-hud' && msg.v === 1 && msg.type === 'test-notification') {
           const ts = Date.now();

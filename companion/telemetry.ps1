@@ -111,6 +111,10 @@ $script:ifaceAlias = ''
 $script:ifaceDesc = ''
 $script:ifaceIndex = -1
 $script:ip = ''
+$script:prefixLength = $null
+$script:dnsServers = @()
+$script:linkSpeedMbps = $null
+$script:linkStatus = ''
 function Refresh-Route {
   $r = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1
   if ($r) {
@@ -120,14 +124,32 @@ function Refresh-Route {
     $script:ifaceIndex = [int]$r.InterfaceIndex
     $ipObj = Get-NetIPAddress -InterfaceIndex $script:ifaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -First 1
     $script:ip = if ($ipObj) { [string]$ipObj.IPAddress } else { '' }
+    $script:prefixLength = if ($ipObj -and $null -ne $ipObj.PrefixLength) { [int]$ipObj.PrefixLength } else { $null }
+    $dnsList = @()
+    try {
+      $dnsObj = Get-DnsClientServerAddress -InterfaceIndex $script:ifaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -First 1
+      if ($dnsObj -and $dnsObj.ServerAddresses) {
+        $dnsList = @($dnsObj.ServerAddresses | Where-Object { $_ } | Select-Object -First 4)
+      }
+    } catch {}
+    $script:dnsServers = @($dnsList)
     $script:ifaceDesc = ''
+    $nicSpeed = 0.0
+    $nicStatus = ''
     foreach ($nic in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
       try {
         $p = $nic.GetIPProperties().GetIPv4Properties()
-        if ($p -and $p.Index -eq $script:ifaceIndex) { $script:ifaceDesc = [string]$nic.Description; break }
+        if ($p -and $p.Index -eq $script:ifaceIndex) {
+          $script:ifaceDesc = [string]$nic.Description
+          try { $nicSpeed = [double]$nic.Speed } catch { $nicSpeed = 0.0 }
+          try { $nicStatus = [string]$nic.OperationalStatus } catch { $nicStatus = '' }
+          break
+        }
       } catch {}
     }
     if (-not $script:ifaceDesc) { $script:ifaceDesc = $script:ifaceAlias }
+    $script:linkSpeedMbps = if ($nicSpeed -gt 0) { RoundOrNull ($nicSpeed / 1e6) 0 } else { $null }
+    $script:linkStatus = $nicStatus
   }
 }
 Refresh-Route
@@ -157,7 +179,18 @@ function Get-NicTotals {
       $p = $nic.GetIPProperties().GetIPv4Properties()
       if ($p -and $p.Index -eq $script:ifaceIndex) {
         $st = $nic.GetIPv4Statistics()
-        return @{ rx = [double]$st.BytesReceived; tx = [double]$st.BytesSent }
+        return @{
+          rx = [double]$st.BytesReceived
+          tx = [double]$st.BytesSent
+          rxPackets = [double]$st.UnicastPacketsReceived
+          txPackets = [double]$st.UnicastPacketsSent
+          rxErrors = [double]$st.IncomingPacketsWithErrors
+          txErrors = [double]$st.OutgoingPacketsWithErrors
+          rxDropped = [double]$st.IncomingPacketsDiscarded
+          txDropped = [double]$st.OutgoingPacketsDiscarded
+          speed = [double]$nic.Speed
+          status = [string]$nic.OperationalStatus
+        }
       }
     } catch {}
   }
@@ -170,12 +203,21 @@ $script:gpuLoad = $null; $script:gpuTemp = $null; $script:gpuMemUsed = $null; $s
 $script:diskRead = 0.0; $script:diskWrite = 0.0
 $script:memUsedBytes = 0.0; $script:memUsedPct = 0.0
 $script:netDown = 0.0; $script:netUp = 0.0
+$script:netRxPps = 0.0; $script:netTxPps = 0.0
+$script:rxBytes = 0.0; $script:txBytes = 0.0
+$script:rxPackets = 0.0; $script:txPackets = 0.0
+$script:rxErrors = 0.0; $script:txErrors = 0.0
+$script:rxDropped = 0.0; $script:txDropped = 0.0
 $script:latency = $null; $script:jitter = $null
+$script:latencyMin = $null; $script:latencyAvg = $null; $script:latencyMax = $null
+$script:lossPct = $null; $script:latencyTarget = ''
 $script:ports = @(); $script:portCount = $null
+$script:tcpConnections = 0; $script:tcpEstablished = 0; $script:tcpListen = 0; $script:tcpTimeWait = 0; $script:tcpOther = 0; $script:udpEndpoints = 0
 $script:topProcs = @()
 $script:activeWindow = $null
-$script:lastRx = $null; $script:lastTx = $null; $script:lastNetTime = $null
+$script:lastRx = $null; $script:lastTx = $null; $script:lastRxPackets = $null; $script:lastTxPackets = $null; $script:lastNetTime = $null
 $script:latSamples = New-Object System.Collections.Generic.List[double]
+$script:latResults = New-Object System.Collections.Generic.List[bool]
 $script:counter = 0
 $script:sw = [System.Diagnostics.Stopwatch]::StartNew()
 $script:acpiCpuTemp = $null
@@ -223,39 +265,69 @@ function Sample-Network {
   $now = $script:sw.Elapsed.TotalSeconds
   $tot = Get-NicTotals
   if ($tot) {
+    if ($null -ne $tot.speed -and $tot.speed -gt 0) { $script:linkSpeedMbps = RoundOrNull ($tot.speed / 1e6) 0 }
+    if ($tot.status) { $script:linkStatus = [string]$tot.status }
+    $script:rxBytes = [double]$tot.rx; $script:txBytes = [double]$tot.tx
+    $script:rxPackets = [double]$tot.rxPackets; $script:txPackets = [double]$tot.txPackets
+    $script:rxErrors = [double]$tot.rxErrors; $script:txErrors = [double]$tot.txErrors
+    $script:rxDropped = [double]$tot.rxDropped; $script:txDropped = [double]$tot.txDropped
     if ($null -ne $script:lastRx -and $null -ne $script:lastNetTime) {
       $dt = $now - $script:lastNetTime
       if ($dt -gt 0.1) {
         $script:netDown = RoundOrNull (ClampNum (($tot.rx - $script:lastRx) / $dt) 0 50000000000) 0
         $script:netUp = RoundOrNull (ClampNum (($tot.tx - $script:lastTx) / $dt) 0 50000000000) 0
+        if ($null -ne $script:lastRxPackets -and $null -ne $script:lastTxPackets) {
+          $script:netRxPps = RoundOrNull (ClampNum (($tot.rxPackets - $script:lastRxPackets) / $dt) 0 10000000) 0
+          $script:netTxPps = RoundOrNull (ClampNum (($tot.txPackets - $script:lastTxPackets) / $dt) 0 10000000) 0
+        }
       }
     }
-    $script:lastRx = $tot.rx; $script:lastTx = $tot.tx; $script:lastNetTime = $now
+    $script:lastRx = $tot.rx; $script:lastTx = $tot.tx
+    $script:lastRxPackets = $tot.rxPackets; $script:lastTxPackets = $tot.txPackets
+    $script:lastNetTime = $now
   } else {
-    $script:netDown = 0.0; $script:netUp = 0.0
+    $script:netDown = 0.0; $script:netUp = 0.0; $script:netRxPps = 0.0; $script:netTxPps = 0.0
   }
 }
 function Sample-Latency {
   $target = ''
   if ($LatencyHost -and $LatencyHost -ne 'auto' -and $LatencyHost -ne 'none') { $target = $LatencyHost }
   elseif ($LatencyHost -eq 'auto') { $target = $script:gateway }
-  if (-not $target) { $script:latency = $null; $script:jitter = $null; return }
+  $script:latencyTarget = $target
+  if (-not $target) {
+    $script:latency = $null; $script:jitter = $null
+    $script:latencyMin = $null; $script:latencyAvg = $null; $script:latencyMax = $null; $script:lossPct = $null
+    $script:latSamples.Clear(); $script:latResults.Clear()
+    return
+  }
+  $success = $false
   try {
     $ping = New-Object System.Net.NetworkInformation.Ping
     $reply = $ping.Send($target, 1000)
     if ($reply -and $reply.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) {
+      $success = $true
       $ms = [double]$reply.RoundtripTime
       $script:latency = RoundOrNull $ms 0
       $script:latSamples.Add($ms)
       while ($script:latSamples.Count -gt 8) { $script:latSamples.RemoveAt(0) }
+      $stats = $script:latSamples | Measure-Object -Minimum -Maximum -Average
+      $script:latencyMin = RoundOrNull $stats.Minimum 1
+      $script:latencyAvg = RoundOrNull $stats.Average 1
+      $script:latencyMax = RoundOrNull $stats.Maximum 1
       if ($script:latSamples.Count -ge 2) {
-        $mean = ($script:latSamples | Measure-Object -Average).Average
+        $mean = $stats.Average
         $sum = 0.0
         foreach ($x in $script:latSamples) { $sum += [math]::Pow($x - $mean, 2) }
         $script:jitter = RoundOrNull ([math]::Sqrt($sum / $script:latSamples.Count)) 1
       } else { $script:jitter = 0.0 }
-    } else { $script:latency = $null }
-  } catch { $script:latency = $null }
+    } else { $script:latency = $null; $script:jitter = $null }
+  } catch { $script:latency = $null; $script:jitter = $null; $success = $false }
+  $script:latResults.Add([bool]$success)
+  while ($script:latResults.Count -gt 16) { $script:latResults.RemoveAt(0) }
+  if ($script:latResults.Count -gt 0) {
+    $lost = @($script:latResults | Where-Object { -not $_ }).Count
+    $script:lossPct = RoundOrNull (($lost / $script:latResults.Count) * 100) 1
+  } else { $script:lossPct = $null }
 }
 function Sample-Gpu {
   $engines = @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine)
@@ -330,6 +402,19 @@ function Sample-Processes {
 function Sample-Ports {
   $tcp = @(Get-NetTCPConnection)
   $udp = @(Get-NetUDPEndpoint)
+  $tcpEstablished = 0; $tcpListen = 0; $tcpTimeWait = 0
+  foreach ($c in $tcp) {
+    $state = [string]$c.State
+    if ($state -eq 'Established') { $tcpEstablished++ }
+    elseif ($state -eq 'Listen') { $tcpListen++ }
+    elseif ($state -eq 'TimeWait') { $tcpTimeWait++ }
+  }
+  $script:tcpConnections = $tcp.Count
+  $script:tcpEstablished = $tcpEstablished
+  $script:tcpListen = $tcpListen
+  $script:tcpTimeWait = $tcpTimeWait
+  $script:tcpOther = [math]::Max(0, $tcp.Count - $tcpEstablished - $tcpListen - $tcpTimeWait)
+  $script:udpEndpoints = $udp.Count
   $map = @{}
   foreach ($c in $tcp) {
     $port = [int]$c.LocalPort
@@ -406,6 +491,12 @@ while ($true) {
   $ifaceText = $script:ifaceAlias
   if ($script:ifaceDesc -and $script:ifaceDesc -ne $script:ifaceAlias) { $ifaceText = $script:ifaceAlias + ' - ' + $script:ifaceDesc }
   if ($ifaceText.Length -gt 80) { $ifaceText = $ifaceText.Substring(0, 80) }
+  $adapterText = if ($script:ifaceDesc) { [string]$script:ifaceDesc } else { [string]$script:ifaceAlias }
+  if ($adapterText.Length -gt 120) { $adapterText = $adapterText.Substring(0, 120) }
+  $utilPct = $null
+  if ($script:linkSpeedMbps -and $script:linkSpeedMbps -gt 0) {
+    $utilPct = RoundOrNull (ClampNum ([math]::Max($script:netDown, $script:netUp) / ($script:linkSpeedMbps * 125000.0) * 100) 0 100) 3
+  }
 
   $entryName = ''
   $osLabel = ''
@@ -462,6 +553,35 @@ while ($true) {
       mode = $mode
       detail = $detail
       ports = @($script:ports)
+      adapter = $adapterText
+      ipv4 = $script:ip
+      prefixLength = $script:prefixLength
+      gateway = $script:gateway
+      dns = @($script:dnsServers)
+      linkSpeedMbps = $script:linkSpeedMbps
+      linkStatus = $script:linkStatus
+      rxBytes = $script:rxBytes
+      txBytes = $script:txBytes
+      rxPackets = $script:rxPackets
+      txPackets = $script:txPackets
+      rxPps = $script:netRxPps
+      txPps = $script:netTxPps
+      rxErrors = $script:rxErrors
+      txErrors = $script:txErrors
+      rxDropped = $script:rxDropped
+      txDropped = $script:txDropped
+      utilPct = $utilPct
+      lossPct = $script:lossPct
+      latencyMinMs = $script:latencyMin
+      latencyAvgMs = $script:latencyAvg
+      latencyMaxMs = $script:latencyMax
+      latencyTarget = $script:latencyTarget
+      tcpConnections = $script:tcpConnections
+      tcpEstablished = $script:tcpEstablished
+      tcpListen = $script:tcpListen
+      tcpTimeWait = $script:tcpTimeWait
+      tcpOther = $script:tcpOther
+      udpEndpoints = $script:udpEndpoints
     }
     activeWindow = $script:activeWindow
   }

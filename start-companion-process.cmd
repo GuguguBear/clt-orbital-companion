@@ -22,6 +22,7 @@ if not defined CLT_TOKEN (
 title CLT // ORBITAL - Local Companion (process control opt-in)
 echo [CLT] Starting the local companion at ws://127.0.0.1:17890
 echo       This shortcut enables PROCESS TERMINATION (--allow-process-control).
+echo       The same token also unlocks on-demand network diagnostics.
 echo       A matching shared token is required. Copy this token into the compatible
 echo       wallpaper's companion_token setting:
 echo.
