@@ -4,5 +4,6 @@ npm-debug.log*
 .env
 .env.*
 *.tmp
+.clt-process-token
 .DS_Store
 Thumbs.db

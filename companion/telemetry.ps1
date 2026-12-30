@@ -286,6 +286,10 @@ function Sample-DiskPerf {
 function Sample-Processes {
   $rows = @(Get-CimInstance Win32_PerfFormattedData_PerfProc_Process)
   $total = if ($script:totalMemBytes -and $script:totalMemBytes -gt 0) { $script:totalMemBytes } else { $totalMemBytes }
+  $processById = @{}
+  foreach ($gp in @(Get-Process -ErrorAction SilentlyContinue)) {
+    if ($gp -and $null -ne $gp.Id) { $processById[[int]$gp.Id] = $gp }
+  }
   $out = New-Object System.Collections.Generic.List[object]
   $count = 0
   foreach ($p in $rows) {
@@ -300,12 +304,24 @@ function Sample-Processes {
     if ($null -ne $p.WorkingSetPrivate) { $ws = [double]$p.WorkingSetPrivate }
     if ($ws -le 0 -and $null -ne $p.WorkingSet) { $ws = [double]$p.WorkingSet }
     $name = [regex]::Replace($rawName, '#\d+$', '')
+    $procId = [int]$p.IDProcess
+    $proc = $processById[$procId]
+    $exePath = ''
+    $startedAt = $null
+    if ($proc) {
+      try { if ($proc.Path) { $exePath = [string]$proc.Path } } catch { $exePath = '' }
+      try {
+        if ($proc.StartTime) { $startedAt = ([DateTimeOffset]$proc.StartTime).ToUnixTimeMilliseconds() }
+      } catch { $startedAt = $null }
+    }
     $out.Add([pscustomobject]@{
-      pid = [int]$p.IDProcess
+      pid = $procId
       name = $name
       cpu = $cpu
       memPct = RoundOrNull (($ws / $total) * 100) 2
       memMb = RoundOrNull ($ws / 1MB) 1
+      path = $exePath
+      startedAt = $startedAt
     })
   }
   $script:portProcessCount = $count

@@ -8,6 +8,9 @@
  *   ports, processes, foreground window).
  * - With explicit --notifications, spawns an additional opt-in helper that
  *   forwards newly arrived Windows toast notifications as clt-hud events.
+ * - With explicit --allow-process-control, accepts validated kill-process
+ *   requests from same-origin local wallpaper pages (or non-browser clients)
+ *   and executes them through a separate whitelist-only PowerShell helper.
  * - Pushes snapshots using the clt-hud v1 protocol. No cloud, no accounts.
  *
  * The wallpaper itself stays 100% static front-end; this daemon is separate and
@@ -35,6 +38,7 @@ const { values } = parseArgs({
     verbose: { type: 'boolean', default: false },
     'no-controls': { type: 'boolean', default: false },
     'dry-run-controls': { type: 'boolean', default: false },
+    'allow-process-control': { type: 'boolean', default: false },
     notifications: { type: 'boolean', default: false },
     'notifications-test': { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
@@ -51,7 +55,8 @@ Usage: node companion/server.mjs [options]
   --latency-host <host>     ICMP probe target; "auto" = default gateway, "none" = off
   --once                    Collect one snapshot, print JSON, exit
   --no-controls             Disable the optional media-control channel
-  --dry-run-controls        Accept media controls without injecting keys (tests)
+  --dry-run-controls        Accept media/process controls without side effects (tests)
+  --allow-process-control   Allow the wallpaper to terminate non-protected processes (opt-in; requires --token)
   --notifications           Read new Windows toast notifications (opt-in; default off)
   --notifications-test      Test only: synthetic notification events, no Windows access
   --verbose                 Log connections and helper diagnostics
@@ -89,6 +94,15 @@ if (!existsSync(helperPath)) {
 const mediaControlPath = resolve(__dirname, 'media-control.ps1');
 const controlsEnabled = !values['no-controls'] && existsSync(mediaControlPath);
 const mediaControlDryRun = values['dry-run-controls'] === true;
+const processControlPath = resolve(__dirname, 'process-control.ps1');
+const processControlsHelperPresent = existsSync(processControlPath);
+const processControlsRequested = values['allow-process-control'] === true;
+// A shared token is mandatory for destructive controls: file:// wallpaper pages
+// and remote sandboxed iframes can both present Origin: null, so Origin alone
+// is not sufficient authentication. With a token, only clients that know it can
+// connect at all.
+const processControlsEnabled = processControlsRequested && processControlsHelperPresent && !values.once && token.length > 0;
+const processControlDryRun = values['dry-run-controls'] === true;
 const notificationsPath = resolve(__dirname, 'notifications.ps1');
 const notificationsTest = values['notifications-test'] === true;
 const notificationsRequested = values.notifications === true || notificationsTest;
@@ -107,16 +121,48 @@ let snapshotCount = 0;
 const onceWaiters = [];
 const clients = new Set();
 const MEDIA_CONTROL_ACTIONS = new Set(['prev', 'next', 'playpause', 'volup', 'voldown', 'mute']);
+const PROTECTED_PROCESS_NAMES = new Set([
+  'system', 'idle', 'registry', 'memory compression', 'secure system',
+  'smss', 'csrss', 'wininit', 'winlogon', 'services', 'lsass', 'lsaiso', 'lsm',
+  'msmpeng', 'fontdrvhost',
+]);
 const mediaControlQueue = [];
 let mediaControlHelper = null;
 let mediaControlBusy = false;
+let processControlHelper = null;
+let processControlBusy = false;
+let processControlCurrent = null;
+const processControlQueue = [];
 let notificationsHelper = null;
 let notificationsRestartTimer = null;
 let notificationsReady = notificationsEnabled && notificationsTest;
 let notificationsBlocked = false;
 let notificationTestSeq = 0;
 
-function helloMessage() {
+/**
+ * Browser pages loaded from the local wallpaper (file:// → Origin: null) or a
+ * loopback dev server may ask to terminate processes when the operator opted
+ * in. Remote web pages must never gain this capability just by finding the
+ * loopback port.
+ */
+function processOriginAllowed(origin) {
+  if (!origin) return true; // Non-browser local clients (tests, CLI tools)
+  if (origin === 'null' || origin.startsWith('file://')) return true;
+  try {
+    const u = new URL(origin);
+    return (u.protocol === 'http:' || u.protocol === 'https:')
+      && ['localhost', '127.0.0.1', '[::1]', '::1'].includes(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function processControlAvailableFor(ws) {
+  return processControlsEnabled && Boolean(ws && ws.cltProcessOriginOk);
+}
+
+function helloMessage(ws) {
+  const processControlAvailable = processControlAvailableFor(ws);
   return JSON.stringify({
     protocol: 'clt-hud',
     v: 1,
@@ -128,6 +174,7 @@ function helloMessage() {
       capabilities: [
         'host', 'metrics', 'processes', 'network', 'ports', 'activeWindow', 'latency',
         ...(controlsEnabled ? ['controls'] : []),
+        ...(processControlAvailable ? ['process-controls'] : []),
         ...(notificationsReady ? ['notifications'] : []),
       ],
       // Only optionally enabled sources are advertised; IM, mail and clipboard are never read.
@@ -142,6 +189,10 @@ function snapshotEnvelope(data) {
 
 function eventsEnvelope(data) {
   return JSON.stringify({ protocol: 'clt-hud', v: 1, type: 'events', ts: Date.now(), data });
+}
+
+function controlResultEnvelope(data) {
+  return JSON.stringify({ protocol: 'clt-hud', v: 1, type: 'control-result', ts: Date.now(), data });
 }
 
 function cleanEventText(value, max) {
@@ -185,10 +236,9 @@ function forwardNotificationEvents(rawEvents) {
 }
 
 function broadcastHello() {
-  const payload = helloMessage();
   for (const ws of clients) {
     if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 300_000) {
-      try { ws.send(payload); } catch { /* close handler cleans up */ }
+      try { ws.send(helloMessage(ws)); } catch { /* close handler cleans up */ }
     }
   }
 }
@@ -272,6 +322,157 @@ function queueMediaControl(action) {
   if (mediaControlQueue.length >= 8) return;
   mediaControlQueue.push(action);
   pumpMediaControls();
+}
+
+function normalizeProcessName(value) {
+  return typeof value === 'string' ? value.trim().toLowerCase().replace(/\.exe$/i, '') : '';
+}
+
+function sendControlResult(ws, data) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  try { ws.send(controlResultEnvelope(data)); } catch { /* close handler cleans up */ }
+}
+
+function failProcessControl(entry, reason) {
+  if (!entry) return;
+  sendControlResult(entry.ws, {
+    requestId: entry.requestId,
+    action: 'kill-process',
+    ok: false,
+    pid: entry.pid,
+    name: entry.name,
+    reason,
+  });
+}
+
+function failAllProcessControls(reason) {
+  const pending = [];
+  if (processControlCurrent) pending.push(processControlCurrent);
+  pending.push(...processControlQueue.splice(0));
+  processControlCurrent = null;
+  processControlBusy = false;
+  for (const entry of pending) failProcessControl(entry, reason);
+}
+
+function ensureProcessControlHelper() {
+  if (!processControlsEnabled || closing) return null;
+  if (processControlHelper && !processControlHelper.killed) return processControlHelper;
+  let child;
+  try {
+    child = spawn(psExe, [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+      '-File', processControlPath,
+      ...(processControlDryRun ? ['-DryRun'] : []),
+    ], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  } catch (err) {
+    if (values.verbose) console.error(`[companion] failed to start process-control helper: ${err.message}`);
+    return null;
+  }
+  processControlHelper = child;
+  const rl = createInterface({ input: child.stdout });
+  rl.on('line', (line) => {
+    const entry = processControlCurrent;
+    if (!entry) return;
+    let result = null;
+    try { result = JSON.parse(line); } catch { result = null; }
+    processControlCurrent = null;
+    processControlBusy = false;
+    if (!result || typeof result !== 'object') {
+      failProcessControl(entry, 'helper-error');
+    } else {
+      const ok = result.ok === true;
+      const reason = typeof result.reason === 'string' && /^[a-z-]{1,32}$/.test(result.reason) ? result.reason : 'kill-failed';
+      sendControlResult(entry.ws, {
+        requestId: entry.requestId,
+        action: 'kill-process',
+        ok,
+        pid: entry.pid,
+        name: entry.name,
+        ...(ok ? {} : { reason }),
+      });
+      if (values.verbose) {
+        console.log(`[companion] process control kill-process ${entry.pid} (${entry.name}) ${ok ? 'ok' : reason}${processControlDryRun ? ' (dry-run)' : ''}`);
+      }
+    }
+    pumpProcessControls();
+  });
+  child.stderr.on('data', (chunk) => {
+    if (values.verbose) process.stderr.write(chunk);
+  });
+  child.on('error', (err) => {
+    if (processControlHelper === child) processControlHelper = null;
+    if (values.verbose) console.error(`[companion] process-control helper error: ${err.message}`);
+    failAllProcessControls('helper-error');
+  });
+  child.on('exit', () => {
+    if (processControlHelper === child) processControlHelper = null;
+    if (processControlCurrent || processControlQueue.length) {
+      failAllProcessControls('helper-error');
+    }
+  });
+  return child;
+}
+
+function pumpProcessControls() {
+  if (processControlBusy) return;
+  if (!processControlCurrent && !processControlQueue.length) return;
+  if (!processControlsEnabled) {
+    failAllProcessControls('disabled');
+    return;
+  }
+  const proc = ensureProcessControlHelper();
+  if (!proc || !proc.stdin || proc.stdin.destroyed) {
+    failAllProcessControls('helper-error');
+    return;
+  }
+  if (!processControlCurrent) processControlCurrent = processControlQueue.shift();
+  processControlBusy = true;
+  try {
+    proc.stdin.write(`${JSON.stringify({
+      requestId: processControlCurrent.requestId,
+      action: 'kill-process',
+      pid: processControlCurrent.pid,
+      name: processControlCurrent.name,
+    })}\n`);
+  } catch {
+    const entry = processControlCurrent;
+    processControlCurrent = null;
+    processControlBusy = false;
+    failProcessControl(entry, 'helper-error');
+    try { proc.kill(); } catch { /* ignore */ }
+  }
+}
+
+function handleProcessControlRequest(ws, msg) {
+  const numericPid = Number(msg.pid);
+  const pid = Number.isSafeInteger(numericPid) ? numericPid : 0;
+  const name = typeof msg.name === 'string'
+    ? msg.name.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 80)
+    : '';
+  const requestId = typeof msg.requestId === 'string' && /^[A-Za-z0-9._:-]{1,64}$/.test(msg.requestId)
+    ? msg.requestId
+    : '';
+  const normalized = normalizeProcessName(name);
+  const reject = (reason) => {
+    sendControlResult(ws, {
+      requestId,
+      action: 'kill-process',
+      ok: false,
+      pid,
+      name: name || 'unknown',
+      reason,
+    });
+    if (values.verbose) console.warn(`[companion] process control rejected (${reason})`);
+  };
+  if (!processControlsEnabled) return reject('disabled');
+  if (!processControlAvailableFor(ws)) return reject('forbidden-origin');
+  if (!requestId) return reject('bad-request');
+  if (!Number.isSafeInteger(numericPid) || pid < 4 || pid > 2147483647) return reject('invalid-pid');
+  if (!normalized || normalized.length > 80) return reject('invalid-name');
+  if (pid === process.pid || PROTECTED_PROCESS_NAMES.has(normalized)) return reject('protected');
+  if (processControlBusy || processControlQueue.length >= 8) return reject('busy');
+  processControlQueue.push({ ws, requestId, pid, name });
+  pumpProcessControls();
 }
 
 function scheduleNotificationsRestart() {
@@ -428,6 +629,7 @@ function cleanup(code = 0) {
   if (notificationsRestartTimer) clearTimeout(notificationsRestartTimer);
   try { helper?.kill(); } catch { /* ignore */ }
   try { mediaControlHelper?.kill(); } catch { /* ignore */ }
+  try { processControlHelper?.kill(); } catch { /* ignore */ }
   try { notificationsHelper?.kill(); } catch { /* ignore */ }
   for (const ws of clients) {
     try { ws.close(1001, 'companion stopping'); } catch { /* ignore */ }
@@ -470,6 +672,17 @@ if (values.once) {
       console.log('[companion] Windows notifications: unavailable');
     }
     if (values.verbose) console.log(`[companion] media controls: ${controlsEnabled ? (mediaControlDryRun ? 'dry-run' : 'enabled') : 'disabled'}`);
+    if (processControlsRequested && !processControlsHelperPresent) {
+      console.error(`[companion] process-control helper missing: ${processControlPath}; process controls disabled.`);
+    } else if (processControlsRequested && !token) {
+      console.error('[companion] process controls need a shared secret: add --token <secret> (start-companion-process.cmd generates one automatically); process controls disabled.');
+    }
+    const processStatus = processControlsEnabled
+      ? `enabled${processControlDryRun ? ' (dry-run)' : ''} · token + allowed origin required`
+      : processControlsRequested
+        ? 'disabled (requires --token and process-control helper)'
+        : 'off (opt-in with --allow-process-control --token)';
+    console.log(`[companion] process controls: ${processStatus}`);
   });
   wss.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
@@ -490,6 +703,11 @@ if (values.once) {
       if (values.verbose) console.warn('[companion] rejected client: bad token');
       return;
     }
+    const requestOrigin = req?.headers?.origin ?? '';
+    ws.cltProcessOriginOk = processControlsEnabled && processOriginAllowed(requestOrigin);
+    if (processControlsEnabled && !ws.cltProcessOriginOk && values.verbose) {
+      console.warn('[companion] process controls unavailable for this client origin');
+    }
     clients.add(ws);
     if (values.verbose) console.log(`[companion] client connected (${clients.size} active)`);
     ws.isAlive = true;
@@ -501,7 +719,8 @@ if (values.once) {
         if (msg && msg.protocol === 'clt-hud' && msg.type === 'ping') {
           ws.send(JSON.stringify({ protocol: 'clt-hud', v: 1, type: 'pong', ts: Date.now() }));
         } else if (msg && msg.protocol === 'clt-hud' && msg.v === 1 && msg.type === 'control' && typeof msg.action === 'string') {
-          queueMediaControl(msg.action);
+          if (msg.action === 'kill-process') handleProcessControlRequest(ws, msg);
+          else queueMediaControl(msg.action);
         } else if (notificationsTest && msg && msg.protocol === 'clt-hud' && msg.v === 1 && msg.type === 'test-notification') {
           const ts = Date.now();
           forwardNotificationEvents([{
@@ -522,7 +741,7 @@ if (values.once) {
     });
     ws.on('error', () => { clients.delete(ws); });
     try {
-      ws.send(helloMessage());
+      ws.send(helloMessage(ws));
       if (latest) ws.send(snapshotEnvelope(latest));
     } catch { /* ignore */ }
   });

@@ -1,6 +1,6 @@
 # CLT // ORBITAL — Local Companion
 
-> 本地优先的 Windows 遥测伴侣。它通过回环 WebSocket 把真实系统指标提供给 **CLT // ORBITAL Live HUD**（Wallpaper Engine Web 壁纸）或任何兼容 `clt-hud v1` 的客户端；可选媒体控制和显式开启的 Windows Toast 通知桥。  
+> 本地优先的 Windows 遥测伴侣。它通过回环 WebSocket 把真实系统指标提供给 **CLT // ORBITAL Live HUD**（Wallpaper Engine Web 壁纸）或任何兼容 `clt-hud v1` 的客户端；可选媒体控制、显式开启且受保护的进程结束，以及可选的 Windows Toast 通知桥。  
 > 本仓库只包含伴侣组件；壁纸本体不在此仓库中。
 
 A local-only Windows telemetry companion for the **CLT // ORBITAL Live HUD** Wallpaper Engine web wallpaper and compatible `clt-hud v1` WebSocket clients.
@@ -10,10 +10,11 @@ A local-only Windows telemetry companion for the **CLT // ORBITAL Live HUD** Wal
 - **真实本机遥测**：CPU 负载、GPU 负载/显存占用、内存、系统盘容量与磁盘 IO、网络速率、默认网关延迟/抖动、活动端口、Top 进程、前台窗口、电池。
 - **可选真实 CPU 温度**：普通权限下尝试 ACPI 热区；AMD Ryzen ＋已安装的 AMD Ryzen Master SDK 可通过管理员模式读取封装温度。
 - **媒体播放控制**：兼容壁纸的媒体面板可通过伴侣发送上一首、播放/暂停、下一首、音量−、静音、音量+（无需管理员权限）。
+- **进程详情与可选结束进程**：快照中的 Top 进程附带可执行路径与启动时间；兼容壁纸可显示进程详情并复制信息。只有在启动时显式加上 `--allow-process-control` **且**提供非空共享 token 后，才接受经过来源检查的结束请求；默认关闭，强制结束前仍由兼容壁纸要求用户二次确认。
 - **可选 Windows 系统通知**：使用 `--notifications` 显式开启后，通过 Windows 通知监听把启动后新到的 Toast 文本送入兼容壁纸的信号流；默认关闭，启动前已有通知不读取。
 - **回环 only**：只监听 `127.0.0.1:17890`，不开放局域网或公网；无云端、无账号、无遥测上传、无自动更新。
 - **可选 token**：需要通过壁纸传入共享 token 时使用 `?token=…`；没有 token 时仅接受本机连接。
-- **明确边界**：系统通知默认不读取，仅在 `--notifications` 时读取新到的 Toast；始终不读取 IM、邮件、日历、剪贴板、键盘输入或屏幕内容；不安装服务或驱动。只有收到白名单控制指令时才发送系统媒体键/音量键。
+- **明确边界**：系统通知默认不读取，仅在 `--notifications` 时读取新到的 Toast；进程结束默认关闭，仅在 `--allow-process-control` 与 token 同时存在时生效；始终不读取 IM、邮件、日历、剪贴板、键盘输入或屏幕内容；不安装服务或驱动。只有收到白名单控制指令时才发送系统媒体键/音量键或结束指定非保护进程。
 
 ## 要求
 
@@ -21,6 +22,7 @@ A local-only Windows telemetry companion for the **CLT // ORBITAL Live HUD** Wal
 - [Node.js](https://nodejs.org/) ≥ 20（实测 Node.js 26）。
 - Windows PowerShell 5.1（Windows 内置）。
 - 使用 `--notifications` 时，还需要当前 Windows 环境允许 `UserNotificationListener`（Toast）访问；不可用时伴侣会记录原因并继续以无通知模式运行。
+- 使用进程结束时，必须设置非空共享 token：`start-companion-process.cmd` 会自动生成/复用一个本地随机 token 并打印；也可自己提供 `--token`，在兼容壁纸的 `companion_token` 中填入相同值。
 - 只有需要 **AMD Ryzen CPU 温度** 时才需要：本机已安装的 AMD Ryzen Master SDK（由 AMD 或主板厂商软件提供；本仓库不分发）。
 
 ## 快速开始
@@ -48,7 +50,21 @@ A local-only Windows telemetry companion for the **CLT // ORBITAL Live HUD** Wal
 
    连接成功后，兼容壁纸媒体面板的上一首、播放/暂停、下一首、音量−、静音、音量+ 会自动启用；未连接伴侣时按钮保持禁用。
 
-5. （可选）启用真实 Windows 通知：关闭普通窗口，改为：
+5. （可选）查看进程详情：媒体面板/遥测正常；兼容壁纸的进程行可打开详情，读取 Top 进程的 PID、CPU、内存、路径与启动时间。结束进程能力默认关闭，按下一步显式启用。
+
+6. （可选）启用进程结束：关闭普通窗口，改为：
+
+   ```powershell
+   npm start -- --allow-process-control --token "use-a-long-random-token"
+   ```
+
+   或双击 [`start-companion-process.cmd`](start-companion-process.cmd)：它会读取或生成 `.clt-process-token`（已在 `.gitignore` 中忽略）并在窗口打印 token。把同一 token 填入兼容壁纸的 `companion_token` 设置。**没有匹配 token 时进程控制不会启用。** 进程结束前，兼容壁纸应要求用户确认；强制结束不会保存目标进程的数据。若要同时启用通知，运行：
+
+   ```powershell
+   node companion/server.mjs --allow-process-control --notifications --token "the-token"
+   ```
+
+7. （可选）启用真实 Windows 通知：关闭普通窗口，改为：
 
    ```powershell
    npm start -- --notifications
@@ -56,7 +72,7 @@ A local-only Windows telemetry companion for the **CLT // ORBITAL Live HUD** Wal
 
    日志出现 `Windows notifications: live` 后，兼容壁纸会收到启动后新到的 Toast 通知；启动前已有的通知不会重放。需要 Windows 已允许通知访问；如果日志提示不可用，通知保持模拟，其他遥测不受影响。
 
-6. 要启用 AMD Ryzen CPU 温度，关闭普通窗口，改为：
+8. 要启用 AMD Ryzen CPU 温度，关闭普通窗口，改为：
 
    ```powershell
    npm run companion:admin
@@ -84,7 +100,8 @@ npm run once
 | `--latency-host <host|none|auto>` | `auto` | ICMP 延迟探测目标；`auto` 仅探测默认网关，`none` 完全关闭（环境变量 `CLT_COMPANION_LATENCY_HOST`）。 |
 | `--once` | false | 打印一帧快照后退出。 |
 | `--no-controls` | false | 禁用媒体控制通道：不通告 `controls` 能力，不启动媒体 helper，壁纸端按钮禁用。 |
-| `--dry-run-controls` | false | 仅测试用：接受控制指令并记录日志，但不注入任何键。 |
+| `--dry-run-controls` | false | 仅测试用：媒体动作只记日志不注入键；进程结束走 helper 的 `-DryRun` 做身份/保护校验，但不真正结束进程。 |
+| `--allow-process-control` | false | 显式允许结束非保护进程（**必须同时提供非空 `--token`**）；满足条件时才能在已连接、来源允许的客户端上通告 `process-controls`。默认关闭。 |
 | `--notifications` | false | 显式启用 Windows Toast 通知桥：只转发启动后新到的 Toast（应用名、标题、正文）；启动前已有通知仅用于身份去重，不读取正文。默认关闭。 |
 | `--notifications-test` | false | 仅测试用：不通告/读取真实 Windows 通知，只在客户端发送 `test-notification` 时生成合成通知事件。普通使用不要带此参数。 |
 | `--verbose` | false | 输出连接/断开与 helper 诊断信息。 |
@@ -94,6 +111,7 @@ npm run once
 npm start -- --port 17890 --interval 3000 --latency-host none --verbose
 npm start -- --token "use-a-long-random-token"
 npm start -- --notifications
+npm start -- --allow-process-control --token "use-a-long-random-token"
 node companion/server.mjs --help
 ```
 
@@ -128,6 +146,16 @@ Wallpaper Engine 的 Web 媒体集成只提供只读监听（标题/艺术家/�
 - 音量按钮使用系统音量键，步进由 Windows 决定；本工具不读取或显示当前音量，也不提供进度拖动。部分播放器、远程桌面/锁屏会话或禁用媒体键的环境可能不响应系统媒体键。
 - 启用 token 后，控制指令同样要求认证；请只允许可信的本机客户端连接。
 
+## 进程详情与结束进程（可选，默认关闭）
+
+- **详情数据**：快照的 `processes[]` 每条包含 `pid`、`name`、`cpu`、`memPct`、`memMb`、`path`、`startedAt`（最多 Top 28，由 CPU 降序）。受保护进程的 `path` 可能为空、`startedAt` 可能为 `null`。路径可能包含本机用户名或安装位置，兼容壁纸应在展示/复制前按自身隐私设置脱敏；本程序不做展示脱敏。
+- **启用条件**：必须同时满足 `--allow-process-control`、**非空 `--token`**、`process-control.ps1` 存在且未使用 `--once`。普通 `npm start`、`start-companion.cmd` 与管理员温度快捷方式都不允许结束进程。`start-companion-process.cmd` 会生成/打印本地 token。
+- **认证与来源**：token 是强制认证层。没有 token 时即使带 `--allow-process-control` 也不会通告 `process-controls`；启用后所有客户端都必须使用匹配的 `?token=` 连接。服务端还会检查浏览器 `Origin`，只允许 `file://`（通常为 `Origin: null`）、`null` 或回环开发地址；但沙盒 iframe 也可能发送 `null`，所以不能只依赖 Origin。**不要公开 `.clt-process-token` 或 `--token`。**
+- **请求与结果**：客户端发送 `{"protocol":"clt-hud","v":1,"type":"control","action":"kill-process","pid":1234,"name":"example","requestId":"proc-abc-1"}`；服务端以 `control-result` 返回 `{ requestId, action, ok, pid, name, reason? }`，`reason` 可能是 `disabled`、`forbidden-origin`、`protected`、`name-mismatch`、`not-found`、`access-denied`、`busy`、`bad-request`、`helper-error` 或 `kill-failed`。
+- **保护与执行**：服务端校验 PID 为 4–2147483647 的整数、名称非空且 ≤80 字符、`requestId` 合法；拒绝伴侣自身、Windows 关键保护名（System、Idle、Registry、Memory Compression、Secure System、smss、csrss、wininit、winlogon、services、lsass、lsaiso、lsm、MsMpEng、fontdrvhost）与队列过载。首次有效请求才启动 `process-control.ps1`；helper 再次用 `Get-Process` 读取真实进程名，要求与请求名称（忽略 `.exe` 与大小写）一致，再检查自身与保护名单，最后才调用 `Stop-Process -Force`。错误原因不包含底层敏感文本。`--dry-run-controls` 用 `-DryRun` 走同样的校验但不结束进程。
+- **能力边界**：只结束单个指定进程，不结束进程树，不修改优先级/挂起/启动项，不读取命令行参数或环境变量，不绕过 Windows 权限。管理员进程通常需要以管理员身份启动伴侣。强制结束不保存数据且不可撤销。兼容壁纸必须在请求前向用户显示明确的二次确认，且仅在实时连接、能力可用、目标仍在最新样本中时允许操作。
+- **测试**：`npm test` 中的进程测试只对测试自己创建的一次性 Node 子进程调用 `-DryRun`，不会结束真实应用。
+
 ## Windows 系统通知（可选）
 
 Windows 通知读取是**显式 opt-in**；默认 `npm start` 不读取通知。
@@ -146,6 +174,8 @@ Windows 通知读取是**显式 opt-in**；默认 `npm start` 不读取通知。
 - 只用回环 WebSocket，没有账号系统、分析统计、崩溃报告或自动下载。
 - 默认不读取通知；仅显式 `--notifications` 时读取启动后新到的 Windows Toast 文本（启动前已有通知只用于身份去重）。不读取 IM、邮件、日历、剪贴板、键盘、屏幕或文件内容。
 - 不监听键盘；媒体控制只在收到壁纸的白名单动作时注入系统媒体键/音量键，`--no-controls` 可完全关闭。
+- 进程列表发送进程名、PID、CPU、内存、可执行路径与启动时间到本机回环客户端；兼容壁纸负责脱敏。进程结束默认关闭，必须同时使用 `--allow-process-control` 与非空 token；所有结束请求还要通过来源、保护名单与实时进程名/PID 校验。
+- 本地 token 文件 `.clt-process-token` 仅用于让兼容壁纸与伴侣匹配认证，等价于访问本机回环伴侣的凭据；不要提交或分享。`.gitignore` 已忽略该文件。
 - 不写入遥测历史；不安装服务/驱动/开机启动项。
 - 通知 helper 不保存通知正文；内存中最多保留 512 个已见通知身份用于去重，退出即清空。窗口/通知文本会发送到本机回环客户端，请使用兼容壁纸的脱敏/隐私模式。
 - **窗口标题和应用名可能包含敏感信息**，它们会发送到本机回环客户端。请使用兼容壁纸的脱敏/隐私模式；不要把含本机信息的 `npm run once` 输出发到公开 Issue。
@@ -154,7 +184,7 @@ Windows 通知读取是**显式 opt-in**；默认 `npm start` 不读取通知。
 
 ## 客户端协议
 
-WebSocket 消息为 UTF-8 JSON，协议名 `clt-hud`、版本 `1`。服务端会在连接时发送 `hello` 与最近一次 `snapshot`，默认每 2000 ms 推送一次快照；支持 `ping`/`pong` 和白名单 `control` 动作。控制能力通过 `hello.data.capabilities` 中的 `controls` 通告；通知桥就绪后会重新发送携带 `notifications` 能力与 `eventBuckets:["notification"]` 的 `hello`，并通过 `events` 消息推送通知事件。字段、示例与限制见 [`PROTOCOL.md`](PROTOCOL.md)。
+WebSocket 消息为 UTF-8 JSON，协议名 `clt-hud`、版本 `1`。服务端会在连接时发送 `hello` 与最近一次 `snapshot`，默认每 2000 ms 推送一次快照；支持 `ping`/`pong` 和白名单 `control` 动作。控制能力通过 `hello.data.capabilities` 中的 `controls` 通告；`process-controls` 仅在 `--allow-process-control` 与非空 token 同时启用、且当前连接来源允许时通告；进程结束结果用 `control-result` 回传。通知桥就绪后会重新发送携带 `notifications` 能力与 `eventBuckets:["notification"]` 的 `hello`，并通过 `events` 消息推送通知事件。字段、示例与限制见 [`PROTOCOL.md`](PROTOCOL.md)。
 
 本仓库只实现采集端。壁纸端应自行执行字段钳制、HTML 转义以及隐私脱敏——伴侣传来的文本不等于可以直接信任的 HTML。
 
@@ -164,7 +194,7 @@ WebSocket 消息为 UTF-8 JSON，协议名 `clt-hud`、版本 `1`。服务端会
 npm test
 ```
 
-测试仅在 Windows 上运行：通过 Windows PowerShell 解析 AMD CLI 输出样例并检查使用 `GetPMTableData`；以 `-DryRun` 检查媒体控制 helper 的六动作白名单；以 `-SelfTest` 检查通知 helper 的事件形状、文本清理与长度边界。测试不会启动 AMD CLI、不会触发 UAC、不会读取真实温度、不会读取真实通知，也不会注入任何媒体/音量键。
+测试仅在 Windows 上运行：通过 Windows PowerShell 解析 AMD CLI 输出样例并检查使用 `GetPMTableData`；以 `-DryRun` 检查媒体控制 helper 的六动作白名单；以 `-SelfTest` 检查通知 helper 的事件形状、文本清理与长度边界；对测试自己创建的一次性 Node 子进程执行进程控制 helper 的 `-DryRun`，验证名称匹配与保护名单且不会结束目标。测试不会启动 AMD CLI、不会触发 UAC、不会读取真实温度、不会读取真实通知，也不会注入任何媒体/音量键或结束真实应用。
 
 ## 目录结构
 
@@ -175,13 +205,17 @@ npm test
 │  ├─ telemetry.ps1       常驻 PowerShell 采样器
 │  ├─ amd-temp.ps1        可选的 AMD Ryzen Master SDK 温度桥
 │  ├─ media-control.ps1   媒体/音量键控制 helper
+│  ├─ process-control.ps1 可选的进程结束 helper（--allow-process-control + token）
+│  ├─ process-token.mjs   读取/生成 .clt-process-token 并打印
 │  ├─ notifications.ps1   可选的 Windows Toast 通知桥（--notifications）
 │  └─ start-elevated.ps1  UAC 启动器
 ├─ tests/
 │  ├─ amd-temp.test.mjs   温度输出解析测试
 │  ├─ media-control.test.mjs 媒体控制白名单 dry-run 测试
-│  └─ notifications.test.mjs 通知 helper 自测
+│  ├─ notifications.test.mjs 通知 helper 自测
+│  └─ process-control.test.mjs 进程控制 helper dry-run 测试
 ├─ start-companion.cmd    普通权限启动
+├─ start-companion-process.cmd 进程控制 opt-in 启动（打印 token）
 ├─ start-companion-admin.cmd 管理员温度模式启动
 ├─ package.json
 ├─ PRIVACY.md
@@ -196,9 +230,10 @@ npm test
 3. Double-click `start-companion.cmd` (or run `npm start`). Keep the window open.
 4. Enable the local companion in a compatible wallpaper; the default endpoint is `ws://127.0.0.1:17890`.
 5. (Optional) Enable Windows toast notifications with `npm start -- --notifications`. Notifications already present at startup are ignored; access must be allowed by Windows. If the log reports notifications as unavailable, telemetry still works and the event feed stays simulated.
-6. For AMD Ryzen CPU temperature, close the normal companion and run `start-companion-admin.cmd` as administrator through the UAC prompt. GPU temperature and CPU frequency are not collected.
+6. (Optional) Enable process termination (off by default) with `npm start -- --allow-process-control --token "<long random token>"`, or double-click `start-companion-process.cmd`, which creates/reuses `.clt-process-token` and prints it. Enter the same token in the compatible wallpaper's `companion_token` setting. A non-empty matching token is mandatory; termination requests also require the correct local origin, a name/PID match and protection checks.
+7. For AMD Ryzen CPU temperature, close the normal companion and run `start-companion-admin.cmd` as administrator through the UAC prompt. GPU temperature and CPU frequency are not collected.
 
-When connected, compatible wallpapers can use the companion to send previous/next, play/pause, volume down/up and mute actions as Windows media/volume keys. Use `--no-controls` to disable this channel completely. Notifications are off by default; with explicit `--notifications`, only newly arriving Windows toast notifications are read after startup. Messages, mail, calendar and clipboard are never read. The companion binds to `127.0.0.1` only. See [PRIVACY.md](PRIVACY.md) and [PROTOCOL.md](PROTOCOL.md).
+When connected, compatible wallpapers can use the companion to send previous/next, play/pause, volume down/up and mute actions as Windows media/volume keys. Use `--no-controls` to disable this channel completely. Process termination is off by default and requires explicit `--allow-process-control` plus a matching shared token; it force-stops one name/PID-verified non-protected process at a time and is irreversible. Notifications are off by default; with explicit `--notifications`, only newly arriving Windows toast notifications are read after startup. Messages, mail, calendar and clipboard are never read. The companion binds to `127.0.0.1` only. See [PRIVACY.md](PRIVACY.md) and [PROTOCOL.md](PROTOCOL.md).
 
 ## 许可与声明
 
