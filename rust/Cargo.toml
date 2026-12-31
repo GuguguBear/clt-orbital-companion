@@ -1,0 +1,15 @@
+[workspace]
+members = ["clt-backend"]
+resolver = "3"
+
+[workspace.package]
+version = "2.2.0"
+edition = "2024"
+license = "MIT"
+authors = ["CLT // ORBITAL"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

@@ -1,263 +1,371 @@
-# CLT // ORBITAL — Local Companion
+# CLT // ORBITAL — Live HUD Desktop
 
-> 本地优先的 Windows 遥测伴侣。它通过回环 WebSocket 把真实系统指标提供给 **CLT // ORBITAL Live HUD**（Wallpaper Engine Web 壁纸）或任何兼容 `clt-hud v1` 的客户端；可选媒体控制、显式开启且受保护的进程结束、按需网络诊断，以及可选的 Windows Toast 通知桥。  
-> 本仓库只包含伴侣组件；壁纸本体不在此仓库中。
+**黑底银白科幻圆环 · 条形码矩阵槽位 · 内环光丝流转 · 本地优先的 Wallpaper Engine Web 壁纸**
 
-A local-only Windows telemetry companion for the **CLT // ORBITAL Live HUD** Wallpaper Engine web wallpaper and compatible `clt-hud v1` WebSocket clients.
+> 最终形态：**Wallpaper Engine Web 壁纸（Windows）**，纯前端静态资源、离线零构建依赖；真实系统遥测由**可选的本地 Companion Daemon**（`ws://127.0.0.1`）提供；复杂预设编辑由独立的 **Preset Studio** 离线完成。纯壁纸端不假设任何原生桌面权限，不包含任何可执行文件。
 
-## 特性
+> **当前版本：v2.2.0**（单版本来源为 [package.json](package.json)）。本版在网络详情中加入 **网络观测站**：出口 IP / 系统代理 / DNS 出站审计、10 次真实 RTT 与丢包采样，以及可选的用户自装 NextTrace 路径追踪（不自动下载、不捆绑 GPL 二进制）。v2.1.0 的 **64 路全实时矩阵**（14 系统指标 + 16 逐核负载 + 34 CPU 实时进程排名，64 通道互不重复，严格无模拟）与 v2.0.0 的**原生 Rust 单可执行后台**继续保留。交付边界见 [网络观测站说明](docs/10-network-observatory.md) 与 [Rust 后台迁移说明](docs/09-rust-backend-migration.md)。
 
-- **真实本机遥测**：CPU 负载、GPU 负载/显存占用、内存、系统盘容量与磁盘 IO、网络速率、延迟/抖动与最近 16 次丢包窗口、适配器/IPv4/网关/DNS/协商速率、累计流量与包速率、TCP 状态与 UDP 端点、活动端口、Top 进程、前台窗口、电池。
-- **可选真实 CPU 温度**：普通权限下尝试 ACPI 热区；AMD Ryzen ＋已安装的 AMD Ryzen Master SDK 可通过管理员模式读取封装温度。
-- **媒体播放控制**：兼容壁纸的媒体面板可通过伴侣发送上一首、播放/暂停、下一首、音量−、静音、音量+（无需管理员权限）。
-- **进程详情与可选结束进程**：快照中的 Top 进程附带可执行路径与启动时间；兼容壁纸可显示进程详情并复制信息。只有在启动时显式加上 `--allow-process-control` **且**提供非空共享 token 后，才接受经过来源检查的结束请求；默认关闭，强制结束前仍由兼容壁纸要求用户二次确认。
-- **按需网络诊断**：提供非空 token 时，兼容壁纸可显示网络诊断面板，并按用户点击执行网关 Ping、公网 Ping、DNS 解析、TCP 443 与基于系统开源 `curl` 的 HTTP/TLS 探测。目标由启动参数决定，客户端不能注入地址；后台不会自动发起公网探测。
-- **可选 Windows 系统通知**：使用 `--notifications` 显式开启后，通过 Windows 通知监听把启动后新到的 Toast 文本送入兼容壁纸的信号流；默认关闭，启动前已有通知不读取。
-- **回环 only**：只监听 `127.0.0.1:17890`，不开放局域网或公网；无云端、无账号、无遥测上传、无自动更新。
-- **可选 token**：需要通过壁纸传入共享 token 时使用 `?token=…`；没有 token 时仅接受本机连接。
-- **明确边界**：系统通知默认不读取，仅在 `--notifications` 时读取新到的 Toast；进程结束默认关闭，仅在 `--allow-process-control` 与 token 同时存在时生效；网络探测仅在 token 存在且用户点击时执行；始终不读取 IM、邮件、日历、剪贴板、键盘输入或屏幕内容；不安装服务或驱动。只有收到白名单控制指令时才发送系统媒体键/音量键、结束指定非保护进程或执行一次网络探测。
+![CLT // ORBITAL 默认 2560×1440 画面](docs/screenshots/wallpaper-2560x1440.png)
 
-## 要求
+| 64 路全实时矩阵 · 本地伴侣在线（实机数据） | 64 路全实时矩阵 · 无数据源（全部 `--`） |
+|---|---|
+| ![64 路全实时矩阵实机连接](docs/screenshots/realtime-64-live.png) | ![64 路全实时矩阵离线](docs/screenshots/realtime-64-offline.png) |
 
-- Windows 10/11。
-- [Node.js](https://nodejs.org/) ≥ 20（实测 Node.js 26）。
-- Windows PowerShell 5.1（Windows 内置）。
-- 使用 `--notifications` 时，还需要当前 Windows 环境允许 `UserNotificationListener`（Toast）访问；不可用时伴侣会记录原因并继续以无通知模式运行。
-- 推荐入口是根目录唯一的 [`start-companion.cmd`](start-companion.cmd)：它会请求一次 UAC，以管理员权限一次启用全部功能（遥测、CPU 温度尝试、通知、媒体控制、受保护的进程结束、网络诊断），并自动生成/复用 `.clt-process-token` 后在窗口打印。也可手动传 `--token`，并在兼容壁纸的 `companion_token` 中填入相同值。
-- 使用 HTTP/TLS 探测时，需要 Windows 10/11 自带的 `curl.exe`（通常位于 `%SystemRoot%\System32\curl.exe`）；缺失时只用其他探测，HTTP 单项会返回 `unavailable`。
-- 只有需要 **AMD Ryzen CPU 温度** 时才需要：本机已安装的 AMD Ryzen Master SDK（由 AMD 或主板厂商软件提供；本仓库不分发）。
+| 网络观测站 · 出口审计（DRY RUN 示例） | NextTrace 路径追踪（DRY RUN 示例） |
+|---|---|
+| ![](docs/screenshots/network-observatory.png) | ![](docs/screenshots/nexttrace-route.png) |
+
+## 版本与更新
+
+- **当前版本：`v2.2.0`**。版本号由 [package.json](package.json) 统一提供，显示在 HUD 顶栏与底栏、Preset Studio 顶栏、AI 控制台顶栏，并写入伴侣 / AI Bridge 的日志与 `hello`。
+- **每次用户可见的更新都必须递增版本号**，不能只改代码：修复用 `npm run version:patch`，新功能用 `npm run version:minor`，不兼容变更用 `npm run version:major`。这些命令会同步 [package.json](package.json) 与 [package-lock.json](package-lock.json)，不自动创建 Git 提交或标签。
+- 版本递增后必须重新执行 `npm run build` 和 `npm run verify`，再同步本机 WE 项目资源；交付说明、验证报告与带版本的截图应写明对应版本。进入下一轮更新前先递增版本，用户即可从 HUD 顶栏/底栏直接确认是否已更新。
+
+### v2.0.0 默认入口与升级前必读
+
+- **默认运行方式**：`03-启动完整功能伴侣.cmd` / `03-启动完整功能伴侣-托盘.vbs` 启动安装目录 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe --tray`。启动器在需要时请求 UAC，拉起同一个 Rust 可执行文件作为后台子进程；运行时不需要 Node.js、PowerShell、WinForms、Python 或外部语音 helper 进程。
+- **首次或重建后安装**：在项目目录运行 `npm run rust:build` 与 `npm run rust:install`。安装脚本把 release 可执行文件复制到 `%LOCALAPPDATA%\CLT-ORBITAL\bin\`（避免工作区若带 Low Integrity 标签时影响托盘/UIPI），并验证它能报告当前版本。不需要 Rust 工具链即可运行已安装的 03，只在重新构建时需要。
+- **先退出旧托盘**：升级自 v1.11.0 或更早版本时，先从旧 `CLT Companion` 托盘菜单选 `Quit CLT Companion`，再运行新版 03。旧 Node 托盘和 Rust 启动器共用同一个单实例互斥量；若旧托盘仍在运行，新 03 会按设计直接退出，不会热替换或自动杀掉旧进程。旧 Node/PowerShell 后台不会被本版安装或验证自动停止。
+- **配置与 token 不迁移**：继续使用项目根目录的 `.clt-process-token`，AI 配置/模型缓存仍为 `%APPDATA%\CLT-ORBITAL\ai-config.json` 与 `ai-models.json`，日志仍为 `%LOCALAPPDATA%\CLT-ORBITAL\logs\companion.log` / `companion.err.log`（每次启动轮转，各保留 5 份）。已有 DeepSeek/其他厂商 Key 与语音设置保持原值。
+- **Node/PowerShell 源保留为回退**：`companion/` 与 `ai/*.mjs` 仍可手动运行用于对照或回滚；下文凡提到 WinForms/PowerShell helper/Node 的段落是保留下来的 legacy 行为说明，默认 03 已不使用它们。原生实现、功能映射、验证证据和已知限制见 [docs/09](docs/09-rust-backend-migration.md)。
+
+### v2.1.0 新增：64 路全实时矩阵（无模拟）
+
+- **在哪里选**：Wallpaper Engine 侧栏 →「槽位映射 → 槽位预设」选择 **全实时 64 路 · 无模拟**（`slot_preset=realtime64`）；Preset Studio 的槽位页有「全实时 64」按钮，完整预设里也有「64 路全实时矩阵 / REALTIME MATRIX 64」。
+- **64 个通道怎么组成（互不重复）**：14 个系统指标（CPU/GPU/显存/内存/磁盘容量/磁盘读/磁盘写/下行/上行/延迟/抖动/进程数/端口数/在线时间）+ 16 个逻辑处理器逐核负载（`CORE 01…16`）+ 34 个 CPU 耗尽排名进程（`RANK 01…34`）。通道 id、标签、短标签与真实数据源身份在构建时和单元测试中逐一验证唯一；不使用预留/待命通道，也不使用温度、电池等在本机可能不存在的传感器。
+- **实时性**：遥测仍由本地伴侣通过 `ws://127.0.0.1` 推送；Rust 与 Node 回退都新增 `metrics.cpuCoreLoads`（按逻辑处理器的即时负载）并把 Top 进程从 28 行扩展到 40 行，前端对每 2 秒的新快照刷新。逐核/进程排名只接受 `source=live` 的快照，模拟快照不含这些字段。
+- **强制性**：选定 `realtime64` 后即使 `slot_count` 填 24 或 `simulation_fallback` 为真，也固定显示 64 槽并强制 `companion.fallbackSimulation=false`。自定义槽位 JSON 仍可覆盖绑定内容，但不会解除 64 槽/无模拟约束。
+- **离线和断连行为**：未启用本地伴侣、token 错误或连接断开后，64 个通道全部显示 `--`；面板来源显示「无遥测源」，顶栏为「无遥测 · 等待伴侣」，不会显示 `0%`/`0 B/s` 等占位读数，也不会启动模拟器或保留模拟事件。严格模式切换时会立即清除已有 `origin=sim` 历史事件。
+- **使用前提**：默认 `03-启动完整功能伴侣.cmd` 启动已安装的 Rust 后台，并在 WE 侧栏开启 `companion_enabled` 并填入同一个共享 token（托盘菜单 `Copy Shared Token`）。本机 16 线程主机可填满 16 个逐核通道；如果目标机逻辑处理器少于 16 个，多出的核心通道会诚实显示 `--`，不会伪造读数。
+- **升级当前运行中的后台**：v2.1.0 之前的伴侣不提供 `cpuCoreLoads` 且只发送 28 行进程，也**不会热加载**新代码；请先从旧 `CLT Companion` 托盘菜单退出，再运行新版 `03` 启动 v2.1.0 Rust 后台，然后在 Wallpaper Engine 中重新打开/应用项目以加载新资源和侧栏选项。旧进程存在时本项目的脚本不会自动结束或替换它。
+- **数据真实性边界**：64 个通道显示的是本机采集值或「无数据」；没有模拟值。系统的通知/IM/邮件等事件桶不包含在此预设中（本预设 64 槽全部是遥测/进程源）。
+
+### v2.2.0 新增：网络观测站（EXIT / ROUTE）
+
+- **入口**：打开右侧「网络流量 → 网络诊断与详情」，弹窗顶部新增 `LINK / EXIT AUDIT / ROUTE` 三个标签页。旧的链路诊断、五个即时探针与结果历史保持不变。
+- **出口审计（EXIT AUDIT）**：点击后才查询固定的三个出口 IP 服务 `ipwho.is`、`ip.sb`、`myip.ipip.net`，同时读取本机网卡/默认路由源地址/DNS、环境变量代理、WinINET 系统代理、PAC 与隧道适配器；对每个系统 DNS 服务器向 `whoami.akamai.net` 发送一次 DNS 出站查询，并用返回的解析器出口 IP 比对 ASN。界面给出 IPv4/IPv6、多源出口是否一致、hosting 类型、路由源是否与主网卡不同、DNS 是否与出口同网等**证据信号**。
+- **真实性边界**：出口审计不会宣称“已确认 VPN”。不同网站/游戏使用不同 IP 库与检测策略；本工具展示的是第三方 IP 库分类与本地网络事实，`net_audit_not_verdict` 明确说明。DNS 出站是针对性检查，不等同于完整浏览器 DoH/DNS 泄漏审计。
+- **线路质量**：EXIT 标签页可发起 10 次采样，分别测默认网关、`CLT_NET_PROBE_HOST`（默认 `223.5.5.5`）与可选自定义目标，显示真实 RTT/丢包/抖动/源地址；若加速器只接管指定进程/端口，本探测可能绕过加速隧道，界面会明确提示。
+- **NextTrace（可选外挂）**：用户自行安装 NextTrace 后，Rust 后台在启动时通过 PATH/常见安装位置检测（也可用 `--nexttrace-bin` 或 `CLT_NEXTTRACE_BIN` 指定）；ROUTE 标签页显示版本、目标输入与 GeoIP 开关，执行 `--json` 传统 traceroute 并解析跳点、ASN、地理、RTT/丢包。**不随项目分发或自动下载 NextTrace**（上游为 GPL-3.0 且 Windows 支持实验性）；仅传 ICMP 参数，不自动安装 WinDivert 或提升权限；GeoIP 默认关闭，开启时明确提示会向 NextTrace 相关服务发送跳点 IP。
+- **隐私与权限**：所有新动作都需要已连接、带共享 token 且 Origin 可信的本地伴侣；仅 Rust v2.2+ 后台提供，Node legacy 回退的新标签页会如实显示不可用，不会伪造结果。结果只在内存中显示，不落盘、不写日志；代理 URL 中的凭据在 Rust 端脱敏；不读取浏览器历史/剪贴板/抓包。
+- **升级提示**：旧伴侣不会热加载 v2.2.0。先从旧 `CLT Companion` 托盘退出，重新运行 `03` 启动已安装的 v2.2.0 Rust 后台；如果新装 NextTrace，需再重启一次后台完成检测，并在 Wallpaper Engine 中重新打开/应用项目以加载新前端资源。详细说明见 [docs/10-network-observatory.md](docs/10-network-observatory.md)。
+
+## 语言支持
+
+- 壁纸运行时、WE 侧栏属性与模拟事件支持 **12 种语言**（采用 Wallpaper Engine 官方翻译指南列出的 Steam 前 12 大语言）：English、简体中文、Русский、Español、Português、Deutsch、日本語、Français、Polski、한국어、Türkçe、繁體中文。
+- **切换方式**：在 Wallpaper Engine 的 `Settings → General → Language` 选择语言后，壁纸会通过 `applyGeneralProperties({ language })` 实时更新；侧栏属性标签则由 WE 根据同一个设置自动选择 `general.localization` 中的译文。浏览器离线预览跟随 `navigator.language`；自动测试可通过 `__CLT_WE__.applyGeneralProperties({ language })` 指定语言。
+- 未在本次 12 种语言内的 WE 语言代码按官方建议回退到 English。玩家在 Preset Studio 或 `slots_json` 里自定义的名称、真实通知/媒体原文不会被自动翻译；预置槽位标签、指标/事件桶名称、UI、内置规则名、告警提示和模拟事件内容均有本地化。
+- 本次多语言范围是**壁纸本体与 WE 侧栏**。Preset Studio、AI 控制台和 `03` 托盘菜单的自身界面仍以中文为主；AI 回答会遵循用户语言。品牌名、CPU/GPU/FPS 等缩写与科幻装饰标记保留原文。
+
+![日语界面示例：1920×1080，6 个面板与 5 条信号行](docs/screenshots/localization-ja.png)
+
+## 支持作者
+
+CLT // ORBITAL 的壁纸本体、Preset Studio、本地伴侣与 AI 接入都可以完整使用，不设付费墙。如果这个项目对你有帮助，可以选择性支持后续开发：
+
+- ☕ [Buy Me a Coffee](https://buymeacoffee.com/gugugubear)
+- [Ko-fi](https://ko-fi.com/gugugubear)
+
+这些链接**只会在你明确点击后**打开：WE 会把它显示在右侧栏顶部的支持说明中，并在打开浏览器前要求确认；壁纸页面自身不会打开浏览器或请求外链。README、Preset Studio 和 AI 控制台中的链接同样在新标签页打开，并带 `rel="noopener noreferrer"`；不点击不会产生任何外部网络请求。
+
+## 交付地图
+
+| 交付 | 位置 |
+|---|---|
+| **1. 总体架构**（壳层 / 采集 Adapter / 事件总线 / Ring Buffer / 渲染引擎职责） | [docs/01-architecture.md](docs/01-architecture.md) |
+| **2. 自定义配置 Schema**（配置字段、校验、WE 属性映射、导入导出） | [docs/02-config-schema.md](docs/02-config-schema.md) · [schema/hud-config.schema.json](schema/hud-config.schema.json) |
+| **3. 可运行核心原型** | [wallpaper/](wallpaper/)（WE 运行时）· [studio/](studio/)（Preset Studio）· 本 README 的“快速开始” |
+| **4. 平台接入与坑点** | [docs/06-platform-pitfalls.md](docs/06-platform-pitfalls.md) · [docs/03-wallpaper-engine-integration.md](docs/03-wallpaper-engine-integration.md) |
+| WE 项目目录结构、完整 `project.json`、监听与降级核心代码 | [docs/03-wallpaper-engine-integration.md](docs/03-wallpaper-engine-integration.md) · [project.json](project.json) |
+| **v2.0.0 默认原生 Rust 后台**（架构、安装、功能等价、验证与限制） | [docs/09-rust-backend-migration.md](docs/09-rust-backend-migration.md) · [rust/README.md](rust/README.md) · [rust/](rust/) |
+| **网络观测站（v2.2.0）**：出口 IP / 代理 / DNS 出站审计、线路质量与 NextTrace 可选外挂 | [docs/10-network-observatory.md](docs/10-network-observatory.md) |
+| 本地伴侣协议、运行、安全与扩展（默认 Rust；Node/PowerShell 回退说明保留） | [docs/04-companion-daemon.md](docs/04-companion-daemon.md) · [companion/](companion/) |
+| 本地 AI Bridge：多厂商密钥、模型列表自动刷新、语音控制台与 HUD 状态（默认 Rust；网页与 API 保持） | [docs/08-ai-bridge.md](docs/08-ai-bridge.md) · [ai/](ai/) |
+| 创意工坊上架自检清单 + 中英文描述文案 + 缩略图 | [docs/05-workshop-checklist.md](docs/05-workshop-checklist.md) · [store-preview.png](store-preview.png) |
+| 自动化验证报告（命令、结果、数据点、未自动化项） | [docs/07-verification.md](docs/07-verification.md) · [docs/e2e-results.json](docs/e2e-results.json) · [docs/ai-e2e-results.json](docs/ai-e2e-results.json) |
+| 功能截图 | [docs/screenshots/](docs/screenshots/) |
+
+## 它是什么（以及不是什么）
+
+**是**：一个可导入 Wallpaper Engine 的完整 Web 壁纸原型（WE 侧栏 58 个实时生效的输入属性，另有支持说明等分组/说明项，共 78 个属性条目）、一个可离线运行的 Preset Studio 预设编辑器、以及一个可选的本地真实遥测伴侣。
+
+**不是 / 不做假设**：
+
+- 网页沙盒里**没有** CPU/GPU/内存/进程/通知/剪贴板的原生读取 API。因此默认开箱即用状态使用 **音频频谱 + 媒体信息 + 明确标注为「模拟」的系统遥测与消息流**；连接可选伴侣后，CPU/GPU/显存/内存/磁盘/网络/端口/进程/前台窗口切换为**真实遥测**。Windows 系统通知默认仍为模拟信号；只有用伴侣的 `--notifications`（或会自动带上它的完整功能启动器）显式开启、并授予 Windows 通知访问权限后，才会把启动后新到的 Toast 通知作为真实事件送入信号流。v1.9.0 起，显式启用 `--local-events`（完整功能启动器会自动带上）还会把真实遥测阈值告警与启动后新到的 System/Application 严重/错误事件日志送入 `security` 桶；这不需要账号，不读取 Security 日志。启动前已存在的通知/事件日志会被忽略；IM、邮件、日历和剪贴板仍为模拟，伴侣始终不读取剪贴板内容。
+- 壁纸本体不包含任何 `.exe/.dll/.ps1`，也不需要管理员权限；伴侣是独立目录、由用户按需在本地运行，**不随壁纸发布**。
+- 当前自动化环境未安装 Wallpaper Engine 本体：我们用真实的离线 `file://` 加载、注入假 WE API 的原生监听路径（不安装 shim）以及 Playwright 完成了可自动化的契约验证；真实 WE 编辑器/桌面上的最终人工验收步骤见 [03 §9](docs/03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤)。
+
+## 核心特性
+
+- **托盘伴侣（v2.0.0 原生）**：双击 `03-启动完整功能伴侣.cmd`（或显示为 `03-启动完整功能伴侣-托盘.vbs`）后只请求一次 UAC，随后由原生的 Rust 托盘启动器管理 Rust 后台（`%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`），**不保留常驻 CMD 窗口，也不启动 PowerShell/WinForms 或 Node**。右键托盘图标可查看运行状态、`Open AI Console`、`Copy Shared Token`、`Open Logs Folder`、`Restart Companion` 或 `Quit CLT Companion`；双击图标打开 AI 控制台。日志写入 `%LOCALAPPDATA%\CLT-ORBITAL\logs\`，每次启动时轮转，每个流保留最近 5 份旧日志。原生后台仍以同一管理员令牌运行遥测、AI Bridge 与内置语音线程；后续若要进一步最小化权限，应把遥测/通知与 CPU 温度、结束进程等按需能力拆开。
+- **本机真实事件源（v1.9.0，无需账号）**：启用 `--local-events` 后，`HealthEventMonitor` 只为真实遥测快照生成持续阈值告警——CPU 负载 ≥90% 连续 3 个采样、CPU 温度 ≥88°C 连续 2 个采样、内存 ≥92% 连续 3 个采样、磁盘已用 ≥95% 连续 2 个采样；各有释放阈值、锁存和冷却，模拟快照与遥测间隔超过 60 秒后的旧计数均不会触发。v2.0.0 默认 Rust 后台用原生 Win32 Event Log API（legacy Node 回退使用 `eventlog.ps1`），只读取 **System/Application** 日志 Level 1(Critical)/2(Error)：启动时已有记录仅用于建立 RecordId 基线，只转发之后的新记录；不读取 Security 日志。两类真实告警都进入现有 `security` 事件桶（应用名分别为 `CLT Monitor` / `Windows Event Log`），可在信号流/抽屉中查看；启用后壁纸会清除旧的安全桶模拟事件，但通知、IM、邮件、日历、剪贴板等其余桶仍按来源分别处理。不新增 WE 属性或事件桶，不抓取微信/QQ 数据库、邮箱、日历或屏幕。
+- **视觉**：中心银白刻度圆环、24/36/64 等可变槽位、每个扇区独立的条形码光条矩阵（按活动度、事件率、规则加权与局部音频感受响应）、内环汇聚/互联光丝 + 树突分枝 + 突触节点 + 流动粒子、可呼吸的音频感受膜与纤毛、告警/脉冲环、外环旋转扫描弧、核心时钟（日期/星期/UTC 偏移/CPU·GPU·MEM/热感）。
+- **音乐是神经系统的感受**：64 段频谱映射到圆环上对应角度的神经元，并向邻近节点轻微扩散；鼓点/音头造成的正谱通量会触发视觉专用的动作电位，从被点亮的扇区沿光丝向核心传播，强音头会分裂出更轻的邻域回声，较强的波可在下一级突触中继一次。持续的低音铺底/长音会生成缓和的“神经电流”，让网络在无鼓点段落也持续起伏；低频、中频、高频分别汇成核心的温和呼吸光环，音头抵达时绽放为柔和的纤毛与光点——**不套用告警的冲击环，也不计入事件、规则或 AI 计数**。静音后感受响应自然消退，自发的静默神经活动重新接管；`static` 档完全冻结，`calm`/`eco` 与 FPS 预算限制节奏密度。全部复用现有 rAF 与预分配缓冲，不新增 WebAudio、定时器或每帧对象。
+- **12 种主流语言**：HUD 文案、指标/事件桶名称、预置槽位标签、内置规则与告警、模拟事件、WE 侧栏 107 个标签/选项 token 与 14 个 WE 语言区域块全部本地化；WE 切换语言时侧栏与壁纸同时更新，未知语言安全回退 English。语言包位于 `src/locales/`，单测强制检查键完整、占位符一致、真实翻译比例和支持链接。
+- **11 套界面架构主题**：界面结构主题与配色完全解耦，不是换色。WE 侧栏「界面架构主题」或 Studio 外观页可切换：`01 轨道中枢`（均衡三栏）、`02 舰桥指挥`（左全高控制台＋右上主幕＋右下控制坞）、`03 矩阵舱室`（主舞台 2×2 大格＋马赛克面板）、`04 侧舷仪阵`（左主幕＋右侧 2×3 仪表阵）、`05 幕场影院`（上宽幅主幕＋底部六联坞）、`06 舱盖全息`（全幅 HUD＋悬浮侧席）、`07 天穹天桥`（上三联＋横向主幕＋下三联）、`08 双列机架`（中央门户＋两侧三层面板）、`09 脊线终端`（左侧竖向指挥脊）、`10 黑碑终端`（左侧 3×2 面板墙＋右侧通高门户）、`11 纤维光场`（收窄两侧玻璃仪舱、放大中央圆环并启用专属纤维/因果追踪渲染）。每套会真正重排主舞台与六个面板；窄屏、矮窗口和竖屏自动回退到可读的堆叠布局，模块开关、交互与全部数据绑定保持不变。
+- **纤维光场（v1.10.0，独立 opt-in 主题）**：选择 `11 · 纤维光场` 后，舞台获得更大画幅，两侧面板收窄并改用低边框玻璃仪舱与点线刻度。圆环额外叠加一条**离屏缓存的纤维场**：真实 `flowTarget`/基底轴突变成多股近并行纤维束，环上有四层开/闭珠链和小针状蕾丝；悬停扇区会出现局部纤维透镜。事件到达时，同一份真实扇区脉冲会触发白热针束与短径向数据块，warning/critical 使用琥珀/告警色且随脉冲衰减，不制造无事件的高能循环。抽屉里新增 `TRACE` 因果条：读取槽位真实来源、关键词/正则过滤条件、扇区、实际流向以及能指向该槽位的已启用规则（利用真实规则引擎计数）；只有最新事件确实满足条件时才高亮规则芯片。该追踪不展示虚构的 AI 思考图。切回 `01 轨道中枢`（或任何旧主题）即可回退；默认值、已有预设和旧主题的布局/绘制路径不变。
+- **动态神经光丝**：内环光丝构成会「活着」的神经网络。常态下，弱信号冲动自发沿已启用链路传递，节点呼吸/闪烁、树突末端微光、核心轨道点缓慢环绕；当事件、规则或指标触发扇区脉冲时，信号会从命中扇区沿 `flowTarget` 自动发出，强事件双脉冲，并继续级联最多两跳，点亮沿途节点与终末；抵达核心时触发核心边缘日冕、径向火花、扩散环与轨道点增强。不同严重度会使用主色/强调色/告警色的彗尾与核心反馈；悬停/聚焦继续只高亮关联回路。`static` 档冻结冲动与核心反馈；`eco`/`calm` 档降低节点、树突与冲动预算；全部复用唯一 rAF，无新增定时器、事件协议或逐帧对象分配。
+- **完整连接与机械核心**：24 个默认神经元全部拥有接入核心的轴突，终点落在 `0.438R` 并叠加突触终扣，贴合核心 `0.441R` 外环；`flowTarget` 指向其他扇区的神经元会额外获得一条永久基底轴突，原互连链路保留为较细的侧支，因此不再有浮在外圈、够不到核心的主光丝。核心外圈新增 96 条发丝刻度、24 条次级刻度、12 条主游标、8 段卡尺弧、32 条微刻度、48 颗珠点、8 颗菱形标记、内层低对比虹膜弧和 4 个锁桥，另有慢速陀螺弧绕行；中央时钟区域留空以保证 12px 字号的清晰度。以上全部进入既有静态缓存/单 rAF，不增加属性或事件；诊断新增 `basalTrunks`、`coreConnections` 与 `coreContactGapPx`。
+- **可选 AI Bridge（本地）**：伴侣带 `--ai-bridge` 启动后，同进程运行本地 `127.0.0.1:17891` 控制台（默认端口 = 伴侣端口 + 1，可由 `--ai-port` 覆盖）。内置 **24 个厂商/区域/协议入口**：OpenAI、Anthropic Claude、Google Gemini、xAI Grok、Cohere、Cerebras、NVIDIA NIM、DeepSeek、Mistral AI、Groq、OpenRouter、Together AI、SiliconFlow、智谱 BigModel/Z.ai、MiniMax、Moonshot Kimi、阿里百炼、本地 Ollama 及任意 OpenAI 兼容服务；支持厂商各自的模型列表、流式文本对话、停止生成、浏览器语音输入与朗读。模型列表在启动、保存密钥/地址、手动刷新和每 6 小时自动刷新，保留上次成功列表，失败原因可见；密钥只保存在本机或由环境变量提供，**不进入壁纸、预设、Studio 或创意工坊**。带 `--assistant`（`03` 启动器自动）时再启动桌面语音助手；模型调用共用控制台的当前厂商/模型与本地凭据。
+- **AI 控制台与 HUD 同源视觉（v1.5.0）**：`http://127.0.0.1:17891/` 使用与动态桌面一致的近黑底、银白主墨、冰蓝强调、珊瑚告警、细线方角面板、轨道与条形码式刻度背景；标题与正文使用本地 Rajdhani，版本号与序号使用本地 Orbitron，状态码/模型 ID/时间使用本地 JetBrains Mono。字体文件随 AI Bridge 从同源 `/assets/fonts/*` 提供，继续保持严格 CSP、无 CDN、无远程字体与无内联脚本。解锁门、厂商/模型列表、流式对话、语音控件和支持作者链接全部保留；1440×960、1180×860、1080×900、760×1100、390×844 视口均完成布局检查，窄屏自动单列。
+- **桌面驻留型 AI 助手（v1.6.0 起；v2.0.0 原生 Rust 运行时）**：用 `03-启动完整功能伴侣.cmd`（或手动 `--ai-bridge --assistant --token`）启动后，全局 **`Ctrl+Alt+Space`**、AI 助手托盘中的 `Talk to AI` 或 HUD 顶栏 **AI** 按钮会触发一次语音提问。v2.0.0 的 Rust 运行时在同一后台进程内用独立热键/托盘线程、WinMM 录音、SAPI COM 与 Edge 朗读协议完成原 PowerShell helper 的工作，不再启动 PowerShell 或外部语音进程；识别与朗读仍是一次性任务，麦克风只在主动触发后打开、说完/取消/超时后关闭。**没有唤醒词，也不会持续监听**；再次按热键可取消聆听、取消正在思考的语音回合，或在朗读时打断并开始下一次提问。识别文本发往控制台当前选定的厂商/模型，回答同时显示在 HUD 字幕中；助手另有一份仅存在 Bridge 内存中的会话（最多 12 条、24,000 字符，重启即清空），与浏览器控制台对话历史互不混用。控制台 `DESKTOP VOICE` 区显示待命/聆听/思考/播报/错误状态，管理 `语音播报`（默认开）、`只读桌面状态`（默认关）、`语音设置` 与 `清空语音上下文`；HUD 的 AI 按钮只在语音运行时就绪时出现，且只在桌面语音活动时显示 ON。桌面语音需要 Windows 10/11、默认麦克风与麦克风权限；默认识别仍使用 Windows 本机 SAPI 听写，朗读与识别的升级见下一条。浏览器语音仍是备用入口。
+- **语音质量升级（v1.7.0 起；v1.11.0 增加 DeepSeek ASR）**：朗读默认使用微软 Edge 在线神经语音「晓晓 · 温暖自然」；控制台「语音设置」可切换六种中文神经音色（晓晓、晓伊、云希、云健、云扬、云夏）或回退本机 Windows 离线语音，并选择回答语气（温暖亲切、自然随和、明快活泼、平静沉稳、专业利落）。语气会进入助手系统提示，并在神经朗读时微调语速/音高；神经合成只发送准备朗读的回答文本（≤1,200 字），不发送系统提示、只读上下文或浏览器历史；联网失败自动回退本机语音。识别默认为 Windows 本机方式；在「语音设置 → 语音识别」选择「云端识别」后可走两条路径：**DeepSeek** 使用官方 `/v1/tools/asr`，复用当前 DeepSeek Key，自动识别语种，不需要转写模型或单独选语言；**其他 OpenAI 兼容厂商**使用 `/audio/transcriptions`，须提供支持转写的模型（如 `whisper-1`、`gpt-4o-transcribe`、`whisper-large-v3-turbo`）并可选择自动/中文/English。只有显式选择云端识别后，触发的一句 WAV 录音才会上传；默认识别不上传。临时 WAV/MP3 在回合结束后删除，不进入壁纸包。热键 helper 可在没有本机识别器/本机合成语音时启动，控制台会按实际情况提示本地能力缺失。
+- **语音可靠性与诊断（v1.8.0 起；v2.0.0 原生等价实现）**：Node legacy 启动器会在启动前比对全部运行时依赖与锁文件（缺失/过期时执行 `npm install`）；默认 Rust 03 不再需要这些运行时依赖，`rust:install` 负责安装原生可执行文件。启动器也会检查 17891：如果旧的 CLT AI Bridge 仍占用该端口，会先询问是否结束旧进程；非 CLT 进程即使占用端口也不会被结束。一次语音提问在触发时固定当时的音色、回答语气和已解析转写厂商/模型/语言；中途修改设置只影响下一回合，转写厂商选择“当前厂商”时使用触发时解析出的具体厂商。语音设置内新增“试听当前音色”按钮（使用固定短句，不进入对话、不改变 HUD 阶段；声音会实际播放，神经试听会把该短句发送给 Microsoft Edge 在线语音）。界面还会显示神经语音依赖是否可用、最近一次朗读使用的是 Edge 神经语音还是本机回退，以及回退原因是合成失败、播放失败还是冷却。神经合成失败后进入 2 分钟冷却：自动回复期间直接使用本机语音，冷却结束后自动重试；手动“试听”仍可立即重试神经语音。录音路径由本地 Bridge 生成并校验，服务端读取前检查类型、大小与 WAV 头；启动时清理 24 小时前且符合本程序命名规则的临时音频/TTS 目录。
+- **HUD AI 视觉反馈**：AI 控制台的文本或桌面语音回合通过本机 AI Bridge 以短状态同步到壁纸；核心外缘出现聆听/思考/回答/播报/完成/错误光环，思考与回答阶段向现有神经冲动池注入视觉冲动，完成后约 10 秒自动回到待机。`stealth` 会隐藏对话字幕，`static` 档不新增神经冲动也不启动持续 HUD 动画；不增加壁纸的 rAF、定时器或 WE 属性。
+- **实时系统遥测**：左侧「核心遥测 / 热进程 / 宿主信息」，右侧「网络流量 / 信号流 / 媒体链路」；选择伴侣后切换为真实主机数据，默认预设断线自动平滑回退模拟；选择「全实时 64 路 · 无模拟」后断线则全部显示 `--`，绝不回退模拟（详见上方 v2.1.0 说明）。
+- **完整宿主信息**：显示系统、处理器型号、显卡型号与显存总量、运行时间、架构、核心/线程、内存总量、本地 IP 与账户；OS/CPU/GPU 各占整行，长文本自动换行不截断，IP/账户/主机名仍遵循现有脱敏开关。
+- **进程详情与安全结束**：点击「热进程」任意一行弹出详情窗口，查看 PID、排名、CPU、内存占用与占比、已运行时间、可执行路径、启动时间和采样来源；支持复制 PID/信息/路径。结束进程默认关闭：需同时以 `--allow-process-control` 和共享 token 启动伴侣（根目录的 `03-启动完整功能伴侣.cmd` 会一次启用全部功能，自动生成本地 token；右键托盘图标选 `Copy Shared Token`，粘贴到 Wallpaper Engine 侧栏的 `companion_token`）。启用后还需在弹窗中二次确认才会强制结束非关键进程；未启用时按钮禁用。Windows 关键系统进程、伴侣自身以及名称与 PID 不匹配的目标会被拒绝，远端网页来源无法请求结束进程。
+- **网络实时监控与诊断**：右侧网络面板新增丢包率、协商速率与「网络诊断与详情」入口；详情弹窗包含更大的 RX/TX 双通道示波器、延迟/抖动/丢包/利用率/活动连接指标、链路评分环、适配器/IPv4/网关/DNS、TCP 状态分布、累计流量/包速率/错误与活动端口排行。设置共享 token 的本地伴侣还会解锁按需诊断：网关 Ping、公网 Ping、DNS 解析、TCP 443，以及 HTTP(S) 探测（v2.0.0 默认 Rust 后台使用原生 HTTPS 客户端；Node legacy 回退使用系统 `curl.exe`）；探测只在你点击后发送。模拟或未配置 token 时按钮禁用。**兼容 WE 无滚轮输入（v1.5.1）**：探测历史最多保留 4 条并全部直接展示，结果区不再有内层滚动；弹窗主体内容超出视口时，底部提供可点击的上/下翻页按钮；新探测结果出现时自动滚动到结果位置。
+- **可选真实系统通知**：使用 `03-启动完整功能伴侣.cmd` 启动伴侣后，信号流中的新到 Windows Toast 通知来自真实系统；面板来源显示「混合」，未被真实来源覆盖的事件桶仍标注「模拟」。真实通知源启用时会清除旧的同桶模拟通知，避免真假混杂。该启动器同时开启本地事件等其他完整功能；如只需部分功能，也可用下方手动命令分别启用。
+- **本机真实事件**：v2.0.0 默认 Rust 后台使用原生 Win32 Event Log API 与遥测健康告警；legacy Node 回退可用 `npm run companion -- --local-events` 启用同样的遥测阈值告警，并启动 `eventlog.ps1` 只读取启动后新到的 System/Application 日志 Level 1/2 记录；`--local-events-test` 仅用于自动化测试。两类事件共用 `security` 桶，不读取 Security 日志、不需要账号、不抓取 IM/邮件/日历/剪贴板内容。完整功能启动器默认启用；只想要基础遥测时不要带它。
+- **连续示波器读数**：遥测数值在快照之间按真实帧时间平滑插值，CPU/网络轨迹在 Canvas 上逐帧滚动并带扫描头，环形标签/条码活动度、面板数值、进度条与媒体进度同步连续变化；静态动效档改为直接吸附。平滑层只影响展示，触发器/告警仍使用原始采样。
+- **媒体播放控制**：媒体链路面板提供上一首、播放/暂停、下一首、音量−、静音、音量+。Wallpaper Engine 的媒体监听只读；这些按钮经本地伴侣向 Windows 发送媒体键/音量键。未连接支持控制的伴侣时按钮禁用并有提示；音量按系统音量键步进，不是绝对音量滑块。
+- **交互（WE 左键友好）**：悬停扇区高亮关联光丝并显示数据 tip；点击扇区打开右侧即时信息流抽屉（全部/仅未读、标为已读、全部已读、复制脱敏文本、定位并高亮来源扇区、静音/解除静音、上一页/下一页分页、关闭）；点击核心或顶栏 STEALTH 切换隐蔽；顶栏 DND 切换临时免打扰。
+- **规则与防过载**：指标/事件（关键词、应用、正则、桶）触发器，`forMs` 持续条件、冷却、脉冲/加权/置顶/告警级别；免打扰（手动/时段）抑制非关键项，`critical` 永远保底；黑名单在入库前丢弃事件；滑动窗口事件率 + 结构 UI 快照节流 + 数值/曲线逐帧平滑 + 有界环形缓冲。
+- **隐私**：默认本地、不上传遥测；`full/partial/masked` 三档通知脱敏、剪贴板摘要、主机/账号/IP 掩码、应用黑名单、关键词强制打码、轻量敏感模糊；复制只得到脱敏后的文本；已读/静音/隐蔽/DND 仅写 `localStorage`。AI 只会在你主动触发时发送数据：① 在浏览器控制台发送文本或使用浏览器语音；② 按桌面助手热键、托盘项或 HUD AI 按钮后的语音回合。桌面识别默认为 Windows 本机方式、不上传音频；**仅当你把语音识别显式切换为「云端识别」**并触发时，才把这一句临时 WAV 录音发送给所选转写厂商（DeepSeek 官方 ASR，或支持 `/audio/transcriptions` 的 OpenAI 兼容厂商），识别后删除临时文件；**语音朗读默认为微软 Edge 在线神经语音**，发送的只是准备朗读的回答文本，不包含系统提示、只读上下文、浏览器历史或麦克风音频；可在「语音设置」切回本机 Windows 语音（会恢复机械音质但完全离线）。对话文本/识别文本会发往所选厂商，是否附带只读桌面状态仍由该开关控制（默认关闭）：开启时仅附带时间、CPU/GPU 负载与温度、内存/磁盘/电池数值、进程数量、网络模式/链路状态/协商速率/上下行/延迟/抖动/丢包/TCP/UDP 计数；**不发送**主机名、IP、DNS/网关、适配器名、账户、路径、进程名、硬件型号、通知正文、剪贴板、屏幕或文件。浏览器语音识别仍可能使用浏览器厂商的联网服务；云端转写/神经朗读厂商对其收到的文本/音频适用各自的数据政策。
+- **字号下限**：所有可见文字——运行时 DOM、Canvas 圆环标签、Studio 自身界面与 SVG 扇区图——实际渲染值均不低于 **12px**；高密度槽位自动收缩为短标签/编号，悬停时补全读数；界面缩放 ≥1.19 时自动收起次要面板以避免任何裁切。
+- **自定义双层**：
+- WE 侧栏 58 个可调输入属性（界面架构主题/配色主题/自定义三色、字体/缩放、环径、偏心、转速/方向、槽位 12–64、矩阵/光丝密度、扫描线/颗粒/暗角/面板磨砂、动态/性能档、8 个模块开关、隐私、4 类阈值规则、免打扰、聚合、伴侣、槽位 JSON、触发器 JSON），以及顶部的自愿支持说明和 5 条内置说明；均可携带 12 语言本地化（14 个 WE 语言区域块），全部通过 `applyUserProperties` 实时生效。
+  - 独立 **Preset Studio**（离线浏览器工具）：11 套界面架构卡片与 11 张结构缩略图（点击即同步实时预览）、配色/字体/材质/动效全量编辑、三列拖拽槽位绑定（指标/事件桶/应用通知源/进程/64 个逻辑核心/40 个 CPU 排名 → 槽位卡片或 SVG 扇区图）、唯一信号源计数与重复警告、交换顺序、槽位检查器、隐私实时预览、规则构建器、全量预设（含 64 路全实时矩阵）、JSON/YAML 导入导出、本地快照/恢复、WE 侧栏建议值。
+- **Wallpaper Engine 规范**：`project.json` 只含允许键；`type:"web"`、`file:"index.html"`、单一分类 `Sci-Fi`、`Everyone` 分级；`general.supportsaudioprocessing:true`；挂载全部 6 个事件/音频/媒体监听（模块顶层一次注册）；应用用户 FPS 上限；`setPaused` 暂停时取消 rAF + 关闭 WS；无 `shadowBlur`/每帧滤镜；离屏缓存静态圆环与矩阵；Canvas 不乘 DPR；`ResizeObserver` 适配任意长宽比；不依赖键盘/滚轮/右键、无原生弹窗。
+
+### 体验与回退：纤维光场（v1.10.0）
+
+1. 在 Wallpaper Engine 右侧栏把 **界面架构主题** 切到 `11 · 纤维光场`（值 `fiber`）；不要改 `01 轨道中枢` 的默认值。想看到参考图那种橙白冲击，可另把配色主题切到「余烬」，但配色与主题相互独立。
+2. 观察：圆环更大、两侧仪舱更窄且像层叠玻璃；内环真实流向变成多股纤维束，带开/闭珠链与小针状蕾丝；触发 warning/critical 时出现径向针束和短数据块；点击任一扇区后，抽屉顶部出现 `TRACE` 因果条和规则芯片。悬停扇区会显出一簇更亮的局部纤维。
+3. **回退**：把界面架构主题切回 `01 轨道中枢`（或任意旧主题）即可恢复原有布局与经典渲染路径；纤维缓存不再绘制、抽屉因果条消失。没有新增 WE 属性或持久化字段，也没有改默认值或旧预设，因此不需要手动迁移或清理。
+4. 本主题适合愿意尝鲜的人；如果觉得视觉密度或性能不合适，继续用旧主题即可。静态/ECO 档会减少纤维与珠链开销，WE 的 FPS 上限仍然生效。
+
+### 语音识别怎么选（v1.11.0）
+
+1. 从旧 `CLT Companion` 托盘菜单选 `Quit CLT Companion`，再重新运行 03 启动器，让本地后台加载当前版本（v2.2.0，Rust 原生实现）；旧进程不会热加载新代码。然后打开 AI 控制台 `http://127.0.0.1:17891/`，输入共享 token。
+2. 在控制台 `DESKTOP VOICE` 区展开「语音设置」。识别下拉有「本机 Windows（离线，准确度有限）」与「云端识别（更准，上传录音）」。默认是本机；它使用 Windows 旧式 `System.Speech` 听写，适合必须离线时，但中文短句准确度有限。
+3. 选择「云端识别」并保持「转写厂商」为「当前厂商」。如果你的当前厂商是 **DeepSeek**，界面会显示“DeepSeek 自动识别，无需模型”，语种自动判断，直接使用已保存的 DeepSeek Key，不需要再配 Whisper 厂商。选其他厂商时，则只能选支持 `/audio/transcriptions` 的 OpenAI 兼容厂商，并需填写该厂商实际支持的转写模型；语言可选自动/中文/English。
+4. 保存后从下一句起生效。只在你主动按热键/托盘/HUD AI 并开始云端识别时，这一句临时 WAV 才会上传；识别完成、失败或取消后会删除。若识别质量仍不理想，可再换 DeepSeek/OpenAI 兼容厂商；错误会在 HUD/控制台显示 HTTP 状态和脱敏后的提示。
 
 ## 快速开始
 
-1. 下载本仓库（GitHub 页面 **Code → Download ZIP** 或 `git clone`）。
-2. 在解压后的目录打开终端，安装唯一依赖：
+前置（默认产品）：Windows 10/11 x64 与已安装的 Rust 后台（`npm run rust:install`，本版已安装为 v2.2.0）；可选安装 Wallpaper Engine（Windows）。构建壁纸/Studio/文档与运行 legacy Node 回退才需要 Node.js ≥ 20、npm；legacy PowerShell 启动器/helper 需要 Windows PowerShell 5.1。Rust 从源码重建需要稳定版 Rust 工具链。
 
-   ```powershell
-   npm install
-   ```
+### 最省事：双击项目根目录里的快捷脚本
 
-3. **推荐：双击 [`start-companion.cmd`](start-companion.cmd) 并在 UAC 中允许**。它会以管理员权限启动同一个伴侣，一次启用当前全部能力：真实遥测、CPU 温度读取尝试、Windows 通知、媒体/音量控制、受保护的进程结束与按需网络诊断；自动生成/复用 `.clt-process-token` 并在窗口打印。保持该窗口打开。若旧伴侣占用 17890，窗口会显示 PID 并先询问 `[Y/N]`，确认后才停止旧进程。
+| 双击这个文件 | 作用 |
+|---|---|
+| `01-预览壁纸.cmd` | 直接用默认浏览器离线打开 `wallpaper/index.html`，立刻看到 HUD（浏览器内为模拟遥测 + 模拟音频/媒体）。 |
+| `02-打开预设编辑器.cmd` | 自动检查依赖/构建、启动本地服务器并打开 Preset Studio（会弹出一个保持运行的命令行窗口，关掉或 Ctrl+C 即停止）。 |
+| `03-启动完整功能伴侣.cmd` | **推荐的完整功能入口，v2.0.0 起默认启动原生 Rust 后台。** 它先检查 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`，再由纯 ASCII 的 VBS 启动该可执行文件的 `--tray` 模式；启动器请求一次 UAC 管理员授权并作为隐藏托盘宿主管理 Rust 后台子进程，不保留常驻 CMD 窗口（批处理本身会极短闪一下），不启动 PowerShell 或 Node。一次启用当前全部本地能力：原生系统遥测、AMD Ryzen Master SDK CPU 温度读取尝试（仅管理员且 AMD 签名的 CLI 存在时）、启动后新到的 Windows Toast 通知、本机遥测阈值与原生 Windows Event Log 新记录、媒体/音量控制、受保护的进程结束、按需网络诊断、**本地 AI Bridge 控制台**（`http://127.0.0.1:17891/`）与**桌面 AI 助手语音**（全局 `Ctrl+Alt+Space`、托盘项，默认识别走本机 SAPI、默认朗读走 Edge 在线神经语音，可在「语音设置」切换云端识别与本机音色）。右键 `CLT Companion` 托盘图标可复制共享 token（同一 token 填入 WE 侧栏的 `companion_token` 与 AI 控制台）、打开控制台或日志目录、重启/退出。日志在 `%LOCALAPPDATA%\CLT-ORBITAL\logs\`；若旧 CLT 进程占用 17890/17891，会先确认是否停止。**升级前先退出旧 `CLT Companion` 托盘；旧进程不会热加载新版本。** |
+| `03-启动完整功能伴侣-托盘.vbs` | 可选的无 CMD 闪现启动方式：内容与 `03` 等价，调用同一个已安装 Rust 启动器，不弹出批处理窗口。部分安全软件会询问是否允许运行 `.vbs`，请只运行本项目自带的这一份。 |
+| `04-导入后合并WE属性.cmd` | 在 Wallpaper Engine 里用 **Create Wallpaper** 导入 `wallpaper\index.html` 并关闭编辑器后，双击它自动把 58 个输入属性、支持说明与全部 12 语言 WE 标签合并进刚导入的项目。 |
 
-   只想用基础遥测、不要管理员权限、通知、进程控制或网络探测时，可改用：
+> 如果双后缀被资源管理器隐藏，实际文件名是 `01-预览壁纸.cmd` 等 `.cmd` 批处理文件。它们只调用本机已安装的 Rust 后台、legacy Node、浏览器与 `scripts/` 下的脚本，不联网下载任何东西。
 
-   ```powershell
-   npm start
-   ```
+> 根目录包含 `01`–`04` 四个 `.cmd` 快捷脚本，以及可选的 `03-启动完整功能伴侣-托盘.vbs`；旧版 `03`、`05`、`06`、`07` 已合并到 `03-启动完整功能伴侣.cmd`。v2.0.0 的 `03` 由已安装的 Rust 启动器处理 UAC、单实例、日志与托盘，不再启动 PowerShell/WinForms/Node；它不会降低管理员权限。不想请求管理员权限、或只想启用其中部分能力时，请使用下面的命令行方式或直接运行已安装的 `clt-backend.exe`（此时 CPU 温度可能为 `--`，通知/本地事件/进程控制/AI Bridge/网络诊断也需按需加参数）。
 
-4. 在兼容壁纸中启用“连接本地伴侣”。默认连接地址为：
-
-   ```text
-   ws://127.0.0.1:17890
-   ```
-
-   连接成功后，兼容壁纸媒体面板的上一首、播放/暂停、下一首、音量−、静音、音量+ 会自动启用；未连接伴侣时按钮保持禁用。
-
-5. （可选）把 `start-companion.cmd` 窗口打印的共享 token 填入兼容壁纸的 `companion_token`。它会解锁受保护的进程结束与按需网络诊断（探测仍只在你点击按钮时发送）；未填 token 时这些按钮保持禁用。实时链路数据与进程详情无需 token 即可查看。
-
-6. 需要细粒度/非管理员手动组合时：关闭窗口，改为：
-
-   ```powershell
-   npm start -- --allow-process-control --token "use-a-long-random-token"
-   ```
-
-   或通过上述 `start-companion.cmd` 一次启用全部功能。手动指定 token 时，把同一 token 填入兼容壁纸的 `companion_token` 设置。**没有匹配 token 时进程控制不会启用。** 该 token 同时解锁按需网络诊断（`net-probes`）；只想要网络诊断而不允许结束进程时，可运行 `npm start -- --token "<same token>"`，不要带 `--allow-process-control`。进程结束前，兼容壁纸应要求用户确认；强制结束不会保存目标进程的数据。若要同时启用通知，运行：
-
-   ```powershell
-   node companion/server.mjs --allow-process-control --notifications --token "the-token"
-   ```
-
-7. 只用基础模式并手动启用真实 Windows 通知：
-
-   ```powershell
-   npm start -- --notifications
-   ```
-
-   日志出现 `Windows notifications: live` 后，兼容壁纸会收到启动后新到的 Toast 通知；启动前已有的通知不会重放。需要 Windows 已允许通知访问；如果日志提示不可用，通知保持模拟，其他遥测不受影响。
-
-8. 完整功能也可从终端启动（与双击 `start-companion.cmd` 等价，会请求 UAC）：
-
-   ```powershell
-   npm run companion:full
-   ```
-
-   如只想在管理员终端里运行基础模式，执行 `npm start`；此时不会自动启用通知、受保护进程结束或网络探测。推荐入口 `start-companion.cmd` 已包含 UAC 与全部能力，无需再单独启动第二份伴侣。
-
-> `start-companion.cmd`（以及等价的 `npm run companion:full`）会同时开启全部能力并以管理员令牌运行；若你不需要这种权限范围，请使用手动命令只开启所需功能。通知在管理员会话下可能被 Windows 拒绝；此时日志会显示原因，遥测和其余能力继续工作。
-
-### 只采集一帧（调试）
+### 或者用命令行
 
 ```powershell
-npm run once
+npm install
+npm run build        # 生成 project.json / schema，并构建 wallpaper/ 与 studio/
+npm run studio       # 本地静态服务器（仅 127.0.0.1；端口被占用会自动 +1）
+                     # 打开终端输出的 http://127.0.0.1:<port>/studio/index.html
+npm run companion    # legacy Node/PowerShell 回退（ws://127.0.0.1:17890）；默认入口是 03/Rust
+npm run companion -- --ai-bridge --assistant --token "<同一共享 token>"  # legacy Node 手动启用 AI Bridge 与桌面语音
+npm run ai -- --token "<同一共享 token>"  # legacy Node 仅启动 AI Bridge 控制台
+npm run rust:build && npm run rust:install  # 构建并安装默认 Rust 后台到 %LOCALAPPDATA%\CLT-ORBITAL\bin
+npm run rust:run -- --once                 # 原生后台打印一帧真实遥测 JSON（不需要管理员）
+npm run rust:verify                        # Rust check + 测试 + release 构建/安装 + 两套浏览器 E2E
+npm run verify       # 构建 + Node 单元/AI 测试 + 两套 Node E2E + rust:verify（默认与回退都验证）
+npm run version:patch  # 修复更新：自动递增补丁版本（不提交、不打 Git 标签）
+npm run version:minor  # 功能更新：自动递增次版本（不提交、不打 Git 标签）
+npm run locales:source # 改完界面文案后重建 src/locales/source.en.json 翻译源目录
 ```
 
-它会打印一帧 JSON（包含主机名、账号名、局域网 IP、进程/窗口标题等本机信息）。**公开贴出输出前请先脱敏。**
+- **只想看壁纸**：直接用浏览器离线打开 [`wallpaper/index.html`](wallpaper/index.html)（无需服务器）；浏览器中会启用开发 Shims（模拟音频频谱、模拟媒体 `Aurora Drift`、模拟系统流），视觉效果与 WE 中一致。WE 中 Shims 永不启用。
+- **只想试预设编辑器**：`npm run studio` 后打开打印的 Studio 地址；右侧是真实运行时预览 iframe（16:9 / 21:9 / 16:10 / 9:16 虚拟视口）。默认「适应窗口」为等比缩略，点「1:1 原尺寸」可用滚动条按原始 12px+ 字号检查。
+- **想使用真实伴侣（推荐）**：先从旧伴侣托盘菜单选 `Quit CLT Companion` 退出，或准备好在端口被占用时确认停止旧 CLT 进程；双击 `03-启动完整功能伴侣.cmd`（或 `.vbs`）并在 UAC 中允许。它会在管理员权限下由 Rust 托盘启动器拉起原生 Rust 后台，并一次启用真实遥测、AMD CPU 温度读取尝试、新到通知、本机阈值/事件日志、媒体控制、受保护的进程结束、按需网络诊断、本地 AI Bridge 和桌面语音助手；右键新伴侣托盘图标（标题为 `CLT Companion`）选 `Copy Shared Token`，粘贴到 WE 右侧栏的 `companion_token`（只需一次）。日志在 `%LOCALAPPDATA%\CLT-ORBITAL\logs\`，可从托盘 `Open Logs Folder` 打开；同一个托盘菜单可打开 AI 控制台、重启或退出。在浏览器预览页面的控制台执行 `__CLT_WE__.setProps({companion_enabled:true, companion_port:'17890', companion_token:'<同一 token>'})` 即可切换到真实数据；导入 WE 后直接开启右侧栏的「连接本地伴侣」。**AI 控制台**在 `http://127.0.0.1:17891/`，首次打开输入同一 token，然后选择厂商并保存 API Key（或使用环境变量）。**如果不想提升权限或只想用基础遥测**：直接运行已安装的 `clt-backend.exe`（`npm run rust:run -- --once` 仅打印一帧；完整参数见 [rust/README.md](rust/README.md)），或运行 legacy 的 `npm run companion` 并叠加 `--notifications`、`--local-events`、`--allow-process-control --token "..."`、`--ai-bridge --assistant`。手动启动时不带 token 不会解锁进程结束、AI Bridge 或网络诊断；CPU 温度仅在管理员且 AMD CLI 可用时读取。不需要媒体控制时可用 `--no-controls` 关闭。
+- **使用桌面 AI 助手（v1.8.0 起；v1.11.0 增加 DeepSeek ASR；v2.0.0 默认 Rust 原生语音）**：确认 17891 由刚重启的新版后台提供（旧进程不会自动获得新功能），先在 AI 控制台选好一个可用的文本模型并保存 Key，然后按 **`Ctrl+Alt+Space`**、右键 AI 助手的托盘图标选 `Talk to AI`，或点击 HUD 顶栏的 **AI** 按钮。听到/看到「正在聆听」后说一句话，说完会自动结束采集并发送识别文本；回答会出现在 HUD 底部字幕并按「语音设置」中的音色/语气朗读（默认微软 Edge 神经音色，需要联网；合成失败会自动回退本机 Windows 语音）。再次按热键可取消聆听、取消正在思考的语音回合或在朗读时打断并重新提问。HUD 的 AI 按钮只在语音组件就绪时出现，仅在桌面语音活动时显示 ON；浏览器控制台对话不会点亮它。控制台右侧 `DESKTOP VOICE` 可关闭语音播报、开启「只读桌面状态」或清空语音会话；`语音设置` 可选择六种神经中文音色或本机离线音色、回答语气，并把语音识别切换为云端。**只读桌面状态默认关闭**。语音识别默认仍使用本机 Windows；若中文准确度不足，在「语音设置 → 语音识别」中选择「云端识别」：当前厂商为 DeepSeek 时可直接使用官方 ASR，保持“当前厂商”即可，无需模型；其他厂商须选择支持 `/audio/transcriptions` 的 OpenAI 兼容厂商（如 OpenAI、Groq、硅基流动等，复用其 API Key/Base URL），填写该厂商的转写模型并选中文。云端模式只在你触发后上传这一句临时录音，识别后删除。若本机未安装语音识别语言包，可安装语言包或直接使用云端识别；若听不到朗读，检查默认输出设备，或切回本机音色。错误会显示在 HUD/控制台状态栏；展开 `语音设置` 后点击「试听当前音色」可以直接试听（会实际发声；神经试听会发送固定短句），旁边的状态会显示最近一次朗读是 Edge 神经语音、本机回退还是失败，以及神经语音依赖是否可用。手动启动时，桌面语音必须同时带 `--ai-bridge` 与 `--assistant`。
+- **自测伴侣单帧**：`npm run rust:run -- --once`（默认 Rust；legacy Node 用 `npm run companion:once`）。
+- **测试环境**：Playwright 使用本机已有 Chromium；可用 `CHROMIUM_PATH` 指定可执行文件。E2E 使用动态空闲端口，不依赖常驻服务。
+- **AI 测试隔离**：`npm run test:ai` 与 `npm run test:e2e:ai` 只连接本机模拟厂商，并把 Bridge 数据目录设为临时目录；不会读取或修改真实的 `%APPDATA%\CLT-ORBITAL` 配置，也不会访问真实厂商 API。
 
-## 命令行选项
+> `npm run studio` 默认从 4173 开始寻找空闲端口；如设置了 `PORT` 环境变量会严格使用该端口（被占用时报错退出）。它只监听 `127.0.0.1`，不要暴露到公网。
 
-| 选项 | 默认 | 说明 |
+## 导入 Wallpaper Engine（两步）
+
+1. 把只包含 `index.html`、`project.json`、`assets/` 的 [`wallpaper/`](wallpaper/) 放进独立文件夹，用 WE 编辑器 **Create Wallpaper** 导入 `index.html`（核对导入清单，点 OK）。编辑器会把项目复制到 `…\wallpaper_engine\projects\myprojects\<项目名>\` 并生成它自己的 `project.json`。
+2. 在编辑器中 **File → Quit** 完全关闭它，然后运行合并脚本把 58 个输入属性、支持说明和 12 语言 WE 本地化写入编辑器生成的项目文件（自动备份并保留编辑器写入的 `schemecolor`/版本等字段）：
+
+   ```powershell
+   node scripts/merge-we-project.mjs "C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine\projects\myprojects\<项目名>\project.json"
+   ```
+
+3. 重新打开 WE 编辑器预览 → **File → Save**（确认 `supportsaudioprocessing`）→ **File → Apply Wallpaper** 应用到桌面。
+
+也可以直接把整个 `wallpaper/` 文件夹复制到 `myprojects\CLT Orbital HUD\` 使用随附 `project.json`（只含官方允许作者设置的键）；若你的 WE 版本偏好自己生成项目元数据，请走上两步。更详细流程、属性分组与 WE 规范说明见 [docs/03](docs/03-wallpaper-engine-integration.md)。**只通过编辑器的 Workshop → Share Wallpaper on Workshop 发布，绝不用第三方脚本上传。**
+
+## 伴侣（v2.0.0 默认为 Rust；Node 回退保留）
+
+> **默认实现**：`03` 启动器与 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`（见 [rust/README.md](rust/README.md)）已覆盖遥测、控制、事件、AI Bridge 与语音。下面的 `npm run companion` / `npm run ai` 命令是保留的 Node/PowerShell legacy 回退，不再被 `03` 使用；协议、端口、token 与数据文件保持兼容。除非专门对照 Node 行为，请优先使用 `03` 或 `npm run rust:run -- ...`。
+
+```powershell
+npm run companion                                      # 127.0.0.1:17890，2000 ms，无需 token
+npm run companion -- --port 17890 --token "my-secret" --verbose
+npm run companion -- --allow-process-control --token "my-secret"  # 可选：解锁进程结束（必须同时使用 token）
+npm run companion -- --token "my-secret" --probe-host 223.5.5.5 --probe-dns example.com --probe-url https://example.com/
+npm run companion -- --ai-bridge --token "my-secret"   # 同时启动本地 AI Bridge；默认控制台端口 17891
+npm run companion -- --ai-bridge --ai-port 17892 --token "my-secret"  # 自定义 AI 端口（伴侣 hello 会通告实际端口）
+npm run companion:once                                 # 打印一帧真实遥测 JSON
+```
+
+- 采集：CPU、GPU、显存、内存、磁盘容量与 IO、网卡速率、网关延迟/抖动、活动端口、Top 进程、前台窗口、代理/VPN 启发式、电池；CPU 温度优先尝试 ACPI 热区，在 AMD Ryzen 上可由已安装的 AMD Ryzen Master SDK 读取（需管理员模式，使用 `03-启动完整功能伴侣.cmd`）；读不到时保持 `null`（UI 显示 `--`）。不采集 CPU 频率/GPU 温度，始终不读取剪贴板。
+- 网络监控：除上下行速率、延迟、抖动与活动端口外，还采集适配器描述、IPv4/前缀、默认网关、DNS 服务器、协商速率与链路状态、累计收发字节/包/错误/丢弃、包速率、最近 16 次探测的丢包率、延迟最小/平均/最大、TCP 连接状态（Established/Listen/TimeWait/Other）与 UDP 端点数量。`mask_account` 开启时，本地 IPv4、默认网关与 DNS 地址在壁纸端按主机隐私开关遮蔽；公网探测目标与 DNS 解析结果保持公开。
+- 按需网络诊断：使用共享 token 的伴侣提供 `net-probes` 能力，网络诊断弹窗中的按钮才会解锁。支持网关 Ping、公网 Ping（默认 `223.5.5.5`）、DNS A 记录解析（默认 `example.com`）、TCP 443 连接测试（默认 `example.com`）和基于系统自带开源 `curl` 的 HTTP/TLS 探测（默认 `https://example.com/`）。可通过 `--probe-host`、`--probe-dns`、`--probe-url` 改用你自己的探测目标；探测只在点击按钮时发送，服务端一次只运行一个并限制默认超时。`--dry-run-controls` 用固定合成结果测试，不发起任何探测。 
+- 可选通知：`npm run companion -- --notifications` 启用 Windows `UserNotificationListener` 桥，只采集启动后新出现、仍在操作中心的 Toast 文本（应用名/标题/正文），经本机回环送入信号流。启动时已有的 Toast 只用于去重、不读取正文；不保存历史、不上传。文字可能含敏感信息，继续由壁纸的脱敏/黑名单/关键词规则处理。
+- 可选进程结束：`npm run companion -- --allow-process-control --token "my-secret"`（或 `03-启动完整功能伴侣.cmd`，它会读取/生成本地 token，托盘菜单可复制）在 `hello.capabilities` 中通告 `process-controls`。**token 是强制前提**：`file://` 壁纸和远端沙盒 iframe 都可能发送 `Origin: null`，仅凭来源判断无法阻止恶意网页；没有匹配 token 的客户端连 WebSocket 握手都无法通过。壁纸端只有实时连接、进程仍在最新遥测样本中且用户二次确认后，才会发送带 PID/名称/请求 ID 的结束请求；伴侣通过单独的 PowerShell helper 再次核对当前进程名、保护名单和自身 PID 后才调用 `Stop-Process -Force`。系统关键进程、伴侣自身、名称不匹配和权限不足都会以 `control-result` 返回失败原因。浏览器页面只在 `file://`（`Origin: null`）或回环开发来源且 token 匹配时获得该能力。
+- 只监听 `127.0.0.1`；可选 `?token=` 鉴权；协议与字段清洗/钳制在 `src/runtime/protocol.ts`；暂停壁纸时主动关闭 WS，恢复立即重连；伴侣退出后约 2–5 秒自动回退模拟。
+- 本地 AI Bridge 仅在同时使用 `--ai-bridge` 与非空 `--token` 时启动；失败（例如 17891 被占用或缺少 token）只影响 AI，不影响遥测。`03` 完整启动器会自动带上 `--ai-bridge --assistant`；托盘菜单 `Open AI Console` 打开控制台，地址仍是 `http://127.0.0.1:17891/`。`--ai-port` 可改端口，实际端口通过伴侣 `hello.data.aiPort` 告知壁纸，不会让壁纸猜测非默认端口。没有 `--assistant` 时只有控制台与浏览器语音，没有全局热键/HUD AI 按钮；桌面语音就绪条件、开关与隐私边界见下方 [AI 接入](#ai-接入可选) 与 [docs/08-ai-bridge.md](docs/08-ai-bridge.md)。
+- 协议、采样交错策略、扩展事件适配器、自启动建议与故障排查见 [docs/04-companion-daemon.md](docs/04-companion-daemon.md)。
+
+### AI 接入（可选）
+
+1. 双击 `03-启动完整功能伴侣.cmd`（或 `.vbs`）并在 UAC 中允许；在系统托盘右键 `CLT Companion`，选择 `Copy Shared Token`。
+2. 打开 **`http://127.0.0.1:17891/`**，输入同一 token（只保存在当前标签页的 `sessionStorage`，不会进入 URL 历史）。
+3. 在左侧选择厂商；填写 API Key 并保存（或预先设置相应环境变量，如 `OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`GEMINI_API_KEY`、`DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`）。Base URL 默认使用各厂商官方端点，可覆盖。
+4. 保存密钥后 Bridge 立即从该厂商的模型 API 刷新列表；列表按发布时间排序，标记「最新」「当前」，支持搜索和「仅文本对话」。启动时自动刷新已配置的厂商，之后每 6 小时自动刷新；也可点击「刷新列表」或「刷新全部」。失败时保留上次成功列表并显示脱敏后的错误。
+5. 选择模型后直接在右侧输入文字对话；支持流式显示与停止。浏览器支持时可用麦克风输入并开启「朗读回答」；**语音识别可能调用浏览器厂商的在线服务，文本输入始终可用**。保持控制台标签页打开即可，HUD 浮层与核心光环会同步显示聆听/思考/回答/播报/完成/错误。
+6. **桌面语音助手（v1.8.0；v1.11.0 云端识别增强）**：用 `03` 重启过的新版伴侣启动后，控制台 `DESKTOP VOICE` 应显示「语音待命」，HUD 顶栏出现 **AI OFF**。按 `Ctrl+Alt+Space`、右键 AI 助手的托盘图标选 `Talk to AI` 或点击 HUD 的 AI 按钮，说一句话；再次触发可取消聆听、取消思考中的语音回合或在朗读时打断。在 `语音设置` 里可以选择默认的神经音色「晓晓 · 温暖自然」、其他中文神经音色或本机离线音色，选择回答语气，并切换本机/云端识别；`语音播报`（默认开）与 `只读桌面状态`（默认关）继续直接控制语音行为。桌面语音需要 Windows、默认麦克风与麦克风权限；本机识别还需要 Windows 语音识别语言包（没有时控制台会提示，可安装语言包或改用云端识别）。神经朗读需要联网，离线/失败时自动回退本机 Windows 语音，失败后的 2 分钟冷却期内自动回复直接走本机，冷却结束自动重试；默认神经朗读会把回答文本发送给 Microsoft Edge 朗读服务。可在「语音设置」点「试听当前音色」并查看“最近朗读”状态；试听会实际发声，神经试听会发送固定试听短句。浏览器控制台对话与桌面语音会话历史互不共享。
+
+- **支持的接入**：24 个内置厂商/区域入口（OpenAI、Anthropic、Google Gemini、xAI、Cohere、Cerebras、NVIDIA NIM、DeepSeek、Mistral、Groq、OpenRouter、Together、SiliconFlow 全球/中国、智谱中国/全球、MiniMax 全球/中国、Moonshot 全球/中国、阿里百炼中国/国际、Ollama 本地、Custom OpenAI 兼容）。完整端点、协议、环境变量与区域密钥说明见 [docs/08-ai-bridge.md](docs/08-ai-bridge.md)。**没有原生支持的 Azure OpenAI 部署、AWS Bedrock、Google Vertex 等**不能直接填入；如已有提供 `/models` + `/chat/completions` 的 OpenAI 兼容网关，可走 Custom。
+- **模型列表不伪造**：条目来自厂商实时返回的模型 API；只展示厂商当前列出的模型，自动排序依据厂商提供的发布时间，没有时间的条目不冒充「最新」。模型是否可调用、额度、地区限制仍以厂商账户为准。
+- **密钥与隐私**：密钥保存在本机当前用户目录 `%APPDATA%\CLT-ORBITAL\ai-config.json`（明文 JSON，依赖 Windows 用户目录权限，不加密；不要分享该文件）；模型缓存为同目录 `ai-models.json`。可用 `CLT_AI_DATA_DIR` 修改数据目录。密钥只在本机 Bridge 进程内使用，不会经 AI WebSocket 发送给壁纸，也不会进入预设/Studio/创意工坊；界面与 API 只显示掩码。环境变量与本地保存同时存在时，本地保存优先。
+- **联网边界**：打开了 AI Bridge 且配置了某厂商的密钥/环境变量时，启动与定时刷新会向该厂商的模型列表端点发送请求（携带该密钥）；Ollama 只访问本机地址。只有你在控制台发送对话或主动触发桌面语音时，才会把该次对话/识别文本发往所选厂商；本 HUD 不会自动发送遥测、通知、剪贴板、屏幕或文件内容。桌面语音的 `只读桌面状态` 默认关闭，开启后仅在该桌面回合附带时间与白名单性能/链路读数。详细协议、隐私与限制见 [docs/08-ai-bridge.md](docs/08-ai-bridge.md)。
+
+## Preset Studio（`studio/` + `src/studio/`）
+
+离线浏览器里的预设作者工具（不进 `wallpaper/`）：
+
+- **外观**：主题卡片、自定义三色、字体/缩放、环几何与转速/方向、槽位数量、矩阵/光丝/音频强度、动态与性能档、四类材质（扫描线/颗粒/暗角/面板磨砂）、8 个模块开关。
+- **槽位**：信号源库（17 指标 + 11 事件桶 + 7 应用/通知源 + 8 进程源）→ 拖到槽位卡片或 SVG 扇区图；拖槽位卡片排序；检查器编辑标签/短标签/启用/来源/关键词/正则/分组/流向/颜色角色；载入槽位包；搜索。
+- **隐私**：三档脱敏、剪贴板/主机/模糊开关、黑名单与关键词 chips、三条样本实时展示「原始 → 展示/复制」。
+- **规则**：触发器列表、开关、新增/编辑/两步删除构建器（指标/事件条件、目标、脉冲/加权/保持/置顶/告警、冷却）、免打扰时段、聚合三项。
+- **数据与发布**：4 套完整预设（轨道银白 / 霜蓝信号阵列 / 曜金极简 / 余烬警戒）、名称描述、JSON/YAML 导出、JSON/YAML 导入（校验失败以内联错误呈现，不破坏当前工作区）、最多 8 条本地快照（保存/恢复/删除、变更前自动备份）、一键恢复默认（两步确认）、WE 侧栏建议 JSON、`slots_json`/`rules_json` 复制按钮、上架前检查清单。
+- 所有界面修改 55–70 ms 内通过 `postMessage` 同步到 iframe 运行时；刷新后工作区与快照保留（`localStorage['cltOrbitalStudio.v1.*']`）。预览可切换「适应窗口 / 1:1 原尺寸」；无 `alert/confirm/prompt`，无外部网络请求。
+
+![Preset Studio 槽位拖拽界面](docs/screenshots/studio-slots.png)
+
+## 截图
+
+| 11 套界面架构主题总览（同样数据、不同结构） |
+|---|
+| ![](docs/screenshots/architecture-gallery.png) |
+
+| 11 · 纤维光场（v1.10.0，余烬配色；真实事件触发径向纤维脉冲） | 纤维光场的真实信号因果追踪（抽屉内） |
+|---|---|
+| ![](docs/screenshots/fiber-field.png) | ![](docs/screenshots/fiber-trace.png) |
+
+| 默认 2560×1440（模拟流） | 伴侣实时遥测（真实宿主） |
+|---|---|
+| ![](docs/screenshots/wallpaper-2560x1440.png) | ![](docs/screenshots/live-companion.png) |
+
+| 扇区抽屉下钻 | 自定义主题 · 36 槽位 · 无左栏 |
+|---|---|
+| ![](docs/screenshots/sector-drawer.png) | ![](docs/screenshots/custom-theme-36slots.png) |
+
+| 1920×1080 | 3440×1440 超宽 | 1080×1920 竖屏 |
 |---|---|---|
-| `--port <1024-65535>` | `17890` | 回环 WebSocket 端口（环境变量 `CLT_COMPANION_PORT`）。 |
-| `--token <text>` | 空 | 可选共享 token（环境变量 `CLT_COMPANION_TOKEN`）；启用后客户端 URL 必须带 `?token=…`。 |
-| `--interval <ms>` | `2000` | 采样周期，1000–10000 ms（环境变量 `CLT_COMPANION_INTERVAL`）。 |
-| `--latency-host <host|none|auto>` | `auto` | ICMP 延迟探测目标；`auto` 仅探测默认网关，`none` 完全关闭（环境变量 `CLT_COMPANION_LATENCY_HOST`）。 |
-| `--once` | false | 打印一帧快照后退出。 |
-| `--no-controls` | false | 禁用媒体控制通道：不通告 `controls` 能力，不启动媒体 helper，壁纸端按钮禁用。 |
-| `--dry-run-controls` | false | 仅测试用：媒体动作只记日志不注入键；进程结束走 helper 的 `-DryRun` 做身份/保护校验，但不真正结束进程；网络探测返回固定合成结果，不触网。 |
-| `--allow-process-control` | false | 显式允许结束非保护进程（**必须同时提供非空 `--token`**）；满足条件时才能在已连接、来源允许的客户端上通告 `process-controls`。默认关闭。 |
-| `--probe-host <host>` | `223.5.5.5` | 按需「公网 Ping」的 ICMP 目标（`CLT_NET_PROBE_HOST`）；仅设置 token 且用户点击时发送。 |
-| `--probe-dns <host>` | `example.com` | 按需 DNS A 记录与 TCP 443 探测的目标（`CLT_NET_PROBE_DNS`）。 |
-| `--probe-url <url>` | `https://example.com/` | 按需 HTTP/TLS 探测 URL（`CLT_NET_PROBE_URL`），由 Windows 自带开源 `curl` 请求。 |
-| `--notifications` | false | 显式启用 Windows Toast 通知桥：只转发启动后新到的 Toast（应用名、标题、正文）；启动前已有通知仅用于身份去重，不读取正文。默认关闭。 |
-| `--notifications-test` | false | 仅测试用：不通告/读取真实 Windows 通知，只在客户端发送 `test-notification` 时生成合成通知事件。普通使用不要带此参数。 |
-| `--verbose` | false | 输出连接/断开与 helper 诊断信息。 |
-| `--help` | — | 显示帮助。 |
+| ![](docs/screenshots/resolution-1920x1080.png) | ![](docs/screenshots/resolution-3440x1440.png) | ![](docs/screenshots/resolution-1080x1920.png) |
 
-```powershell
-npm start -- --port 17890 --interval 3000 --latency-host none --verbose
-npm start -- --token "use-a-long-random-token"
-npm start -- --notifications
-npm start -- --allow-process-control --token "use-a-long-random-token"
-npm start -- --token "use-a-long-random-token" --probe-host 223.5.5.5 --probe-dns example.com --probe-url https://example.com/
-node companion/server.mjs --help
-```
+| 进程详情弹窗（模拟预览） |
+|---|
+| ![](docs/screenshots/process-inspector.png) |
 
-默认的连续延迟探针指向本机默认网关，不会访问公网。把 `--latency-host` 设为你指定的外网地址会产生相应 ICMP 流量；不需要时请使用 `none`。`--probe-*` 目标只用于用户在兼容壁纸中点击的按需诊断，不会自动运行。
+| 网络链路诊断与按需探测（模拟预览） |
+|---|
+| ![](docs/screenshots/network-inspector.png) |
 
-## CPU 温度（AMD Ryzen）
+| 音乐驱动的神经元律动（离线 shim 频谱，v2.0.0） |
+|---|
+| ![](docs/screenshots/audio-neural.png) |
 
-很多 AMD 桌面主板不向 Windows 暴露 ACPI 热区，普通权限读取温度会得到 `null`，壁纸显示 `--`。这不是渲染故障，程序不会用随机值冒充真实温度。
+| 完整连接与细节核心（v2.0.0：中心放大，全部轴突接入核心） |
+|---|
+| ![](docs/screenshots/neural-core-closeup.png) |
 
-管理员模式会：
+| 事件驱动的神经脉冲与核心反馈（E2E 注入合成告警事件） |
+|---|
+| ![](docs/screenshots/neural-response.png) |
 
-1. 检查本机已安装的 AMD Ryzen Master SDK CLI（典型路径：`<ProgramFiles>\AMD\RyzenMasterSDK\AMDRyzenMasterCLI\bin-prebuilt\AMDRyzenMasterCLI.exe`）。
-2. 验证它的 Authenticode 签名由 Advanced Micro Devices 签发。
-3. 调用 `AMDRyzenMasterCLI.exe --api GetPMTableData`，从输出解析 `GetCurrentTemperature ... <数值> Celsius`。
-4. 启动时读一次，之后每 4 个采样拍读取一次；单次最长等待 5 秒，只接受 `-20..150°C`。
+| AI 控制台解锁门（v2.0.0：轨道背景与本地字体） | AI 控制台解锁后（v2.0.0：含 DESKTOP VOICE 状态、开关与语音设置入口） |
+|---|---|
+| ![](docs/screenshots/ai-console-gate.png) | ![](docs/screenshots/ai-console.png) |
 
-说明：
+| AI 控制台空状态（v2.0.0：语音待命、上下文默认关闭） | HUD AI 状态浮层与顶栏 AI 入口（v2.0.0，测试厂商，隐蔽模式关闭） |
+|---|---|
+| ![](docs/screenshots/ai-console-empty.png) | ![](docs/screenshots/ai-hud.png) |
 
-- 管理员模式会以管理员令牌运行 Node 进程和采样脚本。请只在需要温度时使用；普通模式无需管理员权限。
-- SDK CLI 不随本仓库分发，使用须遵守本机 AMD SDK 的许可。本仓库不安装驱动或服务。
-- `GPU 温度`、`CPU 频率` 当前不采集，始终为 `null`。
-- 非 Ryzen、未安装 SDK、CPU 不受 SDK 支持、签名校验失败或 UAC 被拒绝时，温度保持 `null` / `--`。
+| AI 语音设置（v2.0.0：神经音色、回答语气、云端识别、试听与最近朗读状态） | DeepSeek ASR 设置（v2.0.0：自动检测语种、无需模型） |
+|---|---|
+| ![](docs/screenshots/ai-voice-settings.png) | ![](docs/screenshots/ai-deepseek-asr.png) |
 
-## 媒体控制
+更多截图见 [docs/screenshots/](docs/screenshots/)：11 套架构的 2560×1440 原图、新主题的径向脉冲与因果追踪、网络观测站与 NextTrace 路径（DRY RUN 示例）、DeepSeek ASR 语音设置、悬停高亮、隐蔽/勿扰、原生 WE API 路径、64 槽位英文界面、Studio 外观/规则构建器/数据与发布、1:1 预览。
 
-Wallpaper Engine 的 Web 媒体集成只提供只读监听（标题/艺术家/封面/播放状态/时间线），没有播放控制接口。要让兼容壁纸的媒体面板按钮生效，需要使用本伴侣：
+## 验证结果
 
-- 支持动作：`prev`（上一首）、`next`（下一首）、`playpause`（播放/暂停）、`voldown`（音量−）、`mute`（静音切换）、`volup`（音量+）。
-- 客户端发送 `{"protocol":"clt-hud","v":1,"type":"control","action":"next"}`；服务端只接受以上六种动作，其余丢弃，并串行转发给一个隐藏的 PowerShell helper。
-- helper 使用 Win32 `keybd_event` 注入 Windows 媒体键/音量键；普通权限即可，不读取键盘、屏幕或音频。仅当连接客户端发送控制指令时才按键。
-- 禁用控制可使用 `--no-controls`（或 `npm start -- --no-controls`）；`--dry-run-controls` 仅用于测试/集成验证，不会真的按键。
-- 音量按钮使用系统音量键，步进由 Windows 决定；本工具不读取或显示当前音量，也不提供进度拖动。部分播放器、远程桌面/锁屏会话或禁用媒体键的环境可能不响应系统媒体键。
-- 启用 token 后，控制指令同样要求认证；请只允许可信的本机客户端连接。
+- **v2.2.0 网络观测站（自动）**：新增 `tests/unit/netAudit.test.ts`（5 项）与 Rust `net_audit::tests`（6）/`nexttrace::tests`（4）；浏览器 E2E 增为 20 步，Node legacy 断言新标签锁定且不伪造，Rust dry-run 断言出口审计 3 provider、DNS 出站、3 目标线路采样、NextTrace 状态与 4 跳渲染，全部以 `DRY RUN` 明确标注。真实网络手工 live 诊断（本机 Cloudflare WARP 出口、ASN/路由源/DNS 出站、10 次采样 0% 丢包、NextTrace v1.7.7 2 跳到 1.1.1.1）与限制见 [docs/10](docs/10-network-observatory.md) 和 [docs/07-verification.md](docs/07-verification.md)。最终 `npm run verify`：单元 91/91、AI 37/37、主 E2E 20/20、AI E2E 2/2、Rust 132 单元 + 4 集成、Rust 浏览器 E2E 2/2 与 20/20。
+- **v2.1.0 验证（自动）**：64 路全实时矩阵单测验证 64 个槽位的 id/标签/短标签/数据源身份全部唯一、14+16+34 组成、无预留通道、Schema/配置接受 `core`/`cpuRank` 且拒绝越界索引、WE 与 Studio 强制 64 槽与关闭模拟、自定义 JSON 覆盖绑定但仍严格 64 槽；两条新浏览器 E2E 在 Node 回退与已安装 Rust release 上验证 64 路全实时数据（逐核与逐进程排名逐项等于最新快照）和离线/断连全部 `--` 且零模拟事件。最终 `npm run verify` 结果与完整运行记录见 [docs/07-verification.md](docs/07-verification.md)。
+- **v2.2.0 默认 Rust 后台（自动）**：`npm run rust:test` 通过 **132 项单元测试 + 1 项 companion wire 集成测试 + 3 项 native runtime 集成测试**（另有 15 项需真实硬件/网络/权限的 `#[ignore]` live 诊断，不计为失败）；`npm run rust:e2e` 把现有浏览器 E2E 调到已安装的 Rust release 后台，AI 控制台/HUD **2/2** 与 WE/Studio **20/20** 全部通过。`npm run verify` 现会在原有 Node/legacy 验证之后继续执行 Rust check/test/build/install/E2E；v2.2.0 的完整运行记录见 [docs/07-verification.md](docs/07-verification.md) 与 [docs/09-rust-backend-migration.md](docs/09-rust-backend-migration.md)。真实 Windows Event Log 查询/格式化、Toast 基线、启动器拉起/单实例/看门狗、SAPI 识别/合成与 Edge 神经语音/播放等 live 诊断结果与限制也在该报告中列明。
+- **单元测试 91 项全部通过**（`npm run test:unit`）：配置校验、JSON Schema（Ajv 2020-12）校验默认配置与 5 套预设、**网络观测站**（结果清洗边界、代理/隧道/hosting/多出口/DNS ASN/路由差异迹象、NextTrace 与线路采样结果裁剪）、**64 路全实时矩阵与严格无模拟**（唯一数据源、强制 64 槽、核心/进程排名字段边界、协议清洗 `cpuCoreLoads`、离线快照语义、Studio 完整预设）、`project.json` 结构/本地化/条件/精度/保留键、WE 属性→配置往返（含自定义颜色/槽位/触发器）、无效 JSON 降级、隐私脱敏/黑名单、事件匹配、触发器时序/冷却、音频自动增益与衰减、协议清洗钳制（含网络字段上下限）、模拟器场景、**神经冲动调度**（事件沿 `flowTarget` 级联到核心、强事件双脉冲、静态冻结/恢复、环境自发信号跳过静音槽位、性能档/动效档预算、AI 视觉冲动只走 ambient 池且不增加事件计数、**音乐频段空间映射、音头触发与一次中继、持续音电流、静音消退/静音扇区/static 冻结、音乐不污染事件计数**）、**11 套界面架构**（枚举唯一性、Schema/配置往返、旧配置回退 `orbital`、WE `layout_theme` 独立映射与非法值回退）、AMD Ryzen Master 温度输出解析、媒体控制 helper 白名单 dry-run、Windows 通知 helper 自测（事件形状/文本清理/长度边界）、**Windows 事件日志 helper 自检（ready + security 事件形状）与本机健康阈值监控（持续采样/锁存/冷却/间隙重置/忽略模拟快照）**、**伴侣 local-events 能力与 security 事件转发、托盘启动器 ASCII/脚本语法与 03 启动方式静态检查**、进程控制 helper dry-run（身份匹配/保护名单/不结束目标）、网络探测 helper 回环 Ping 指标、链路质量评分与速率格式、伴侣默认关闭 `process-controls`/`net-probes` 且无 token 时拒绝启用、进程路径脱敏、遥测插值/静态吸附/空传感器处理/轨迹窗口/媒体进度、**AI HUD 客户端**（token 握手、状态清洗与截断、协议外帧忽略、`assistantAvailable`/`assistantActive` 解析、`assistant-command` toggle 发送、暂停断连、恢复重连）、**版本单一来源**（package.json / package-lock / HUD / Studio / 伴侣 / AI 控制台接线守卫）、**12 语言支持目录**（语言/WE/navigator 映射、每语言完整键与数组、占位符一致与真实翻译比例、模拟事件与版本占位符、WE 14 区域块/107 token、支持链接 Markdown/REL 安全）、两份样式表全部 `font-size` 的 12px 下限静态守卫，以及 README/docs 本地 Markdown 链接与截图目标存在性的发布守卫。
+- **AI Bridge 37 项测试全部通过**（`npm run test:ai`）：用本机 mock 厂商服务器验证 OpenAI-compatible / Anthropic / Gemini / DashScope / Ollama 的列表与 SSE/NDJSON 流式解析；密钥脱敏；控制台/静态资源 CSP；API/WS token 与 Origin；环境变量凭证和 `CLT_AI_DATA_DIR` 隔离；保存密钥触发刷新、失败保留列表并脱敏；选择/自动选择与持久化重启；单流互斥与停止；NDJSON 错误；presence 截断与定时 idle；定时自动刷新；参数校验与请求体上限；**桌面助手**（opt-in 语音能力、认证设置读写/校验/持久化，含 `voice`/`persona`/`sttEngine`/`sttProvider`/`sttModel`/`sttLanguage` 校验与重启持久化；`desktop-voice` 能力与 `assistantAvailable`/`assistantActive` 状态、WS toggle 与热键触发、transcript→`/api/chat` assistant 模式、只读上下文字段白名单及主机名/IP/适配器/账户/硬件标识排除、语音回合记忆上限、语音播报开关、清空会话的 409 忙碌保护、朗读中断与思考中再次热键取消；**云端转写**流：预检未配置厂商时绝不打开麦克风、WAV 以 multipart 发往 `/audio/transcriptions` 且带 Bearer Key/模型/语言、返回文本进入助手回合、上传中再次热键可中止、临时 WAV 在成功、失败与取消路径均被删除、音频字节不进入聊天请求；**v1.11.0 增补**：DeepSeek 官方 `/v1/tools/asr`、当前厂商解析、仅发送 `file` 而不带模型/语言字段、自动语种和临时 WAV 清理；**v1.8.0 增补**：试听接口/回退状态与失败状态、单回合音色/语气/转写厂商快照（录音期间切换当前厂商仍使用触发时厂商）、录音非法 WAV/超大文件拒绝、辅助程序上报路径不可信、临时文件清理与神经朗读冷却/回退）；以及控制台 HUD 同源视觉的本地字体声明、7 个 WOFF2 字体的可访问性/类型/文件头、`font-src 'self'` CSP 与无远程资源检查。测试不访问真实厂商或真实密钥，语音 helper 以 fake 注入，不打开真实麦克风或扬声器；试听 E2E 只检查按钮/默认状态，不点击会发声的入口。
+- **Playwright E2E 20 个步骤全部通过**（`npm run test:e2e`）：静态产物无外部资源、离线 `file://` 首屏、**音乐驱动的神经律动**（浏览器 shim 频谱触发视觉专用 `spawnedAudio`、局部 `audioPeak` 与核心 `audioBreath` 并保存截图 `audio-neural.png`）、**连线几何**（`coreConnections=24`、`basalTrunks=12`、`coreContactGapPx=0`，每条轴突终扣都贴合核心外环）、**神经光丝**（环境自发信号、合成告警事件双脉冲、`notify → im → core` 级联、核心反馈与多回路并发画面）、**界面架构**（11 套主题的 6 面板可见、2560×1440 无内容溢出、核心在屏内、11 个几何签名互不相同、11 张架构截图、`spine` 的 DND 仍可点击、1920×1080 全量适配；**11 纤维光场**额外验证纤维底图/珠链缓存、真实事件触发的径向脉冲、抽屉因果追踪与真实规则命中，以及切回 `orbital` 后纤维渲染与追踪关闭）、**逐帧平滑**（在 1000ms UI 节流下数值/进度条/媒体进度仍连续变化，两个示波器按帧重绘）、悬停+抽屉动作、**进程详情弹窗**（模拟预览下字段完整、结束按钮禁用、复制 PID、Esc 关闭；实时下结束按钮解锁、二次确认/取消、dry-run 结束请求、宿主/进程信息与路径脱敏）、**网络诊断弹窗**（模拟下显示链路信息/评分/连接状态且五个探测按钮禁用；实时下 token 能力解锁、五类探测 dry-run 成功、保留最新 4 条结果且结果区无内层滚动、1366×768 下点击上下翻页按钮可到达全部结果、复制摘要、本地 IPv4/DNS 遮蔽、Esc 关闭）、DND/隐蔽/核心点击/黑名单清除/打码/三档脱敏、全部属性实时生效（36 槽位/自定义色/字体/模块/聚合/JSON 规则告警）、原生 WE API 桩（无 shim、6 监听注册、媒体、暂停零 rAF 冻结 Canvas/时钟、恢复）、FPS 上限/性能档/static（含示波器按需绘制）、1080p/超宽/竖屏/DPR2、**12px 字体下限专项审计**（64 槽位 / 0.8 缩放 / 英文 / 放大缩放侧栏不裁切 / Studio 窄屏与 1:1 预览）、**媒体控制**（无伴侣按钮禁用；伴侣 `controls` 能力解锁；六个动作 dry-run 验证，不触碰真实媒体/音量）、**通知与本地事件通道**（伴侣通告 `notification` 与 `security` 桶；启用真实来源后对应桶的模拟事件被清除；测试通知与测试本地事件进入信号流并显示「宿主」来源、正确的时间戳与严重度；安全事件不重新出现模拟项）、**特权控制安全**（恶意网页 Origin 不获得 `process-controls`/`net-probes` 能力且结束请求被拒绝）、**64 路全实时离线**（先让默认模拟产生事件，再切到 `realtime64`：`slot_count=24` 与 `simulation_fallback=true` 被覆盖，64 槽全部 `--`、`origin=sim` 事件清零、来源为离线，等待后仍无模拟值/事件）、**64 路全实时在线**（新启动的测试伴侣、token 鉴权；64 个通道 id/标签/短标签/数据源唯一；14+16+34；逐核与 34 个进程排名逐项等于最新快照；`source=live`、badge/feedBadge 均为 live；DOM 不出现 SIM；杀掉伴侣后 64 槽全部 `--` 且无模拟事件）、**网络观测站**（Node legacy 的审计/NextTrace 标签如实锁定；Rust dry-run 下出口审计 3 个 provider、DNS 出站、3 目标线路采样、NextTrace 状态与 4 跳渲染，DRY RUN 标记可见）、Studio 全流程（11 张架构卡片与预览切换、拖拽/外观/隐私/规则/备份/导出/导入/刷新持久化/无对话框/无外网）、伴侣 token 鉴权→实时接管→暂停断连→重连→杀进程回退。
+- **AI 集成 E2E 2 个步骤全部通过**（`npm run test:e2e:ai`，真实伴侣 + AI Bridge + Chromium + 本机 mock 厂商；Windows 上以 `--assistant` 启动并等待真实语音 helper 就绪）：错误/正确 token、URL 中移除 token、密钥掩码且不回显；保存密钥自动刷新厂商目录、手动刷新发现新模型、不静默切换当前模型、模型选择、流式对话/停止按钮、拒绝把厂商输出当 HTML 执行；本地 Rajdhani / Orbitron / JetBrains Mono 实际加载、1440 宽度无横向溢出、解锁门/空状态/对话后截图；**控制台 DESKTOP VOICE 区**显示真实语音待命、语音播报默认开、只读桌面状态默认关，并通过 UI 实际切换两个开关验证 `/api/assistant` 持久化；**v1.7.0 语音设置**默认神经音色/温暖语气/本机识别，v1.8.0 额外断言试听按钮在 helper 就绪后可用、“最近朗读”初始状态与神经语音依赖探针，展开后通过真实 UI 切换神经音色、回答语气、云端识别、OpenAI 兼容转写厂商、转写模型与语言并逐一验证 `/api/assistant` 回显、保存、持久化（期间不触发麦克风或语音播放），同时验证本地模式下云端字段隐藏、云端模式提示“OpenAI 兼容协议不等于支持转写”、1440×960 无横向溢出并保存 `ai-08-console-voice-settings.png`；v1.11.0 又在同一本机 mock 上先用真实 UI 保存 DeepSeek Base URL/Key，再把转写厂商切换到 DeepSeek，验证预检 ready、语言/模型字段禁用、`/v1/tools/asr` 自动识别提示并保存 `ai-09-console-deepseek-asr.png`（不调用真实 DeepSeek）；**HUD 顶栏 AI 入口**在 helper 就绪时显示且空闲为 OFF，普通控制台对话不会误点亮它；HUD 能力通告与自定义 AI 端口、`thinking → answering → done` 浮层、12px 字号下限、神经视觉冲动增加、HUD 页面不包含密钥/token、`stealth` 隐藏对话、错误状态显示与 idle 自动隐藏。整个流程使用临时 `CLT_AI_DATA_DIR`，不写真实用户配置、不访问真实厂商；E2E 只启动热键 helper 并检查状态，不点击会打开麦克风或播放声音的入口。
+- **WE 本体**：自动化环境无法启动 Wallpaper Engine；真实编辑器导入、音频/媒体、桌面层与暂停占用请按 [docs/03 §9](docs/03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤) 人工确认。E2E 的原生 API 路径用假 WE API 在不加载 shim 的情况下验证了同一套顶层监听/属性/媒体/暂停契约。
+- 当前实测截图来自渲染尺寸：2560×1440、1920×1080、3440×1440、1080×1920；像素画布在 DPR=2 下仍等于 CSS 尺寸。
 
-## 进程详情与结束进程（可选，默认关闭）
-
-- **详情数据**：快照的 `processes[]` 每条包含 `pid`、`name`、`cpu`、`memPct`、`memMb`、`path`、`startedAt`（最多 Top 28，由 CPU 降序）。受保护进程的 `path` 可能为空、`startedAt` 可能为 `null`。路径可能包含本机用户名或安装位置，兼容壁纸应在展示/复制前按自身隐私设置脱敏；本程序不做展示脱敏。
-- **启用条件**：必须同时满足 `--allow-process-control`、**非空 `--token`**、`process-control.ps1` 存在且未使用 `--once`。手动 `npm start` 默认不允许结束进程；`start-companion.cmd` 会以管理员权限启用完整功能，并生成/打印本地 token。若只需部分能力，请手动用 `npm start -- --allow-process-control --token "..."` 组合参数。
-- **认证与来源**：token 是强制认证层。没有 token 时即使带 `--allow-process-control` 也不会通告 `process-controls`；启用后所有客户端都必须使用匹配的 `?token=` 连接。服务端还会检查浏览器 `Origin`，只允许 `file://`（通常为 `Origin: null`）、`null` 或回环开发地址；但沙盒 iframe 也可能发送 `null`，所以不能只依赖 Origin。**不要公开 `.clt-process-token` 或 `--token`。**
-- **请求与结果**：客户端发送 `{"protocol":"clt-hud","v":1,"type":"control","action":"kill-process","pid":1234,"name":"example","requestId":"proc-abc-1"}`；服务端以 `control-result` 返回 `{ requestId, action, ok, pid, name, reason? }`，`reason` 可能是 `disabled`、`forbidden-origin`、`protected`、`name-mismatch`、`not-found`、`access-denied`、`busy`、`bad-request`、`helper-error` 或 `kill-failed`。
-- **保护与执行**：服务端校验 PID 为 4–2147483647 的整数、名称非空且 ≤80 字符、`requestId` 合法；拒绝伴侣自身、Windows 关键保护名（System、Idle、Registry、Memory Compression、Secure System、smss、csrss、wininit、winlogon、services、lsass、lsaiso、lsm、MsMpEng、fontdrvhost）与队列过载。首次有效请求才启动 `process-control.ps1`；helper 再次用 `Get-Process` 读取真实进程名，要求与请求名称（忽略 `.exe` 与大小写）一致，再检查自身与保护名单，最后才调用 `Stop-Process -Force`。错误原因不包含底层敏感文本。`--dry-run-controls` 用 `-DryRun` 走同样的校验但不结束进程。
-- **能力边界**：只结束单个指定进程，不结束进程树，不修改优先级/挂起/启动项，不读取命令行参数或环境变量，不绕过 Windows 权限。管理员进程通常需要以管理员身份启动伴侣。强制结束不保存数据且不可撤销。兼容壁纸必须在请求前向用户显示明确的二次确认，且仅在实时连接、能力可用、目标仍在最新样本中时允许操作。
-- **测试**：`npm test` 中的进程测试只对测试自己创建的一次性 Node 子进程调用 `-DryRun`，不会结束真实应用。
-
-## 网络链路监控与按需诊断
-
-- **实时链路数据**：`network` 对象包含适配器描述、IPv4/前缀、默认网关、DNS 服务器、协商速率/链路状态、上下行速率、延迟/抖动/最近 16 次丢包、延迟最小/平均/最大、累计字节/包、包速率、错误/丢弃、TCP 连接状态（Established/Listen/TimeWait/Other）与 UDP 端点数量，以及按本地端口聚合的 Top 8 端口。这些值只经本机回环发送；兼容壁纸负责展示和脱敏（例如把本地 IPv4、网关、DNS 在隐私模式下遮蔽）。
-- **按需探测能力**：需要非空 `--token`、存在 `net-probe.ps1`，客户端来源通过 Origin 检查后，`hello.capabilities` 才包含 `net-probes`。没有单独开关；`start-companion.cmd` 生成的 token 或任意手动 `--token` 都会解锁它，而基础 `npm start` 默认没有 token。客户端只能发送固定的 probe 枚举；服务端不读取客户端提供的地址或命令。
-- **探测类型与目标**：
-  - `ping-gateway`：向当前默认网关发送 4 次 ICMP（每次 1 s 超时）。
-  - `ping-public`：向 `--probe-host`（默认 `223.5.5.5`）发送 4 次 ICMP。
-  - `dns`：对 `--probe-dns`（默认 `example.com`）执行 A 记录查询，返回最多 4 个地址与耗时。
-  - `tcp`：连接 `--probe-dns:443` 并返回 TCP 连接耗时，不进行 TLS 握手。
-  - `http`：用 Windows 自带开源 `curl.exe` 对 `--probe-url`（默认 `https://example.com/`）发一次 HTTP(S) GET，正文丢弃到 `NUL`，返回状态码与 DNS/连接/TLS/TTFB/总耗时；不跟随重定向、不保存页面。
-- **协议**：客户端发送 `{"protocol":"clt-hud","v":1,"type":"control","action":"net-probe","probe":"ping-gateway","requestId":"net-abc-1"}`；服务端以 `type:"control-result"` 返回 `probe`、`target`、`ok` 以及 `result`（Ping 的 sent/received/lossPct/minMs/avgMs/maxMs/jitterMs，DNS 的 addresses/durationMs，TCP 的 port/durationMs，HTTP 的 httpStatus/dnsMs/connectMs/tlsMs/ttfbMs/totalMs）或有限的 `reason`（`disabled`、`forbidden-origin`、`no-gateway`、`timeout`、`helper-error`、`unavailable`、`dns-failed`、`connect-failed`、`http-failed`、`busy`）。
-- **边界**：探测仅在用户点击时执行，一次只处理一个，带超时；没有后台公网扫描、抓包、端口扫描、页面内容保存或网络设置修改。`--dry-run-controls` 下返回固定合成结果且不发起任何探测，供自动化测试使用。
-
-## Windows 系统通知（可选）
-
-Windows 通知读取是**显式 opt-in**；默认 `npm start` 不读取通知，推荐入口 `start-companion.cmd` 会显式开启它。
-
-- 启用：推荐双击 `start-companion.cmd`；或手动运行 `npm start -- --notifications`。该功能使用 Windows 的 `UserNotificationListener`（Toast 类型），普通权限即可查询/请求系统授权。若在管理员会话下 Windows 拒绝通知访问，关闭后改用手动 `--notifications` 启动（此时 CPU 温度可能为 `--`）。
-- 启动时已有的通知：`notifications.ps1` 只读取它们的应用 ID / 通知 ID / 创建时间作为基线，用于避免重放；**不会读取标题或正文**。
-- 运行期间的新通知：约每秒轮询当前操作中心，提取应用显示名和 Toast 文本（第一个文本为标题、其余用 ` · ` 连接为正文），以 `events` 消息中的 `notification` 桶发给兼容客户端。图片、按钮、输入框等非文本内容不会提取；无文本 Toast 会被跳过。
-- 能力发布：通知 helper 就绪后，服务端会将 `hello.data.eventBuckets` 更新为 `["notification"]`、在 `capabilities` 中通告 `notifications`，并向已连接客户端重新发送 `hello`。权限被拒、接口不可用或 helper 退出时，服务端不会再通告该桶，遥测和其他功能继续运行。
-- 兼容壁纸端会清除旧的同桶模拟通知，再把真实通知标为「宿主」来源；事件面板来源变为「混合」，其他消息桶仍为模拟。若客户端自行接入，请确保同样处理来源标注。
-- 范围限制：只处理启动后新出现、仍在操作中心的 Toast；启动前已有、已关闭/清除、helper 重启期间错过或仅原地更新且身份未变的通知不保证出现。只支持 Toast 类型，不读取 IM/邮件/日历/剪贴板。
-- 隐私：通知正文只经本机回环发出，不写磁盘、不发外网、默认不打印到终端（`--verbose` 也不打印正文）。通知文本可能包含验证码、姓名、地址等敏感信息；兼容壁纸应开启脱敏和黑名单。默认应用黑名单只覆盖少数密码管理器，请按需要调整。
-- 权限排查：若日志显示 `Windows notifications unavailable (access-denied/access-unspecified/winrt-unavailable)`，通知不会被读取；请检查 Windows 通知权限/当前会话是否支持该 WinRT API 后重启伴侣。`--notifications-test` 仅供自动化测试，不读取真实通知。
-
-## 隐私与安全
-
-- 只用回环 WebSocket，没有账号系统、分析统计、崩溃报告或自动下载。
-- 默认不读取通知；仅显式 `--notifications` 时读取启动后新到的 Windows Toast 文本（启动前已有通知只用于身份去重）。不读取 IM、邮件、日历、剪贴板、键盘、屏幕或文件内容。
-- 不监听键盘；媒体控制只在收到壁纸的白名单动作时注入系统媒体键/音量键，`--no-controls` 可完全关闭。
-- 进程列表发送进程名、PID、CPU、内存、可执行路径与启动时间到本机回环客户端；兼容壁纸负责脱敏。进程结束默认关闭，必须同时使用 `--allow-process-control` 与非空 token；所有结束请求还要通过来源、保护名单与实时进程名/PID 校验。
-- 网络数据包含适配器、本地地址/网关/DNS、累计流量、丢包与连接状态，仅发往本机回环客户端；按需探测仅在设置 token 且用户点击时发送少量 ICMP/DNS/TCP/HTTP 流量，目标由伴侣启动参数决定；不抓包、不读取页面内容、不修改防火墙或网络设置。
-- 本地 token 文件 `.clt-process-token` 仅用于让兼容壁纸与伴侣匹配认证，等价于访问本机回环伴侣的凭据；不要提交或分享。`.gitignore` 已忽略该文件。
-- 不写入遥测历史；不安装服务/驱动/开机启动项。
-- 通知 helper 不保存通知正文；内存中最多保留 512 个已见通知身份用于去重，退出即清空。窗口/通知文本会发送到本机回环客户端，请使用兼容壁纸的脱敏/隐私模式。
-- **窗口标题和应用名可能包含敏感信息**，它们会发送到本机回环客户端。请使用兼容壁纸的脱敏/隐私模式；不要把含本机信息的 `npm run once` 输出发到公开 Issue。
-- 可选 token 通过回环 URL 查询参数传递，默认不写入日志。不需要 token 时请勿在不可信的本机环境中开放其他端口转发。
-- 完整的采集清单、管理员模式风险和仓库隐私约定见 [`PRIVACY.md`](PRIVACY.md)。
-
-## 客户端协议
-
-WebSocket 消息为 UTF-8 JSON，协议名 `clt-hud`、版本 `1`。服务端会在连接时发送 `hello` 与最近一次 `snapshot`，默认每 2000 ms 推送一次快照；支持 `ping`/`pong` 和白名单 `control` 动作。控制能力通过 `hello.data.capabilities` 中的 `controls` 通告；`process-controls` 仅在 `--allow-process-control` 与非空 token 同时启用、且当前连接来源允许时通告；`net-probes` 需要非空 token 且当前连接来源允许（无需结束进程的开关）；进程结束与网络探测结果均用 `control-result` 回传。通知桥就绪后会重新发送携带 `notifications` 能力与 `eventBuckets:["notification"]` 的 `hello`，并通过 `events` 消息推送通知事件。字段、示例与限制见 [`PROTOCOL.md`](PROTOCOL.md)。
-
-本仓库只实现采集端。壁纸端应自行执行字段钳制、HTML 转义以及隐私脱敏——伴侣传来的文本不等于可以直接信任的 HTML。
-
-## 测试
-
-```powershell
-npm test
-```
-
-测试仅在 Windows 上运行：通过 Windows PowerShell 解析 AMD CLI 输出样例并检查使用 `GetPMTableData`；以 `-DryRun` 检查媒体控制 helper 的六动作白名单；以 `-SelfTest` 检查通知 helper 的事件形状、文本清理与长度边界；对测试自己创建的一次性 Node 子进程执行进程控制 helper 的 `-DryRun`，验证名称匹配与保护名单且不会结束目标；对 `127.0.0.1` 执行网络探测 helper 的两次本地 Ping，验证返回字段有界。测试不会启动 AMD CLI、不会触发 UAC、不会读取真实温度、不会读取真实通知，也不会注入任何媒体/音量键、结束真实应用或发起公网网络探测。
-
-## 目录结构
+## 项目结构（源码）
 
 ```text
-.
-├─ companion/
-│  ├─ server.mjs          WebSocket 服务、token、心跳/背压
-│  ├─ telemetry.ps1       常驻 PowerShell 采样器
-│  ├─ amd-temp.ps1        可选的 AMD Ryzen Master SDK 温度桥
-│  ├─ media-control.ps1   媒体/音量键控制 helper
-│  ├─ process-control.ps1 可选的进程结束 helper（--allow-process-control + token）
-│  ├─ process-token.mjs   读取/生成 .clt-process-token 并打印
-│  ├─ net-probe.ps1       可选的按需 Ping/DNS/TCP 探测 helper
-│  ├─ notifications.ps1   可选的 Windows Toast 通知桥（--notifications）
-│  └─ start-elevated.ps1  UAC 启动器
-├─ tests/
-│  ├─ amd-temp.test.mjs   温度输出解析测试
-│  ├─ media-control.test.mjs 媒体控制白名单 dry-run 测试
-│  ├─ notifications.test.mjs 通知 helper 自测
-│  ├─ process-control.test.mjs 进程控制 helper dry-run 测试
-│  └─ net-probe.test.mjs  网络探测 helper 回环 Ping 测试
-├─ start-companion.cmd    唯一推荐启动器：UAC 完整功能（通知/进程/网络/媒体/温度尝试）并打印 token
-├─ package.json
-├─ PRIVACY.md
-├─ PROTOCOL.md
-└─ LICENSE
+src/shared/     配置/隐私/指标/WE 属性/国际化 单一事实来源（无 DOM 依赖）
+src/platform/   weHost 监听桥、浏览器 Shims、属性→配置映射
+src/runtime/    HudEngine、事件存储、触发器、音频、模拟器、WS 客户端、UI 与组件
+src/renderer/   Canvas 2D FUI 渲染器（离屏缓存 + 动态层 + hitTest）
+src/studio/     Preset Studio（iframe 预览、5 个 Tab、拖拽槽位图、规则构建器、导入导出/备份）
+src/ui/         自绘 SVG 图标与 Logo
+src/styles/     字体声明、运行时与 Studio 样式（rem 响应式、无外部字体）
+src/assets/     本地字体与噪点纹理
+static/         运行时/Studio HTML 模板（经典脚本引用本地打包资源）
+scripts/        build / generate-project / generate-schema / serve / merge-we-project / run-unit / check-deps / rust 安装与 E2E 包装
+rust/           默认原生后台（clt-backend：遥测/协议/控制/AI Bridge/语音/托盘启动器）+ workspace Cargo 配置与说明
+companion/      legacy Node 回退（旧 companion + PowerShell helper + 启动器；不作为默认 03 运行时）
+ai/             AI Bridge 网页与控制台 + legacy Node 实现（v2.0.0 默认由 Rust 后台提供同一 API/资源）
+tests/          Node 单测/AI 测试与两套浏览器 E2E + Rust 测试与产物
+docs/           架构 / Schema / WE 接入 / 伴侣 / 上架清单 / 坑点 / 验证 / 迁移 / 截图
+wallpaper/      构建产物：纯净 WE Web 壁纸（index.html + project.json + assets/，含 12 套语言包约 1.01 MB）
+studio/         构建产物：Preset Studio 静态站点（不随壁纸发布）
 ```
 
-## English quick start
+## 已知边界与诚实声明
 
-1. Install Node.js 20+ on Windows 10/11.
-2. Download this repository and run `npm install`.
-3. Recommended: double-click `start-companion.cmd` and approve the UAC prompt. It runs the same companion as administrator and enables every current capability in one launch: live telemetry, CPU-temperature attempt, new Windows toast notifications, media/volume controls, protected process termination and on-demand network diagnostics. It creates/reuses `.clt-process-token` and prints the shared token; keep the window open. If an older companion already owns port 17890, it shows the PID and asks `[Y/N]` before stopping only the verified companion process. For basic permissions only (no notifications, process control or network probes; CPU temperature may show `--`), run `npm start` instead.
-4. Enable the local companion in a compatible wallpaper; the default endpoint is `ws://127.0.0.1:17890`.
-5. Enter the shared token printed by `start-companion.cmd` into the compatible wallpaper's `companion_token` setting. It unlocks protected process termination and on-demand network probes (still click-only). Real-time network inspections and process details work without a token.
-6. For granular/non-admin control, run the companion manually with only the needed flags, for example `npm start -- --notifications`, `npm start -- --token "<secret>"` (probes only), or `npm start -- --allow-process-control --token "<secret>"` (process termination plus probes; requires a matching token). Notifications already present at startup are ignored; access must be allowed by Windows. If notifications are unavailable, telemetry continues and that event bucket stays simulated. Termination requests also require the correct local origin, a name/PID match and protection checks; probes use fixed enumerations and never accept arbitrary addresses from the browser.
-7. CPU temperature on AMD Ryzen is attempted by `start-companion.cmd` / `npm run companion:full`; those launchers must run elevated. Basic `npm start` may show `--` for temperature. GPU temperature and CPU frequency are not collected.
+- **纤维光场主题的边界（v1.10.0）**：默认仍是 `orbital`，新主题只在 `architecture === 'fiber'`（WE `layout_theme=fiber`，选项 `11 · 纤维光场`）时启用。纤维束/珠链底图和静态针丝进入离屏缓存；动态层只叠加少量珠链高光、悬停透镜和事件脉冲，沿用唯一 rAF 与既有 FPS 限制。事件径向脉冲由已有的真实 `slot.pulse` 驱动；没有事件时不会循环播放爆发。抽屉因果条读取真实来源、关键词/正则、实际 `flowTarget`、已启用规则与最新事件的真实条件匹配；它是诊断拓扑，不是“AI 思考过程”，也不宣称每个列出的规则都刚刚触发（芯片数字来自规则引擎累计次数）。它不新增 WE 属性、事件桶、语言体系或数据采集；旧 10 套主题继续走原有布局/绘制样式。可随时选回 `01 轨道中枢` 撤销可见效果。
+- **托盘与权限（v1.9.0 起；v2.0.0 原生）**：`03` 默认由安装的 Rust 托盘启动器（`launcher.rs`）管理 Rust 后台，不再保留常驻 CMD 窗口，也不启动 PowerShell/WinForms 或 Node；启动器创建单实例互斥量，并用 `--parent-pid` 看门狗让后台在宿主异常退出后自行停止。菜单提供状态、`Open AI Console`、`Copy Shared Token`、`Open Logs Folder`、`Restart Companion`、`Quit CLT Companion`，双击托盘图标也可打开控制台。日志目录是 `%LOCALAPPDATA%\CLT-ORBITAL\logs\`，每次启动时轮转，保留最近 5 份旧日志；日志可能包含进程名、错误和 AI 端点等本机诊断信息，分享前请检查。**托盘化不等于降权**：完整功能启动器、AI Bridge 与内置语音线程仍以同一个管理员令牌运行；若要避免长期管理员权限，请使用不带 UAC 的手动命令并只启用必要参数。legacy PowerShell 启动器的可见控制台模式仅保留作手动诊断，不是默认入口。
+- **本机真实事件的边界（v1.9.0）**：真实事件目前只有三类来源——Windows Toast、真实遥测阈值告警、新到的 System/Application 日志 Critical/Error 记录。启用 `--local-events` 后，遥测告警以 CPU 负载 90%（3 拍）/温度 88°C（2 拍）/内存 92%（3 拍）/磁盘 95%（2 拍）为触发条件，带释放阈值、锁存、冷却及 60 秒遥测间隙重置；只接受 `source=live` 的快照。事件日志 helper 启动时以已有记录的 RecordId 为基线，不重放旧记录，不读取 Security 日志；每条事件只携带首行文本（标题，最多 220 字符，可能含名称/路径）及提供程序、日志名、事件 ID 元数据，随后仍受壁纸端脱敏/黑名单/关键词规则约束。默认不启用本地事件；完整功能启动器会启用。它不连接邮箱、IM、日历或 RSS，不读取微信/QQ 数据库、不 OCR、不监听剪贴板、不抓包；那些桶仍由模拟器提供并标注「模拟」。若 Windows 拒绝读取某个日志，只有该来源不可用，遥测与其他日志继续工作。
+- 纯 WE 环境无法访问真实系统通知/IM/邮件/剪贴板/进程。默认使用模拟消息流；系统通知是可选例外：用 `--notifications` 或 `03-启动完整功能伴侣.cmd` 启动伴侣并授予 Windows 通知访问权限后，启动后新到的 Toast 文本才会作为真实通知进入信号流。启动前已有的通知、已关闭/错过的通知、非 Toast 通知以及 IM/邮件/日历/剪贴板内容不会采集，仍显示「模拟」或不可用。真实通知源不可用时，信号流继续使用模拟通知并向日志报告原因。
+- `cpuTemp`：v2.0.0 默认 Rust 后台在管理员启动且磁盘上存在 Authenticode 有效、签发者为 AMD 的 Ryzen Master SDK CLI 时由独立线程后台读取；SDK 未安装、非 Ryzen、未提升权限或读取失败时为 `null`，UI 显示 `--`（核心区仍显示 `THERMAL // --`）。legacy Node/PowerShell 回退在普通权限会尝试 ACPI 热区；默认 Rust 版本不伪造读数。`cpuFreqGhz`、`gpuTemp` 仍为 `null`（显示 `--`/`-- GHz`）。AMD CLI 不随本项目分发，使用须遵守本机 AMD SDK 的许可。
+- 媒体面板的上一首/下一首/播放暂停/音量±/静音只写系统媒体键和音量键：Wallpaper Engine 官方 Web 媒体 API 只提供状态、属性、封面与时间线读取，没有控制回调。控制需要已连接且通告 `controls` 能力的本地伴侣；无伴侣或 `--no-controls` 时按钮禁用。音量使用系统音量键步进，UI 不读取当前音量；某些播放器/远程会话可能忽略媒体键。
+- 进程结束是**显式 opt-in**：默认手动启动的伴侣不提供 `process-controls`，必须同时使用 `--allow-process-control` 与共享 token（`03-启动完整功能伴侣.cmd` 会自动读取/生成本地 `.clt-process-token`，通过托盘菜单 `Copy Shared Token` 复制后填入 Wallpaper Engine 的 `companion_token`）；它强制终止所选 PID，未保存的数据可能丢失且不能恢复。该完整启动器以管理员权限运行，因此可结束当前管理员令牌下的更多非保护进程；如不需要这种权限，请改用手动命令只启动所需能力。并且只接受当前遥测中仍存在、名称与 PID 均匹配的非保护进程；Windows 关键系统进程、伴侣自身、模拟遥测和远端网页来源会被拒绝。结束失败时保留详情窗口并显示本地化原因；结果确认后关闭详情窗口。
+- 网络诊断按钮只在已连接、设置共享 token 的伴侣上解锁；`--dry-run-controls` 模式返回合成结果用于测试。真实探测会向外发送少量流量：网关 Ping 只到默认网关；公网 Ping 默认向 `223.5.5.5` 发送 4 个 ICMP Echo（最多约 4 秒）；DNS/TCP/HTTP 默认访问 `example.com` / `https://example.com/`，并可用 `--probe-host`/`--probe-dns`/`--probe-url` 替换。v2.0.0 默认 Rust 后台使用原生 ICMP/HTTPS 探测；Node legacy 回退的 HTTP/TLS 路径调用系统 `curl.exe`。这些探测不会在后台自动重复，一次只允许一个；不读取页面内容、不抓包、不修改防火墙或网络设置。链路评分是延迟/抖动/丢包/链路状态的本地启发式（非标准指标）；`mask_account` 会遮蔽本地 IPv4/网关/DNS，公网目标与解析结果不遮蔽。
+- 伴侣延迟默认 ping 的是**默认网关**（局域网），因此可能显示 0–几 ms；如需探测外网请用 `--latency-host` 指定，`--latency-host none` 可完全关闭。
+- 网络模式（代理/VPN）是启发式识别，不保证识别所有 VPN/代理客户端。
+- 自定义主题的 `primary` 同时控制文字/线条亮度；过暗的 primary 会降低可读性（不是缺陷，请选银白系亮色）。
+- 若你通过 `Create Wallpaper` 导入，WE 会生成自己的 `project.json`；请使用 `scripts/merge-we-project.mjs` 合并属性（关闭编辑器状态下），不要与编辑器并发写同一文件。
+- **AI 语音可靠性边界（v1.8.0 起；v2.0.0 原生）**：legacy Node 启动器会在升级后比对直接运行时依赖与锁文件并在缺失/过期时执行 `npm install`，需要 Node.js、网络和可写的项目目录；默认 Rust 03 只要求已安装的原生可执行文件存在，重装用 `npm run rust:install`。一次语音提问在触发时固定当时的音色、回答语气与转写目标；“转写厂商=当前厂商”会固定为触发时的具体厂商，文本对话模型仍以发送聊天请求时的当前模型为准。神经朗读合成失败会回退本机并进入 2 分钟冷却，自动回复期间直接走本机、手动“试听”可立即重试神经；试听会实际发声，神经试听会发送固定试听短句。临时录音由 Bridge 生成的受限路径并由服务端校验；启动时仅清理 24 小时前、命名匹配的残留，强制退出可能仍留下临时文件直到下次启动清理。真实神经听感、人声识别与云厂商端点可用性仍需按 [docs/03 §9 第15步](docs/03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤) 手动验收。
+- **AI 接入的边界**：AI Bridge 是可选本机服务，不随壁纸/创意工坊包发布，也不会新增 WE 属性；只有伴侣带 `--ai-bridge` 且存在非空共享 token 时才运行。24 个内置入口覆盖主流 OpenAI 兼容/Anthropic/Gemini/Ollama 协议及主要区域站点，但不是所有厂商的每一种原生协议；Azure OpenAI 部署、AWS Bedrock、Google Vertex 等需要专用签名/部署参数的接口没有原生适配（可改用兼容网关的 Custom）。厂商目录完全以其模型列表接口返回为准，列表可用不代表你的账户一定有该模型的调用额度或地区权限；视频/图像/音频/嵌入模型会出现在列表中但当前只支持文本对话。厂商密钥以明文 JSON 存在本机用户目录（不加密，依赖 Windows 账户权限）；如设备多人共用或担心本地窃取，请使用环境变量或专用低权限 Windows 账户，并注意 `03` 会以管理员权限运行 AI Bridge。浏览器语音识别可能把语音发给浏览器厂商的在线服务（取决于浏览器）。桌面语音的默认识别由 Windows `System.Speech` 在本机完成；**可选的云端识别**只有在用户显式切换后，才把触发后的一句临时录音上传给所选厂商：DeepSeek 使用官方 `/v1/tools/asr` 并自动识别语种，其他 OpenAI 兼容厂商使用 `/audio/transcriptions` 且需要实际支持的转写模型；识别后删除临时文件。不是所有 AI 厂商都提供转写端点。**默认朗读由 Microsoft Edge 在线神经语音合成**（只发送准备朗读的回答文本，服务由微软提供且无官方 SLA，联网失败会自动回退本机 Windows 语音）；可在「语音设置」切回完全离线的本机音色。桌面助手提供全局 `Ctrl+Alt+Space`、托盘/ HUD 入口和 HUD 内字幕；它不是系统级置顶悬浮窗，没有唤醒词或持续监听，也不包含本地 Whisper 模型；本地识别需要已安装 Windows 语音识别语言包，热键 helper 在没有本机识别器/本机合成语音时仍可启动，控制台会提示相应本地能力缺失；麦克风权限由 Windows 控制。浏览器语音/控制台对话仍需保持控制台标签页打开；桌面语音会话与浏览器对话历史分离，语音组件不可用不影响文本对话。
+- 发布后不要重命名/删除任何既有属性 key；只新增。
+- 平滑读数是相邻有效采样之间的展示插值，不预测未来、不伪造传感器：触发器/告警、权限状态与导出状态仍以原始遥测为准；`motion_level=static` 会直接吸附到新采样，且伴侣自身的采样周期决定真实数据的时间分辨率（默认 2 秒）。
 
-When connected, compatible wallpapers can use the companion to send previous/next, play/pause, volume down/up and mute actions as Windows media/volume keys. Use `--no-controls` to disable this channel completely. Process termination is off by default and requires explicit `--allow-process-control` plus a matching shared token; it force-stops one name/PID-verified non-protected process at a time and is irreversible. Network monitoring is available in real time; on-demand gateway/public Ping, DNS, TCP and curl-based HTTP/TLS probes require a non-empty token, use fixed target settings, and run only when clicked. Notifications are off by default; with explicit `--notifications`, only newly arriving Windows toast notifications are read after startup. Messages, mail, calendar and clipboard are never read. The companion binds to `127.0.0.1` only. See [PRIVACY.md](PRIVACY.md) and [PROTOCOL.md](PROTOCOL.md).
+## 许可与致谢
 
-## 许可与声明
-
-- 代码采用 MIT License，见 [`LICENSE`](LICENSE)。
-- 依赖 [`ws`](https://github.com/websockets/ws)（MIT）。本仓库不分发 AMD SDK、Wallpaper Engine 或 Windows 组件。
-- 本项目与 Valve、Wallpaper Engine、AMD、Microsoft 无隶属或官方背书关系；相关名称仅用于说明兼容性。
-- CPU 温度读取依赖用户自行安装的 AMD Ryzen Master SDK。请遵守你与本机软件相关的许可条款。
+- 拉丁字体 Rajdhani、Orbitron、JetBrains Mono、Share Tech Mono 以 SIL Open Font License 1.1 本地打包，许可文本位于 `src/assets/fonts/*-LICENSE.txt`。
+- Edge 神经语音客户端 `msedge-tts` 2.1.1 以 MIT 许可随本项目放在 `ai/vendor/msedge-tts/`（保留上游 LICENSE；仅移除会阻断 npm 安装的 `preinstall` 钩子并精简开发脚本，运行时文件未改）。实际使用仍需联网访问微软 Edge 朗读服务；不上传麦克风音频。
+- 本项目参考 Wallpaper Engine 官方 Web 壁纸文档（链接见 [docs/03](docs/03-wallpaper-engine-integration.md)）；Wallpaper Engine 与 Steam 为其各自权利人所有，本项目与其无隶属或官方背书关系。
+- 本项目代码采用 MIT License（见 [LICENSE](LICENSE)）。

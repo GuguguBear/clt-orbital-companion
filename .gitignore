@@ -1,9 +1,10 @@
 node_modules/
-npm-debug.log*
+.vite/
 *.log
-.env
-.env.*
-*.tmp
+tests/e2e/artifacts/
+tests/e2e/.profile/
 .clt-process-token
-.DS_Store
-Thumbs.db
+ai-config.json
+ai-models.json
+rust/target*/
+/clt-backend.exe

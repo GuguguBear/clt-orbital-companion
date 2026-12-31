@@ -198,7 +198,7 @@ function Get-NicTotals {
 }
 
 # ------------------------------- runtime state ---------------------------
-$script:cpuLoad = 0.0; $script:cpuTemp = $null
+$script:cpuLoad = 0.0; $script:cpuTemp = $null; $script:cpuCoreLoads = @()
 $script:gpuLoad = $null; $script:gpuTemp = $null; $script:gpuMemUsed = $null; $script:gpuVramPct = $null
 $script:diskRead = 0.0; $script:diskWrite = 0.0
 $script:memUsedBytes = 0.0; $script:memUsedPct = 0.0
@@ -247,8 +247,19 @@ if ($script:amdTempCli) {
 }
 
 function Sample-CpuMem {
-  $row = Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" | Select-Object -First 1
+  $rows = @(Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -ErrorAction SilentlyContinue)
+  $row = $rows | Where-Object { $_.Name -eq '_Total' } | Select-Object -First 1
   if ($row -and $null -ne $row.PercentProcessorTime) { $script:cpuLoad = RoundOrNull (ClampNum ([double]$row.PercentProcessorTime) 0 100) 1 }
+  $coreRows = @($rows | Where-Object { $_.Name -match '^\d+$' } | Sort-Object { [int]$_.Name })
+  if ($coreRows.Count -gt 0) {
+    $cores = @()
+    foreach ($coreRow in $coreRows) {
+      if ($null -ne $coreRow.PercentProcessorTime) {
+        $cores += [double](RoundOrNull (ClampNum ([double]$coreRow.PercentProcessorTime) 0 100) 1)
+      }
+    }
+    if ($cores.Count -gt 0) { $script:cpuCoreLoads = @($cores | Select-Object -First 64) }
+  }
   $osNow = Get-CimInstance Win32_OperatingSystem
   if ($osNow) {
     $tot = [double]$osNow.TotalVisibleMemorySize * 1024
@@ -397,7 +408,7 @@ function Sample-Processes {
     })
   }
   $script:portProcessCount = $count
-  $script:topProcs = @($out | Sort-Object cpu -Descending | Select-Object -First 28)
+  $script:topProcs = @($out | Sort-Object cpu -Descending | Select-Object -First 40)
 }
 function Sample-Ports {
   $tcp = @(Get-NetTCPConnection)
@@ -526,6 +537,7 @@ while ($true) {
     }
     metrics = [ordered]@{
       cpuLoad = $script:cpuLoad
+      cpuCoreLoads = @($script:cpuCoreLoads)
       cpuTemp = $script:cpuTemp
       cpuFreqGhz = $null
       gpuLoad = $script:gpuLoad

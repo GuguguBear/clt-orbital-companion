@@ -8,6 +8,9 @@
  *   ports, processes, foreground window).
  * - With explicit --notifications, spawns an additional opt-in helper that
  *   forwards newly arrived Windows toast notifications as clt-hud events.
+ * - With explicit --local-events, evaluates real telemetry thresholds and
+ *   optionally forwards new System/Application Critical+Error records from the
+ *   Windows event log (never the Security log).
  * - With explicit --allow-process-control, accepts validated kill-process
  *   requests from same-origin local wallpaper pages (or non-browser clients)
  *   and executes them through a separate whitelist-only PowerShell helper.
@@ -20,13 +23,21 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { HealthEventMonitor } from './localEvents.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const VERSION = '1.0.0';
+const VERSION = (() => {
+  try {
+    const pkg = JSON.parse(readFileSync(resolve(__dirname, '..', 'package.json'), 'utf8'));
+    return typeof pkg.version === 'string' && pkg.version ? pkg.version : '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+})();
 
 const { values } = parseArgs({
   options: {
@@ -44,6 +55,12 @@ const { values } = parseArgs({
     'probe-url': { type: 'string', default: process.env.CLT_NET_PROBE_URL ?? 'https://example.com/' },
     notifications: { type: 'boolean', default: false },
     'notifications-test': { type: 'boolean', default: false },
+    'local-events': { type: 'boolean', default: false },
+    'local-events-test': { type: 'boolean', default: false },
+    'parent-pid': { type: 'string', default: '' },
+    'ai-bridge': { type: 'boolean', default: false },
+    'ai-port': { type: 'string', default: process.env.CLT_AI_PORT ?? '' },
+    assistant: { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
   },
 });
@@ -65,30 +82,48 @@ Usage: node companion/server.mjs [options]
   --probe-url <url>         URL for the curl-based HTTP/TLS probe (default https://example.com/)
   --notifications           Read new Windows toast notifications (opt-in; default off)
   --notifications-test      Test only: synthetic notification events, no Windows access
+  --local-events            Real local alerts: telemetry thresholds + new System/Application Critical/Error event-log records (opt-in; no accounts; never reads the Security log)
+  --local-events-test       Test only: advertise the security bucket and accept synthetic test-local-event messages
+  --parent-pid <pid>        Exit when this supervising parent process exits (used by the tray launcher)
+  --ai-bridge               Also start the local AI Bridge (requires --token; default port = --port + 1)
+  --ai-port <1024-65535>    Override the AI Bridge/console loopback port (default 17891)
+  --assistant               Add the desktop assistant voice (Windows hotkey/tray, local speech recognition and TTS)
   --verbose                 Log connections and helper diagnostics
   --help
 
-Security: binds 127.0.0.1 only. No data leaves this computer except optional
-ICMP probes and on-demand network diagnostics (which require a shared token and
-run only when the wallpaper requests them). Notifications are read only after
-explicit opt-in; toasts present at startup are ignored, and clipboard contents
-are never read.`);
+Security: binds 127.0.0.1 only. No telemetry leaves this computer. Optional
+ICMP probes and on-demand network diagnostics require a shared token and run
+  only when the wallpaper requests them. With --ai-bridge, only calls to the
+  configured AI vendors' model/chat APIs leave the machine (a local Ollama probe
+  is attempted; no key means no cloud vendor requests). --assistant registers
+  Ctrl+Alt+Space and a tray entry; the microphone is opened only after that
+  hotkey, the tray item or the HUD AI button is clicked. Notifications are read
+only after explicit opt-in; toasts present at startup are ignored, and
+clipboard contents are never read.`);
   process.exit(0);
 }
 
 const port = Number(values.port);
 const interval = Number(values.interval);
 const token = String(values.token ?? '');
+const aiPortRaw = String(values['ai-port'] ?? '').trim();
+const aiPortOverride = aiPortRaw ? Number(aiPortRaw) : 0;
 const latencyHost = String(values['latency-host'] ?? 'auto');
 const probeHost = String(values['probe-host'] ?? '').trim();
 const probeDns = String(values['probe-dns'] ?? '').trim();
 const probeUrl = String(values['probe-url'] ?? '').trim();
+const parentPidRaw = String(values['parent-pid'] ?? '').trim();
+const parentPid = parentPidRaw ? Number(parentPidRaw) : 0;
 if (!Number.isInteger(port) || port < 1024 || port > 65535) {
   console.error('Invalid --port: expected an integer between 1024 and 65535.');
   process.exit(2);
 }
 if (!Number.isFinite(interval) || interval < 1000 || interval > 10000) {
   console.error('Invalid --interval: expected 1000-10000 ms.');
+  process.exit(2);
+}
+if (aiPortRaw && (!Number.isInteger(aiPortOverride) || aiPortOverride < 1024 || aiPortOverride > 65535)) {
+  console.error('Invalid --ai-port: expected an integer between 1024 and 65535.');
   process.exit(2);
 }
 if (!/^[A-Za-z0-9.:_-]{1,120}$/.test(probeHost)) {
@@ -104,6 +139,10 @@ try {
   if ((u.protocol !== 'http:' && u.protocol !== 'https:') || probeUrl.length > 300) throw new Error('unsupported');
 } catch {
   console.error('Invalid --probe-url: expected an http:// or https:// URL.');
+  process.exit(2);
+}
+if (parentPidRaw && (!Number.isInteger(parentPid) || parentPid <= 0)) {
+  console.error('Invalid --parent-pid: expected a positive process id.');
   process.exit(2);
 }
 if (process.platform !== 'win32') {
@@ -137,6 +176,13 @@ const notificationsTest = values['notifications-test'] === true;
 const notificationsRequested = values.notifications === true || notificationsTest;
 const notificationsHelperPresent = existsSync(notificationsPath);
 const notificationsEnabled = notificationsRequested && !values.once && (notificationsTest || notificationsHelperPresent);
+const localEventsTest = values['local-events-test'] === true;
+const localEventsEnabled = !values.once && (values['local-events'] === true || localEventsTest);
+const localEventLanguage = /^zh/i.test(Intl.DateTimeFormat().resolvedOptions().locale || process.env.LANG || '') ? 'zh' : 'en';
+const healthEvents = !values.once && values['local-events'] === true ? new HealthEventMonitor({ language: localEventLanguage }) : null;
+const eventLogPath = resolve(__dirname, 'eventlog.ps1');
+const eventLogHelperPresent = existsSync(eventLogPath);
+const eventLogEnabled = !values.once && values['local-events'] === true && !localEventsTest;
 const psExe = existsSync(`${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`)
   ? `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`
   : 'powershell.exe';
@@ -151,6 +197,8 @@ let lastStderr = '';
 let snapshotCount = 0;
 const onceWaiters = [];
 const clients = new Set();
+let aiBridge = null;
+let aiBridgeStarting = false;
 const MEDIA_CONTROL_ACTIONS = new Set(['prev', 'next', 'playpause', 'volup', 'voldown', 'mute']);
 const PROTECTED_PROCESS_NAMES = new Set([
   'system', 'idle', 'registry', 'memory compression', 'secure system',
@@ -173,6 +221,11 @@ let notificationsRestartTimer = null;
 let notificationsReady = notificationsEnabled && notificationsTest;
 let notificationsBlocked = false;
 let notificationTestSeq = 0;
+let localEventTestSeq = 0;
+let eventLogHelper = null;
+let eventLogRestartTimer = null;
+let eventLogReady = false;
+let eventLogBlocked = false;
 
 /**
  * Browser pages loaded from the local wallpaper (file:// → Origin: null) or a
@@ -203,6 +256,10 @@ function netProbeAvailableFor(ws) {
 function helloMessage(ws) {
   const processControlAvailable = processControlAvailableFor(ws);
   const netProbeAvailable = netProbeAvailableFor(ws);
+  const eventBuckets = [
+    ...(notificationsReady ? ['notification'] : []),
+    ...(localEventsEnabled ? ['security'] : []),
+  ];
   return JSON.stringify({
     protocol: 'clt-hud',
     v: 1,
@@ -217,9 +274,18 @@ function helloMessage(ws) {
         ...(processControlAvailable ? ['process-controls'] : []),
         ...(netProbeAvailable ? ['net-probes'] : []),
         ...(notificationsReady ? ['notifications'] : []),
+        ...(localEventsEnabled ? ['local-events'] : []),
+        ...(eventLogReady ? ['event-log'] : []),
+        ...(aiBridge ? ['ai-bridge'] : []),
       ],
-      // Only optionally enabled sources are advertised; IM, mail and clipboard are never read.
-      eventBuckets: notificationsReady ? ['notification'] : [],
+      // Only optionally enabled sources are advertised; IM, mail and clipboard
+      // are never read. Local health alerts and opt-in event-log records share
+      // the existing security bucket, so the HUD can drop its simulated events
+      // for that bucket without adding a new WE property or bucket type.
+      eventBuckets,
+      // 0/omitted when the AI Bridge is not running. The HUD uses this exact
+      // loopback port instead of guessing when --ai-port overrides the default.
+      aiPort: aiBridge ? aiBridge.port : 0,
     },
   });
 }
@@ -276,12 +342,97 @@ function forwardNotificationEvents(rawEvents) {
   }
 }
 
+/**
+ * Forward account-free local alerts (real telemetry thresholds and new
+ * System/Application event-log records). They currently share the existing
+ * `security` bucket; the HUD's origin label and privacy masking still apply.
+ */
+function forwardLocalEvents(rawEvents) {
+  if (!localEventsEnabled || !Array.isArray(rawEvents) || !rawEvents.length) return;
+  const data = [];
+  for (const raw of rawEvents.slice(0, 16)) {
+    if (!raw || typeof raw !== 'object' || raw.bucket !== 'security') continue;
+    const app = cleanEventText(raw.app, 80) || 'CLT Monitor';
+    const title = cleanEventText(raw.title, 240);
+    const body = cleanEventText(raw.body, 600);
+    if (!title && !body) continue;
+    const ts = Number.isFinite(Number(raw.ts)) ? Number(raw.ts) : Date.now();
+    const id = cleanEventText(raw.id, 64) || `local-${ts.toString(36)}-${data.length}`;
+    const severity = raw.severity === 'critical' ? 'critical' : raw.severity === 'warning' ? 'warning' : 'info';
+    data.push({
+      id,
+      ts,
+      bucket: 'security',
+      app,
+      title: title || 'Local event',
+      body,
+      severity,
+    });
+  }
+  if (!data.length) return;
+  const payload = eventsEnvelope(data);
+  for (const ws of clients) {
+    if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 300_000) {
+      try { ws.send(payload); } catch { /* close handler cleans up */ }
+    }
+  }
+}
+
 function broadcastHello() {
   for (const ws of clients) {
     if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 300_000) {
       try { ws.send(helloMessage(ws)); } catch { /* close handler cleans up */ }
     }
   }
+}
+
+/**
+ * Optional local AI Bridge, started only with --ai-bridge and a shared token.
+ * It never blocks telemetry: an unavailable port or missing module leaves the
+ * companion fully functional without advertising the capability.
+ */
+function startAiBridgeIfEnabled() {
+  if (!values['ai-bridge'] || values.once || closing || aiBridge || aiBridgeStarting) return;
+  if (!token) {
+    console.error('[companion] AI bridge disabled: --ai-bridge needs a non-empty --token (the full companion launcher generates one automatically).');
+    return;
+  }
+  const bridgePort = aiPortOverride || port + 1;
+  if (!Number.isInteger(bridgePort) || bridgePort < 1024 || bridgePort > 65535) {
+    console.error('[companion] AI bridge disabled: port + 1 is outside 1024-65535; pass --ai-port explicitly.');
+    return;
+  }
+  if (bridgePort === port) {
+    console.error('[companion] AI bridge disabled: --ai-port must differ from the telemetry --port.');
+    return;
+  }
+  aiBridgeStarting = true;
+  import('../ai/bridge.mjs')
+    .then(({ startAiBridge }) => startAiBridge({
+      port: bridgePort,
+      token,
+      verbose: values.verbose,
+      assistant: values.assistant === true,
+      getDesktopSnapshot: () => latest,
+    }))
+    .then((bridge) => {
+      if (closing) {
+        try { void bridge.close(); } catch { /* ignore */ }
+        return;
+      }
+      aiBridge = bridge;
+      console.log(`[companion] AI Bridge: http://127.0.0.1:${bridge.port}/  (local console + HUD state; enter the shared token to continue)`);
+      if (values.verbose) console.log(`[companion] AI HUD WebSocket: ws://127.0.0.1:${bridge.port}/ws`);
+      broadcastHello();
+    })
+    .catch((err) => {
+      const message = String(err?.message ?? 'startup failed').split(token).join('[redacted]');
+      console.error(`[companion] AI bridge disabled: ${message}`);
+      if (values['ai-bridge'] && token) {
+        console.error(`[companion] AI bridge hint: check whether port ${bridgePort} is already in use, or pass --ai-port <port>. Telemetry is unaffected.`);
+      }
+    })
+    .finally(() => { aiBridgeStarting = false; });
 }
 
 function ensureMediaControlHelper() {
@@ -786,6 +937,91 @@ function startNotificationsHelper() {
   });
 }
 
+function scheduleEventLogRestart() {
+  if (!eventLogEnabled || eventLogBlocked || closing) return;
+  if (eventLogRestartTimer) return;
+  eventLogRestartTimer = setTimeout(() => {
+    eventLogRestartTimer = null;
+    startEventLogHelper();
+  }, 2500);
+}
+
+function setEventLogReady(ready) {
+  if (eventLogReady === ready) return;
+  eventLogReady = ready;
+  broadcastHello();
+}
+
+/**
+ * Optional Windows Event Log bridge. Only new System/Application Critical or
+ * Error records after this helper starts are forwarded. The Security log is
+ * never requested. Readable logs may differ by policy; failures are isolated.
+ */
+function startEventLogHelper() {
+  if (!eventLogEnabled || eventLogBlocked || closing || !eventLogHelperPresent) return;
+  if (eventLogHelper && !eventLogHelper.killed) return;
+  let child;
+  try {
+    child = spawn(psExe, [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+      '-File', eventLogPath, '-IntervalMs', '1600',
+    ], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (err) {
+    if (values.verbose) console.error(`[companion] failed to start event-log helper: ${err.message}`);
+    scheduleEventLogRestart();
+    return;
+  }
+  eventLogHelper = child;
+  let stderr = '';
+  const rl = createInterface({ input: child.stdout });
+  rl.on('line', (line) => {
+    const text = line.trim();
+    if (!text.startsWith('{')) return;
+    let msg;
+    try {
+      msg = JSON.parse(text);
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'ready') {
+      eventLogBlocked = false;
+      if (!eventLogReady) {
+        eventLogReady = true;
+        broadcastHello();
+        console.log('[companion] Windows event log: live (new System/Application Critical+Error records only; Security log not read)');
+      }
+    } else if (msg.type === 'events') {
+      forwardLocalEvents(msg.data);
+    } else if (msg.type === 'unavailable') {
+      eventLogBlocked = true;
+      const reason = cleanEventText(msg.reason, 80) || 'unavailable';
+      setEventLogReady(false);
+      console.warn(`[companion] Windows event log unavailable (${reason}); local health alerts continue`);
+    }
+  });
+  child.stderr.on('data', (chunk) => {
+    stderr = (stderr + chunk.toString('utf8')).slice(-2000);
+    if (values.verbose) process.stderr.write(chunk);
+  });
+  child.on('error', (err) => {
+    if (eventLogHelper === child) eventLogHelper = null;
+    if (values.verbose) console.error(`[companion] event-log helper error: ${err.message}`);
+    scheduleEventLogRestart();
+  });
+  child.on('exit', (code) => {
+    if (eventLogHelper === child) eventLogHelper = null;
+    if (closing) return;
+    if (eventLogReady) {
+      setEventLogReady(false);
+      console.warn('[companion] Windows event log disconnected; retrying');
+    }
+    if (eventLogBlocked) return;
+    if (values.verbose) console.error(`[companion] event-log helper exited (code ${code})${stderr ? `; ${stderr.slice(-400)}` : ''}`);
+    scheduleEventLogRestart();
+  });
+}
+
 function startHelper() {
   if (closing) return;
   const args = [
@@ -821,6 +1057,14 @@ function startHelper() {
         try { ws.send(payload); } catch { /* close handler cleans up */ }
       }
     }
+    if (healthEvents) {
+      try {
+        const healthAlerts = healthEvents.ingest(data, Date.now());
+        if (healthAlerts.length) forwardLocalEvents(healthAlerts);
+      } catch (err) {
+        if (values.verbose) console.error(`[companion] local health alert evaluation failed: ${err?.message ?? 'error'}`);
+      }
+    }
     if (snapshotCount === 1) {
       if (values.once) {
         for (const w of onceWaiters.splice(0)) w(data);
@@ -828,7 +1072,7 @@ function startHelper() {
         console.log(`[companion] telemetry live · ${data.host.hostname} · ${data.host.cpuModel}`);
         const temp = data.metrics.cpuTemp;
         console.log(temp == null
-    ? '[companion] cpu temperature: -- (AMD Ryzen temperature needs the full launcher / administrator mode)'
+    ? '[companion] cpu temperature: -- (AMD Ryzen temperature needs the full companion launcher / administrator mode)'
           : `[companion] cpu temperature: ${temp.toFixed(1)}°C`);
       }
     }
@@ -858,18 +1102,39 @@ function cleanup(code = 0) {
   closing = true;
   if (helperRestartTimer) clearTimeout(helperRestartTimer);
   if (notificationsRestartTimer) clearTimeout(notificationsRestartTimer);
+  if (eventLogRestartTimer) clearTimeout(eventLogRestartTimer);
   try { helper?.kill(); } catch { /* ignore */ }
   try { mediaControlHelper?.kill(); } catch { /* ignore */ }
   try { processControlHelper?.kill(); } catch { /* ignore */ }
   if (netProbeTimer) { clearTimeout(netProbeTimer); netProbeTimer = null; }
   try { netProbeChild?.kill(); } catch { /* ignore */ }
   try { notificationsHelper?.kill(); } catch { /* ignore */ }
+  try { eventLogHelper?.kill(); } catch { /* ignore */ }
+  try { if (aiBridge) void aiBridge.close().catch(() => {}); } catch { /* ignore */ }
+  aiBridge = null;
   for (const ws of clients) {
     try { ws.close(1001, 'companion stopping'); } catch { /* ignore */ }
   }
   try { wss?.close(); } catch { /* ignore */ }
   process.exitCode = code;
   setTimeout(() => process.exit(code), 80);
+}
+
+if (parentPid) {
+  const parentWatch = setInterval(() => {
+    let alive = true;
+    try {
+      process.kill(parentPid, 0);
+    } catch (err) {
+      alive = err?.code === 'EPERM';
+    }
+    if (!alive) {
+      clearInterval(parentWatch);
+      console.log('[companion] supervising parent exited; stopping companion');
+      cleanup(0);
+    }
+  }, 3000);
+  parentWatch.unref?.();
 }
 
 let wss = null;
@@ -904,11 +1169,20 @@ if (values.once) {
     } else {
       console.log('[companion] Windows notifications: unavailable');
     }
+    if (localEventsTest) {
+      console.log('[companion] local events: test mode (synthetic security events only; no Windows event log access)');
+    } else if (!localEventsEnabled) {
+      console.log('[companion] local events: off (opt-in with --local-events)');
+    } else if (!eventLogHelperPresent) {
+      console.log('[companion] local events: telemetry health alerts on; Windows event log helper missing');
+    } else if (eventLogEnabled) {
+      console.log('[companion] local events: telemetry health alerts on; Windows event log starting (existing records ignored)');
+    }
     if (values.verbose) console.log(`[companion] media controls: ${controlsEnabled ? (mediaControlDryRun ? 'dry-run' : 'enabled') : 'disabled'}`);
     if (processControlsRequested && !processControlsHelperPresent) {
       console.error(`[companion] process-control helper missing: ${processControlPath}; process controls disabled.`);
     } else if (processControlsRequested && !token) {
-  console.error('[companion] process controls need a shared secret: add --token <secret> (start-companion.cmd generates one automatically); process controls disabled.');
+  console.error('[companion] process controls need a shared secret: add --token <secret> (the full companion launcher generates one automatically); process controls disabled.');
     }
     const processStatus = processControlsEnabled
       ? `enabled${processControlDryRun ? ' (dry-run)' : ''} · token + allowed origin required`
@@ -921,6 +1195,7 @@ if (values.once) {
     } else {
       console.log(`[companion] network probes: ${netProbesEnabled ? `on-demand${netProbeDryRun ? ' (dry-run)' : ''} · token required` : 'off (requires --token)'}`);
     }
+    startAiBridgeIfEnabled();
   });
   wss.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
@@ -971,6 +1246,17 @@ if (values.once) {
             body: cleanEventText(msg.body, 600),
             severity: 'info',
           }]);
+        } else if (localEventsTest && msg && msg.protocol === 'clt-hud' && msg.v === 1 && msg.type === 'test-local-event') {
+          const ts = Date.now();
+          forwardLocalEvents([{
+            id: `test-local-${ts.toString(36)}-${localEventTestSeq++}`,
+            ts,
+            bucket: 'security',
+            app: cleanEventText(msg.app, 80) || 'CLT E2E',
+            title: cleanEventText(msg.title, 240) || 'Local system alert',
+            body: cleanEventText(msg.body, 600),
+            severity: msg.severity === 'critical' ? 'critical' : msg.severity === 'warning' ? 'warning' : 'info',
+          }]);
         }
       } catch { /* ignore non-JSON client chatter */ }
     });
@@ -999,6 +1285,7 @@ if (values.once) {
   startHelper();
   if (controlsEnabled && !mediaControlDryRun) ensureMediaControlHelper();
   if (notificationsEnabled && !notificationsTest) startNotificationsHelper();
+  if (eventLogEnabled) startEventLogHelper();
 }
 
 process.on('SIGINT', () => cleanup(0));

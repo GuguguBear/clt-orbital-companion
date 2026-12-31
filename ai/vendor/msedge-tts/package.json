@@ -1,0 +1,19 @@
+{
+  "name": "msedge-tts",
+  "version": "2.1.1",
+  "description": "Vendored MIT client for Microsoft Edge Read Aloud neural speech.",
+  "author": "Migushthe2nd <Migushthe2nd@users.noreply.github.com>",
+  "license": "MIT",
+  "repository": "https://github.com/Migushthe2nd/MsEdgeTTS.git",
+  "main": "./dist/index",
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "dependencies": {
+    "axios": "^1.11.0",
+    "buffer": "^6.0.3",
+    "isomorphic-ws": "^5.0.0",
+    "stream-browserify": "^3.0.0",
+    "ws": "^8.21.3"
+  }
+}

@@ -1,21 +1,51 @@
 {
-  "name": "clt-orbital-companion",
-  "version": "1.0.0",
+  "name": "clt-orbital-hud",
+  "version": "2.2.0",
   "private": true,
-  "description": "Local-only Windows telemetry companion for the CLT // ORBITAL Live HUD wallpaper and compatible clt-hud v1 WebSocket clients.",
   "type": "module",
-  "license": "MIT",
-  "author": "CLT // ORBITAL contributors",
-  "engines": {
-    "node": ">=20"
-  },
+  "description": "CLT // ORBITAL — a Wallpaper Engine web wallpaper with a silver sci-fi ring HUD, optional local companion telemetry, a local multi-vendor AI Bridge, and an offline Preset Studio.",
   "scripts": {
-    "start": "node companion/server.mjs",
-    "once": "node companion/server.mjs --once",
-    "companion:full": "powershell -NoProfile -ExecutionPolicy Bypass -File companion/start-elevated.ps1",
-    "test": "node --test tests/amd-temp.test.mjs tests/media-control.test.mjs tests/notifications.test.mjs tests/process-control.test.mjs tests/net-probe.test.mjs"
+    "build": "node scripts/build.mjs",
+    "studio": "node scripts/serve.mjs",
+    "companion": "node companion/server.mjs",
+    "ai": "node ai/standalone.mjs",
+    "schema": "tsx scripts/generate-schema.ts",
+    "locales:source": "node --import tsx scripts/export-locale-source.ts",
+    "test:unit": "node scripts/run-unit.mjs",
+    "test:ai": "node --test ai/tests/providers.test.mjs ai/tests/bridge.test.mjs ai/tests/local-hardening.test.mjs",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "test:e2e:ai": "node tests/e2e/ai.mjs",
+    "verify": "npm run build && npm run test:unit && npm run test:ai && npm run test:e2e && npm run test:e2e:ai && npm run rust:verify",
+    "version:patch": "npm version patch --no-git-tag-version",
+    "version:minor": "npm version minor --no-git-tag-version",
+    "version:major": "npm version major --no-git-tag-version",
+    "companion:once": "node companion/server.mjs --once",
+    "rust:check": "cargo check --manifest-path rust/Cargo.toml --workspace",
+    "rust:build": "cargo build --manifest-path rust/Cargo.toml --release --bin clt-backend",
+    "rust:install": "node scripts/install-rust.mjs",
+    "rust:test": "cargo test --manifest-path rust/Cargo.toml --workspace",
+    "rust:e2e": "node scripts/run-rust-e2e.mjs",
+    "rust:run": "cargo run --manifest-path rust/Cargo.toml --bin clt-backend --",
+    "rust:verify": "npm run rust:check && npm run rust:test && npm run rust:build && npm run rust:install && npm run rust:e2e"
   },
   "dependencies": {
-    "ws": "^8.23.4"
+    "msedge-tts": "file:ai/vendor/msedge-tts",
+    "preact": "^10.29.8",
+    "ws": "^8.23.4",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@fontsource/jetbrains-mono": "^6.0.1",
+    "@fontsource/orbitron": "^6.0.0",
+    "@fontsource/rajdhani": "^6.0.0",
+    "@fontsource/share-tech-mono": "^6.0.0",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.18.1",
+    "ajv": "^8.21.0",
+    "playwright-core": "^1.66.1",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
   }
 }

@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex,nofollow">
+  <title>CLT // ORBITAL — AI BRIDGE</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='25' fill='none' stroke='%23edf1f5' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%239bcfeb' stroke-width='1.5' stroke-dasharray='3 5'/%3E%3Cpath d='M32 2v12M32 50v12M2 32h12M50 32h12' stroke='%23edf1f5' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%239bcfeb'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <span class="ambient-ring ring-outer"></span>
+    <span class="ambient-ring ring-inner"></span>
+    <span class="ambient-ticks ticks-outer"></span>
+    <span class="ambient-ticks ticks-inner"></span>
+    <span class="ambient-array"></span>
+    <span class="ambient-sweep"></span>
+    <span class="ambient-axis"></span>
+    <span class="ambient-vignette"></span>
+    <span class="ambient-scan"></span>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" focusable="false">
+          <circle class="bm-outer" cx="24" cy="24" r="20.5"/>
+          <circle class="bm-inner" cx="24" cy="24" r="13.5"/>
+          <path class="bm-arc bm-arc-a" d="M24 3.5A20.5 20.5 0 0 1 44.5 24"/>
+          <path class="bm-arc bm-arc-b" d="M24 44.5A20.5 20.5 0 0 1 3.5 24"/>
+          <path class="bm-ticks" d="M24 0v6M24 42v6M0 24h6M42 24h6"/>
+          <circle class="bm-core" cx="24" cy="24" r="3.3"/>
+          <circle class="bm-pip" cx="24" cy="3.5" r="1.2"/>
+        </svg>
+      </span>
+      <div class="brand-copy">
+        <p class="brand-kicker">CLT // ORBITAL</p>
+        <h1>AI BRIDGE <span>LOCAL CONTROL</span><b class="brand-version">v__CLT_VERSION__</b></h1>
+      </div>
+    </div>
+    <div class="topbar-core" aria-hidden="true"><span></span><b></b></div>
+    <div class="topbar-right">
+      <span class="loopback-tag">127.0.0.1 <b>//</b> LOOPBACK ONLY</span>
+      <span id="bridgePulse" class="status-pill phase-idle"><i aria-hidden="true"></i><span id="bridgeStatus">等待连接</span></span>
+    </div>
+  </header>
+
+  <main>
+    <section id="gate" class="gate" aria-labelledby="gateTitle">
+      <div class="gate-panel">
+        <p class="eyebrow">LOCAL ACCESS <span>// 01</span></p>
+        <h2 id="gateTitle">连接本地 AI Bridge</h2>
+        <p class="gate-lead">这个控制台仅监听本机回环地址。请输入伴侣窗口里打印的共享令牌，解锁厂商配置、模型列表和对话。</p>
+        <form id="tokenForm" novalidate>
+          <label for="tokenInput">共享令牌 <span class="label-en">SHARED TOKEN</span></label>
+          <div class="input-action">
+            <input id="tokenInput" name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="粘贴 .clt-process-token 中显示的令牌" aria-describedby="gateError">
+            <button class="btn primary" type="submit" id="unlockButton">解锁控制台</button>
+          </div>
+        </form>
+        <p id="gateError" class="form-error" role="alert" hidden></p>
+        <ul class="gate-notes">
+          <li><b>只在本机</b><span>令牌和 API Key 不会注入壁纸页面、预设或创意工坊内容。</span></li>
+          <li><b>模型列表自动更新</b><span>厂商目录来自各厂商自己的模型 API；启动后立即刷新，之后定时自动更新。</span></li>
+          <li><b>语音与上下文</b><span>桌面热键语音由本机伴侣在按键后采集；“只读桌面状态”默认关闭，登录后由你手动开启。</span></li>
+        </ul>
+        <div class="support-panel" aria-labelledby="supportTitle">
+          <div class="support-copy">
+            <b id="supportTitle">支持作者 <span>SUPPORT THE PROJECT</span></b>
+            <p>如果这个壁纸对你有帮助，可以通过以下链接请作者喝杯咖啡。支持完全自愿，不影响任何功能。</p>
+          </div>
+          <div class="support-actions">
+            <a href="https://buymeacoffee.com/gugugubear" target="_blank" rel="noopener noreferrer">Buy Me a Coffee <span aria-hidden="true">↗</span></a>
+            <a href="https://ko-fi.com/gugugubear" target="_blank" rel="noopener noreferrer">Ko-fi <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="console" class="console" hidden aria-label="AI Bridge 控制台">
+      <aside class="panel providers-panel" aria-labelledby="vendorsTitle">
+        <header class="panel-head compact">
+          <div>
+            <p class="eyebrow">VENDORS <span>// 02</span></p>
+            <h2 id="vendorsTitle">模型厂商</h2>
+          </div>
+          <button id="refreshAllButton" class="btn small ghost" type="button" title="刷新所有已配置厂商的模型列表">刷新全部</button>
+        </header>
+
+        <div class="vertex-summary">
+          <span class="summary-orb" aria-hidden="true"></span>
+          <div>
+            <span class="summary-label">ACTIVE VERTEX</span>
+            <strong id="activeProviderSummary">尚未选择</strong>
+          </div>
+        </div>
+
+        <label class="search-field" for="providerSearch">
+          <span class="sr-only">搜索厂商</span>
+          <input id="providerSearch" type="search" placeholder="搜索厂商 / 地区" autocomplete="off" spellcheck="false">
+        </label>
+
+        <div id="providerList" class="provider-list" role="list" aria-label="支持的模型厂商"></div>
+        <p id="providerCount" class="list-count" aria-live="polite"></p>
+
+        <footer class="side-note">
+          <p><span class="mini-dot ok"></span> 密钥保存在本机当前用户目录</p>
+          <p><span class="mini-dot env"></span> 也可用环境变量提供，保存的密钥优先</p>
+          <p><span class="mini-dot neutral"></span> 壁纸端只接收短状态，不接触密钥</p>
+          <div class="support-mini">
+            <span>支持作者</span>
+            <a href="https://buymeacoffee.com/gugugubear" target="_blank" rel="noopener noreferrer">Buy Me a Coffee ↗</a>
+            <a href="https://ko-fi.com/gugugubear" target="_blank" rel="noopener noreferrer">Ko-fi ↗</a>
+          </div>
+        </footer>
+      </aside>
+
+      <section class="panel models-panel" aria-labelledby="providerName">
+        <div id="providerEmpty" class="empty-state">
+          <span class="empty-orbit" aria-hidden="true"></span>
+          <h2>选择一个模型厂商</h2>
+          <p>从左侧选择厂商，配置 API Key 或 Base URL，然后查看该厂商当前可用的模型列表。</p>
+        </div>
+
+        <div id="providerDetail" class="provider-detail" hidden>
+          <header class="panel-head provider-heading">
+            <div>
+              <p class="eyebrow" id="providerMeta">PROVIDER <span>// --</span></p>
+              <h2 id="providerName">—</h2>
+              <p id="providerNote" class="provider-note"></p>
+            </div>
+            <a id="providerDocs" class="btn small ghost" rel="noopener noreferrer" target="_blank" hidden>厂商文档 ↗</a>
+          </header>
+
+          <div class="tag-row" aria-label="厂商属性">
+            <span id="providerRegion" class="tag"></span>
+            <span id="providerProtocol" class="tag"></span>
+            <span id="providerActiveTag" class="tag accent" hidden>当前使用中</span>
+            <span id="providerRefreshTag" class="tag warn" hidden>刷新中</span>
+          </div>
+
+          <section class="config-block" aria-labelledby="credentialsTitle">
+            <h3 id="credentialsTitle"><span>01</span> 连接凭证 <em>CONNECTION</em></h3>
+
+            <form id="keyForm" class="field-block" novalidate>
+              <div class="field-title">
+                <label for="keyInput">API Key</label>
+                <span id="keyState" class="field-state"></span>
+              </div>
+              <div class="input-action">
+                <input id="keyInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入新的 API Key">
+                <button id="saveKeyButton" class="btn" type="submit">保存密钥</button>
+                <button id="clearKeyButton" class="btn ghost danger-text" type="button" hidden>清除已保存</button>
+              </div>
+              <p id="keyHint" class="field-hint"></p>
+            </form>
+
+            <form id="baseForm" class="field-block" novalidate>
+              <div class="field-title">
+                <label for="baseInput">Base URL</label>
+                <span id="baseState" class="field-state"></span>
+              </div>
+              <div class="input-action">
+                <input id="baseInput" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://api.example.com/v1">
+                <button id="saveBaseButton" class="btn" type="submit">保存地址</button>
+                <button id="resetBaseButton" class="btn ghost" type="button" hidden>恢复默认</button>
+              </div>
+              <p id="baseHint" class="field-hint"></p>
+            </form>
+          </section>
+
+          <section class="models-block" aria-labelledby="modelsTitle">
+            <header class="models-heading">
+              <div>
+                <h3 id="modelsTitle"><span>02</span> 当前可用模型 <em>LIVE CATALOGUE</em></h3>
+                <p id="modelMeta" class="field-hint">尚未刷新</p>
+              </div>
+              <button id="refreshProviderButton" class="btn small" type="button">刷新列表</button>
+            </header>
+
+            <div id="providerError" class="notice error" role="alert" hidden></div>
+
+            <div class="model-controls">
+              <label class="search-field grow" for="modelSearch">
+                <span class="sr-only">搜索模型</span>
+                <input id="modelSearch" type="search" placeholder="搜索模型 ID / 名称" autocomplete="off" spellcheck="false">
+              </label>
+              <label class="check-field">
+                <input id="chatOnlyToggle" type="checkbox" checked>
+                <span>仅文本对话</span>
+              </label>
+              <span id="modelShown" class="list-count inline" aria-live="polite"></span>
+            </div>
+
+            <div id="modelList" class="model-list" aria-live="polite"></div>
+            <p id="modelFootnote" class="field-hint footnote">模型条目来自各厂商的模型列表接口并自动刷新；<b>“最新”</b>按厂商返回的发布时间排序。模型是否可调用、额度与地区限制仍以厂商账户为准。</p>
+          </section>
+        </div>
+      </section>
+
+      <section class="panel chat-panel" aria-labelledby="chatTitle">
+        <header class="panel-head compact">
+          <div>
+            <p class="eyebrow">DIALOGUE <span>// 03</span></p>
+            <h2 id="chatTitle">实时对话</h2>
+          </div>
+          <button id="newChatButton" class="btn small ghost" type="button">新对话</button>
+        </header>
+
+        <div class="active-strip">
+          <span class="summary-label">CURRENT MODEL</span>
+          <strong id="activeModelLabel">尚未选择模型</strong>
+        </div>
+
+        <section class="assistant-bar" aria-label="桌面语音助手">
+          <div class="assistant-bar-top">
+            <span class="summary-label">DESKTOP VOICE</span>
+            <span id="assistantVoiceState" class="tag">未启用</span>
+            <span id="assistantHint" class="assistant-hint">HUD 顶部 AI 按钮</span>
+          </div>
+          <div class="assistant-bar-controls">
+            <label class="check-field" title="桌面语音回答完成后播放。神经语音会把回答文本发送给 Microsoft Edge 朗读服务；本机语音完全离线。">
+              <input id="assistantSpeechToggle" type="checkbox" disabled>
+              <span>语音播报</span>
+            </label>
+            <label class="check-field" title="只发送当前时间、CPU/GPU/内存/磁盘/网络数值与链路状态；不发送 IP、账户、路径、进程名、通知或剪贴板。默认关闭。">
+              <input id="assistantContextToggle" type="checkbox" disabled>
+              <span>只读桌面状态</span>
+            </label>
+            <div class="assistant-bar-actions">
+              <button id="assistantSettingsToggle" class="btn small ghost" type="button" aria-expanded="false" aria-controls="assistantSettingsPanel" disabled>语音设置</button>
+              <button id="assistantResetButton" class="btn small ghost" type="button" title="清空当前桌面语音会话的上下文；不删除右侧浏览器对话。" disabled>清空语音上下文</button>
+            </div>
+          </div>
+          <div id="assistantSettingsPanel" class="assistant-settings" hidden>
+            <div class="assistant-setting">
+              <label for="assistantVoiceSelect">朗读音色</label>
+              <select id="assistantVoiceSelect" disabled>
+                <option value="edge:zh-CN-XiaoxiaoNeural">晓晓 · 温暖自然（神经语音）</option>
+                <option value="edge:zh-CN-XiaoyiNeural">晓伊 · 活泼明亮（神经语音）</option>
+                <option value="edge:zh-CN-YunxiNeural">云希 · 阳光亲切（神经语音）</option>
+                <option value="edge:zh-CN-YunjianNeural">云健 · 热情有力（神经语音）</option>
+                <option value="edge:zh-CN-YunyangNeural">云扬 · 沉稳专业（神经语音）</option>
+                <option value="edge:zh-CN-YunxiaNeural">云夏 · 少年灵动（神经语音）</option>
+                <option value="windows">本机 Windows（离线，较机械）</option>
+              </select>
+            </div>
+            <div class="assistant-setting">
+              <label for="assistantPersonaSelect">回答语气</label>
+              <select id="assistantPersonaSelect" disabled>
+                <option value="warm">温暖亲切</option>
+                <option value="natural">自然随和</option>
+                <option value="cheerful">明快活泼</option>
+                <option value="calm">平静沉稳</option>
+                <option value="professional">专业利落</option>
+              </select>
+            </div>
+            <div class="assistant-setting">
+              <label for="assistantSttEngineSelect">语音识别</label>
+              <select id="assistantSttEngineSelect" disabled>
+                <option value="local">本机 Windows（离线，准确度有限）</option>
+                <option value="cloud">云端识别（更准，上传录音）</option>
+              </select>
+            </div>
+            <div class="assistant-setting assistant-cloud-field">
+              <label id="assistantSttLanguageLabel" for="assistantSttLanguageSelect">识别语言</label>
+              <select id="assistantSttLanguageSelect" disabled>
+                <option value="auto">自动判断</option>
+                <option value="zh">中文</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+            <div class="assistant-setting assistant-setting-wide assistant-cloud-field">
+              <label for="assistantSttProviderSelect">转写厂商（复用其 API Key）</label>
+              <select id="assistantSttProviderSelect" disabled>
+                <option value="">当前厂商</option>
+              </select>
+            </div>
+            <div class="assistant-setting assistant-setting-wide assistant-cloud-field">
+              <label id="assistantSttModelLabel" for="assistantSttModelInput">转写模型</label>
+              <input id="assistantSttModelInput" list="assistantSttModels" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="如 whisper-1 / gpt-4o-transcribe" disabled>
+              <datalist id="assistantSttModels">
+                <option value="whisper-1"></option>
+                <option value="gpt-4o-transcribe"></option>
+                <option value="gpt-4o-mini-transcribe"></option>
+                <option value="whisper-large-v3-turbo"></option>
+                <option value="whisper-large-v3"></option>
+                <option value="FunAudioLLM/SenseVoiceSmall"></option>
+              </datalist>
+            </div>
+            <div class="assistant-setting assistant-setting-wide assistant-speech-test">
+              <button id="assistantVoiceTestButton" class="btn small ghost" type="button" disabled>试听当前音色</button>
+              <span id="assistantSpeechStatus" class="assistant-speech-status">尚未朗读</span>
+            </div>
+            <p id="assistantSettingsNote" class="assistant-settings-note">神经语音由 Microsoft Edge 在线服务合成（只发送回答文本，失败时自动回退本机语音）；本机音色完全离线。云端识别只在你主动触发后把这一句录音发送给所选转写厂商，识别后删除临时文件；DeepSeek 使用官方 /v1/tools/asr，其他 OpenAI 兼容厂商使用 /audio/transcriptions。</p>
+          </div>
+        </section>
+
+        <div id="chatMessages" class="chat-messages" tabindex="0" aria-label="对话消息">
+          <div id="chatEmpty" class="chat-empty">
+            <span class="chat-orb" aria-hidden="true"><i></i></span>
+            <h3>向 HUD 智能核心发问</h3>
+            <p id="chatEmptyHint">先在左侧选择厂商与模型。对话只发送你在这里输入的文字。</p>
+            <div class="prompt-chips" aria-label="示例问题">
+              <button type="button" class="prompt-chip" data-prompt="用三句话解释这个桌面 HUD 的定位。">HUD 的定位</button>
+              <button type="button" class="prompt-chip" data-prompt="给我一个 10 分钟内能完成的专注力恢复方案。">快速恢复专注</button>
+              <button type="button" class="prompt-chip" data-prompt="写一个简洁的科幻风格启动检查清单，不超过 8 项。">生成启动检查清单</button>
+            </div>
+          </div>
+          <div id="messageList" class="message-list" aria-live="polite" aria-relevant="additions text"></div>
+        </div>
+
+        <div id="chatError" class="notice error chat-error" role="alert" hidden></div>
+
+        <form id="chatForm" class="composer" novalidate>
+          <div id="voiceStatus" class="voice-status" role="status" hidden>
+            <span class="voice-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span id="voiceStatusText"></span>
+          </div>
+          <label class="sr-only" for="messageInput">输入消息</label>
+          <textarea id="messageInput" rows="3" maxlength="12000" placeholder="请先选择厂商与模型…" autocomplete="off" spellcheck="false"></textarea>
+          <div class="composer-bar">
+            <div class="composer-tools">
+              <button id="micButton" class="btn tool-btn" type="button" aria-pressed="false" title="使用浏览器语音识别输入">语音输入</button>
+              <button id="stopSpeechButton" class="btn tool-btn ghost" type="button" hidden>停止朗读</button>
+              <label class="voice-lang" for="voiceLang">语言
+                <select id="voiceLang" aria-label="语音识别与朗读语言">
+                  <option value="zh-CN">中文（普通话）</option>
+                  <option value="en-US">English (US)</option>
+                  <option value="ja-JP">日本語</option>
+                  <option value="ko-KR">한국어</option>
+                </select>
+              </label>
+              <label class="check-field" for="ttsToggle">
+                <input id="ttsToggle" type="checkbox">
+                <span>朗读回答</span>
+              </label>
+            </div>
+            <div class="send-group">
+              <button id="stopButton" class="btn danger" type="button" hidden>停止生成</button>
+              <button id="sendButton" class="btn primary" type="submit" disabled>发送</button>
+            </div>
+          </div>
+        </form>
+
+        <p class="chat-privacy">
+          你输入的文字会直接发送到所选厂商的 API，用于生成回答。桌面热键语音由本机伴侣使用 Windows 语音组件识别，识别文本同样会发送到所选厂商；若开启“只读桌面状态”，当轮请求还会附带当前时间、CPU/GPU/内存/磁盘/网络数值和链路状态。本页面不会自动发送系统通知、剪贴板、屏幕、文件路径、进程名或账户信息。
+          浏览器语音输入可能使用浏览器厂商的联网服务；浏览器朗读由浏览器或系统语音合成完成。没有网络或浏览器不支持时仍可使用文本对话。
+        </p>
+      </section>
+    </section>
+  </main>
+
+  <div id="toastHost" class="toast-host" aria-live="polite" aria-atomic="true"></div>
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>
