@@ -4,7 +4,9 @@
 //! it requests elevation through the normal Windows UAC prompt, enforces one
 //! tray instance, checks the companion/AI ports, keeps the shared token out of
 //! child command arguments, rotates logs, starts the native backend as a child,
-//! and exposes a notification-area icon with the same essential actions.
+//! exposes a branded notification-area icon, hides an owned console window,
+//! and opens the native Companion Center (service state, local/privacy
+//! boundaries, AI console, token copy, logs, restart and quit).
 
 use std::fs::OpenOptions;
 use std::os::windows::process::CommandExt;
@@ -16,31 +18,49 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use sysinfo::{Pid, ProcessesToUpdate, System};
 use windows::Win32::Foundation::{
-    CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM,
+    CloseHandle, GetLastError, COLORREF, ERROR_ALREADY_EXISTS, HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT,
+    WPARAM,
 };
-use windows::Win32::Graphics::Gdi::{GetStockObject, HBRUSH, WHITE_BRUSH};
+use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
+use windows::Win32::Graphics::Gdi::{
+    BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint, FillRect, FrameRect,
+    GetStockObject, InvalidateRect, SelectObject, SetBkMode, SetTextColor, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS,
+    DEFAULT_CHARSET, DRAW_TEXT_FORMAT, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_RIGHT, DT_SINGLELINE,
+    DT_VCENTER, FF_DONTCARE, FW_SEMIBOLD, HBRUSH, HDC, HFONT, HGDIOBJ, NULL_BRUSH, OUT_DEFAULT_PRECIS, PAINTSTRUCT,
+    TRANSPARENT, WHITE_BRUSH,
+};
 use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
 use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
 use windows::Win32::System::Ole::CF_UNICODETEXT;
+use windows::Win32::System::Console::{GetConsoleProcessList, GetConsoleWindow};
 use windows::Win32::System::Threading::{
     CreateMutexW, GetCurrentProcess, OpenMutexW, OpenProcess, OpenProcessToken, TerminateProcess, PROCESS_TERMINATE,
     SYNCHRONIZATION_ACCESS_RIGHTS,
 };
 use windows::Win32::UI::Shell::{
     ShellExecuteW, Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_ERROR, NIIF_INFO, NIM_ADD,
-    NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW, NIF_SHOWTIP,
+    NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
 };
+use windows::Win32::UI::Controls::{DRAWITEMSTRUCT, ODS_DISABLED, ODS_SELECTED, ODT_BUTTON};
+use windows::Win32::UI::HiDpi::{
+    GetDpiForSystem, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_SYSTEM_AWARE,
+};
+use windows::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow, DispatchMessageW,
-    GetCursorPos, GetMessageW, GetWindowLongPtrW, LoadCursorW, LoadIconW, MessageBoxW, PostMessageW, PostQuitMessage,
-    RegisterClassExW, RegisterWindowMessageW, SetForegroundWindow, SetTimer, SetWindowLongPtrW, TrackPopupMenu,
-    TranslateMessage, GWLP_USERDATA, HICON, IDC_ARROW, IDI_INFORMATION, IDYES, MB_DEFBUTTON2, MB_ICONERROR,
-    MB_ICONQUESTION, MB_OK, MB_YESNO, MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, SW_HIDE,
-    SW_SHOWNORMAL, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_APP, WM_CLOSE,
-    WM_CONTEXTMENU, WM_DESTROY, WM_LBUTTONDBLCLK, WM_NULL, WM_RBUTTONUP, WM_TIMER, WNDCLASSEXW, WS_EX_TOOLWINDOW,
-    WS_OVERLAPPED,
+    AdjustWindowRectEx, AppendMenuW, BN_CLICKED, BS_OWNERDRAW, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
+    DestroyIcon, DestroyMenu, DestroyWindow, DispatchMessageW, DrawIconEx, GetCursorPos, GetMessageW,
+    GetSystemMetrics, GetWindowLongPtrW, GetWindowTextW, HMENU, IsWindowVisible, LoadCursorW, LoadImageW, MessageBoxW,
+    PostMessageW, PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SetForegroundWindow, SetTimer,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, TrackPopupMenu, TranslateMessage, GWLP_USERDATA, HICON, IDC_ARROW,
+    DI_NORMAL, IDYES, IMAGE_ICON, LR_DEFAULTCOLOR, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONQUESTION, MB_OK, MB_YESNO,
+    MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, SW_HIDE, SW_SHOWNORMAL, SM_CXSCREEN, SM_CXSMICON, SM_CYSCREEN,
+    SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_NONOTIFY,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_APP, WM_CLOSE,
+    WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY, WM_DRAWITEM, WM_ERASEBKGND, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL,
+    WM_PAINT, WM_RBUTTONUP, WM_TIMER, WNDCLASSEXW, WINDOW_EX_STYLE, WINDOW_STYLE, WS_CAPTION, WS_CHILD, WS_EX_APPWINDOW,
+    WS_EX_TOOLWINDOW, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE,
 };
 use windows::core::PCWSTR;
 
@@ -61,8 +81,234 @@ const MENU_COPY_TOKEN: u32 = 102;
 const MENU_OPEN_LOGS: u32 = 103;
 const MENU_RESTART: u32 = 104;
 const MENU_QUIT: u32 = 105;
+const MENU_OPEN_CENTER: u32 = 100;
+
+const CENTER_WINDOW_CLASS: &str = "CltCompanionCenter";
+const CENTER_WINDOW_TITLE: &str = "CLT // ORBITAL — 本地伴侣控制中心";
+const CENTER_CLIENT_WIDTH: i32 = 720;
+const CENTER_CLIENT_HEIGHT: i32 = 536;
+
+const BTN_OPEN_CONSOLE: u32 = 201;
+const BTN_COPY_TOKEN: u32 = 202;
+const BTN_OPEN_LOGS: u32 = 203;
+const BTN_RESTART: u32 = 204;
+const BTN_QUIT: u32 = 205;
+
+// SHIPBOARD palette shared with the web surfaces (see src/shared/shipboard.ts).
+const C_BG: u32 = 0x05090f;
+const C_PANEL: u32 = 0x08141d;
+const C_PANEL_HI: u32 = 0x0d1d28;
+const C_BORDER: u32 = 0x1c3943;
+const C_BORDER_HI: u32 = 0x2a4a56;
+const C_INK: u32 = 0xe8eff4;
+const C_MUTED: u32 = 0x9caeb9;
+const C_DIM: u32 = 0x667a85;
+const C_CYAN: u32 = 0x77d3e1;
+const C_IDENTITY_HI: u32 = 0xd65a63;
+const C_WARN: u32 = 0xf0bf57;
+const C_WARN_DARK: u32 = 0xd9a945;
+const C_OK: u32 = 0x6adfa9;
+const C_CRITICAL: u32 = 0xff6259;
+const C_QUIT_BG: u32 = 0x2a1216;
+const C_QUIT_BG_PRESSED: u32 = 0x3a171c;
+const C_QUIT_INK: u32 = 0xff9a93;
+
+const TEXT_LEFT: u32 = DT_LEFT.0 | DT_VCENTER.0;
+const TEXT_RIGHT: u32 = DT_RIGHT.0 | DT_VCENTER.0;
+const TEXT_CENTER: u32 = DT_CENTER.0 | DT_VCENTER.0;
 
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
+
+fn load_brand_icon(instance: HINSTANCE, size: i32) -> Result<HICON> {
+    unsafe {
+        let size = size.max(16);
+        let handle = LoadImageW(
+            Some(instance),
+            PCWSTR(1 as *const u16),
+            IMAGE_ICON,
+            size,
+            size,
+            LR_DEFAULTCOLOR,
+        )
+        .context("load the embedded CLT // ORBITAL icon")?;
+        Ok(HICON(handle.0))
+    }
+}
+
+fn scale_px(value: f32, scale: f32) -> i32 {
+    (value * scale).round() as i32
+}
+
+fn colorref(hex: u32) -> COLORREF {
+    COLORREF(((hex >> 16) & 0xff) | (((hex >> 8) & 0xff) << 8) | ((hex & 0xff) << 16))
+}
+
+struct CenterFonts {
+    title: HFONT,
+    heading: HFONT,
+    body: HFONT,
+    small: HFONT,
+    small_bold: HFONT,
+    mono: HFONT,
+    mono_bold: HFONT,
+    button: HFONT,
+}
+
+impl CenterFonts {
+    fn create(scale: f32) -> Result<Self> {
+        let specs: [(f32, i32, &str); 8] = [
+            (30.0, FW_SEMIBOLD.0 as i32, "Bahnschrift"),
+            (18.0, FW_SEMIBOLD.0 as i32, "Microsoft YaHei UI"),
+            (15.0, 400, "Microsoft YaHei UI"),
+            (13.0, 400, "Microsoft YaHei UI"),
+            (13.0, FW_SEMIBOLD.0 as i32, "Microsoft YaHei UI"),
+            (14.0, 400, "Consolas"),
+            (13.0, FW_SEMIBOLD.0 as i32, "Consolas"),
+            (15.0, FW_SEMIBOLD.0 as i32, "Microsoft YaHei UI"),
+        ];
+        let mut created: Vec<HFONT> = Vec::with_capacity(specs.len());
+        for (size, weight, face) in specs {
+            let name = wide(face);
+            let height = -scale_px(size, scale).max(8);
+            let font = unsafe {
+                CreateFontW(
+                    height,
+                    0,
+                    0,
+                    0,
+                    weight,
+                    0,
+                    0,
+                    0,
+                    DEFAULT_CHARSET,
+                    OUT_DEFAULT_PRECIS,
+                    CLIP_DEFAULT_PRECIS,
+                    CLEARTYPE_QUALITY,
+                    FF_DONTCARE.0 as u32,
+                    PCWSTR(name.as_ptr()),
+                )
+            };
+            if font.0.is_null() {
+                unsafe {
+                    for created_font in &created {
+                        let _ = DeleteObject(HGDIOBJ(created_font.0));
+                    }
+                }
+                bail!("CreateFontW failed for {face}");
+            }
+            created.push(font);
+        }
+        Ok(Self {
+            title: created[0],
+            heading: created[1],
+            body: created[2],
+            small: created[3],
+            small_bold: created[4],
+            mono: created[5],
+            mono_bold: created[6],
+            button: created[7],
+        })
+    }
+
+    fn cleanup(&self) {
+        for font in [
+            self.title,
+            self.heading,
+            self.body,
+            self.small,
+            self.small_bold,
+            self.mono,
+            self.mono_bold,
+            self.button,
+        ] {
+            if !font.0.is_null() {
+                unsafe {
+                    let _ = DeleteObject(HGDIOBJ(font.0));
+                }
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+struct CenterButtons {
+    console: HWND,
+}
+
+struct Canvas {
+    hdc: HDC,
+    scale: f32,
+}
+
+impl Canvas {
+    fn x(&self, value: f32) -> i32 {
+        scale_px(value, self.scale)
+    }
+
+    fn rect(&self, x: f32, y: f32, width: f32, height: f32) -> RECT {
+        RECT {
+            left: self.x(x),
+            top: self.x(y),
+            right: self.x(x + width),
+            bottom: self.x(y + height),
+        }
+    }
+
+    fn fill(&self, x: f32, y: f32, width: f32, height: f32, color: u32) {
+        let rect = self.rect(x, y, width, height);
+        unsafe {
+            let brush = CreateSolidBrush(colorref(color));
+            let _ = FillRect(self.hdc, &rect, brush);
+            let _ = DeleteObject(HGDIOBJ(brush.0));
+        }
+    }
+
+    fn frame(&self, x: f32, y: f32, width: f32, height: f32, color: u32) {
+        let rect = self.rect(x, y, width, height);
+        unsafe {
+            let brush = CreateSolidBrush(colorref(color));
+            let _ = FrameRect(self.hdc, &rect, brush);
+            let _ = DeleteObject(HGDIOBJ(brush.0));
+        }
+    }
+
+    fn text(&self, x: f32, y: f32, width: f32, height: f32, value: &str, font: HFONT, color: u32, align: u32) {
+        let mut units: Vec<u16> = value.encode_utf16().collect();
+        if units.is_empty() {
+            return;
+        }
+        let mut rect = self.rect(x, y, width, height);
+        unsafe {
+            let previous = SelectObject(self.hdc, HGDIOBJ(font.0));
+            SetBkMode(self.hdc, TRANSPARENT);
+            SetTextColor(self.hdc, colorref(color));
+            let _ = DrawTextW(
+                self.hdc,
+                &mut units,
+                &mut rect,
+                DRAW_TEXT_FORMAT(align | DT_NOPREFIX.0 | DT_SINGLELINE.0 | DT_END_ELLIPSIS.0),
+            );
+            SelectObject(self.hdc, previous);
+        }
+    }
+}
+
+/// Hide the console only when this process owns it. When started from an
+/// existing terminal (for example `clt-backend --tray` in cmd.exe), the console
+/// is shared with the shell and must stay visible.
+fn hide_own_console() {
+    unsafe {
+        let console = GetConsoleWindow();
+        if console.0.is_null() {
+            return;
+        }
+        let mut pids = [0u32; 2];
+        let count = GetConsoleProcessList(&mut pids);
+        if count <= 1 {
+            let _ = ShowWindow(console, SW_HIDE);
+        }
+    }
+}
 
 fn wide(value: &str) -> Vec<u16> {
     value.encode_utf16().chain(std::iter::once(0)).collect()
@@ -321,6 +567,16 @@ fn log_directory() -> PathBuf {
 struct LauncherState {
     window: HWND,
     icon: HICON,
+    icon_large: HICON,
+    instance: HINSTANCE,
+    scale: f32,
+    self_ptr: isize,
+    panel: HWND,
+    buttons: CenterButtons,
+    fonts: CenterFonts,
+    notice: Option<(String, bool, Instant)>,
+    alive: bool,
+    service_pid: Option<u32>,
     instance_mutex: HANDLE,
     executable: PathBuf,
     root: PathBuf,
@@ -338,7 +594,14 @@ struct LauncherState {
 }
 
 impl LauncherState {
-    fn new(window: HWND, icon: HICON, instance_mutex: HANDLE) -> Result<Self> {
+    fn new(
+        window: HWND,
+        icon: HICON,
+        icon_large: HICON,
+        instance: HINSTANCE,
+        scale: f32,
+        instance_mutex: HANDLE,
+    ) -> Result<Self> {
         let executable = std::env::current_exe().context("determine current executable")?;
         let root = find_project_root()?;
         let token_path = root.join(".clt-process-token");
@@ -352,9 +615,20 @@ impl LauncherState {
         let log_dir = log_directory();
         std::fs::create_dir_all(&log_dir)
             .with_context(|| format!("create companion log directory {}", log_dir.display()))?;
+        let fonts = CenterFonts::create(scale)?;
         Ok(Self {
             window,
             icon,
+            icon_large,
+            instance,
+            scale,
+            self_ptr: 0,
+            panel: HWND::default(),
+            buttons: CenterButtons::default(),
+            fonts,
+            notice: None,
+            alive: false,
+            service_pid: None,
             instance_mutex,
             executable,
             root,
@@ -449,7 +723,7 @@ impl LauncherState {
     }
 
     fn icon_data(&self, flags: windows::Win32::UI::Shell::NOTIFY_ICON_DATA_FLAGS) -> NOTIFYICONDATAW {
-        let mut data = NOTIFYICONDATAW {
+        let data = NOTIFYICONDATAW {
             cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: self.window,
             uID: TRAY_UID,
@@ -458,13 +732,11 @@ impl LauncherState {
             hIcon: self.icon,
             ..Default::default()
         };
-        data.Anonymous.uVersion = 0;
         data
     }
 
     fn add_icon(&self) -> Result<()> {
-        let data = self.icon_data(NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP);
-        let mut data = data;
+        let mut data = self.icon_data(NIF_MESSAGE | NIF_ICON | NIF_TIP);
         write_wide(&mut data.szTip, "CLT Companion - starting");
         let ok = unsafe { Shell_NotifyIconW(NIM_ADD, &data) }.as_bool();
         if !ok {
@@ -481,7 +753,7 @@ impl LauncherState {
     }
 
     fn set_tip(&self, text: &str) {
-        let mut data = self.icon_data(NIF_TIP | NIF_SHOWTIP);
+        let mut data = self.icon_data(NIF_TIP);
         write_wide(&mut data.szTip, text);
         unsafe {
             let _ = Shell_NotifyIconW(NIM_MODIFY, &data);
@@ -505,18 +777,139 @@ impl LauncherState {
 
     fn update_status(&mut self) {
         let alive = self.child_alive();
+        let pid = if alive { self.child.as_ref().map(Child::id) } else { None };
+        self.alive = alive;
+        self.service_pid = pid;
         if alive {
-            if let Some(pid) = self.child.as_ref().map(Child::id) {
-                self.set_tip(&format!("CLT Companion - running (PID {pid})"));
+            if let Some(pid) = pid {
+                self.set_tip(&format!("CLT // ORBITAL Companion - running (PID {pid}) - click to open"));
             }
             self.was_alive = true;
         } else {
-            self.set_tip("CLT Companion - stopped");
+            self.set_tip("CLT // ORBITAL Companion - stopped - click to open");
             if self.was_alive && !self.quitting {
-                self.balloon("Companion stopped. Use Restart Companion from the tray menu.", true);
+                self.balloon("Companion stopped. Restart it from the Companion Center or the tray menu.", true);
             }
             self.was_alive = false;
         }
+        if matches!(&self.notice, Some((_, _, at)) if at.elapsed() >= Duration::from_secs(6)) {
+            self.notice = None;
+        }
+        self.sync_center(alive);
+        self.invalidate_center();
+    }
+
+    fn sync_center(&self, alive: bool) {
+        if !self.panel.0.is_null() && !self.buttons.console.0.is_null() {
+            unsafe {
+                let _ = EnableWindow(self.buttons.console, alive);
+            }
+        }
+    }
+
+    fn invalidate_center(&self) {
+        if !self.panel.0.is_null() && unsafe { IsWindowVisible(self.panel).as_bool() } {
+            unsafe {
+                let _ = InvalidateRect(Some(self.panel), None, false);
+            }
+        }
+    }
+
+    fn set_notice(&mut self, message: &str, error: bool) {
+        self.notice = Some((message.to_owned(), error, Instant::now()));
+        self.invalidate_center();
+    }
+
+    fn create_center_buttons(&mut self, panel: HWND) -> Result<()> {
+        let console = create_center_button(
+            self.instance,
+            panel,
+            self.scale,
+            BTN_OPEN_CONSOLE,
+            "打开 AI 控制台",
+            32.0,
+            392.0,
+            216.0,
+            42.0,
+        )?;
+        let _ = create_center_button(
+            self.instance,
+            panel,
+            self.scale,
+            BTN_COPY_TOKEN,
+            "复制共享令牌",
+            260.0,
+            392.0,
+            168.0,
+            42.0,
+        )?;
+        let _ = create_center_button(
+            self.instance,
+            panel,
+            self.scale,
+            BTN_OPEN_LOGS,
+            "打开日志",
+            440.0,
+            392.0,
+            152.0,
+            42.0,
+        )?;
+        let _ = create_center_button(
+            self.instance,
+            panel,
+            self.scale,
+            BTN_RESTART,
+            "重启服务",
+            32.0,
+            444.0,
+            168.0,
+            38.0,
+        )?;
+        let _ = create_center_button(
+            self.instance,
+            panel,
+            self.scale,
+            BTN_QUIT,
+            "退出伴侣",
+            212.0,
+            444.0,
+            152.0,
+            38.0,
+        )?;
+        self.buttons = CenterButtons { console };
+        Ok(())
+    }
+
+    fn create_center_window(&mut self) -> Result<HWND> {
+        let panel = build_center_window(self.instance, self.icon_large, self.icon, self.scale)?;
+        unsafe {
+            SetWindowLongPtrW(panel, GWLP_USERDATA, self.self_ptr);
+        }
+        if let Err(error) = self.create_center_buttons(panel) {
+            unsafe {
+                let _ = DestroyWindow(panel);
+            }
+            return Err(error);
+        }
+        Ok(panel)
+    }
+
+    fn show_center(&mut self) {
+        if self.panel.0.is_null() {
+            match self.create_center_window() {
+                Ok(panel) => self.panel = panel,
+                Err(error) => {
+                    self.balloon(&format!("Could not open the Companion Center: {error}"), true);
+                    return;
+                }
+            }
+        }
+        self.update_status();
+        unsafe {
+            let _ = ShowWindow(self.panel, SW_SHOWNORMAL);
+            let _ = SetForegroundWindow(self.panel);
+        }
+        self.invalidate_center();
     }
 
     fn open_console(&self) {
@@ -526,7 +919,7 @@ impl LauncherState {
         }
     }
 
-    fn copy_token(&self) {
+    fn copy_token(&mut self) {
         let result = unsafe {
             OpenClipboard(Some(self.window)).and_then(|_| {
                 EmptyClipboard()?;
@@ -543,12 +936,18 @@ impl LauncherState {
             })
         };
         if result.is_ok() {
-            self.balloon("Shared token copied to the clipboard.", false);
+            if self.panel.0.is_null() {
+                self.balloon("Shared token copied to the clipboard.", false);
+            }
+            self.set_notice("共享令牌已复制到剪贴板", false);
         } else {
-            self.balloon(
-                "Could not copy the token. Read it from .clt-process-token in the project folder.",
-                true,
-            );
+            if self.panel.0.is_null() {
+                self.balloon(
+                    "Could not copy the token. Read it from .clt-process-token in the project folder.",
+                    true,
+                );
+            }
+            self.set_notice("无法复制共享令牌，请查看日志", true);
         }
     }
 
@@ -565,14 +964,18 @@ impl LauncherState {
             Ok(()) => {
                 self.was_alive = true;
                 self.update_status();
+                self.set_notice("本地服务已重启", false);
             }
             Err(error) => {
                 self.was_alive = false;
                 self.update_status();
-                self.balloon(
-                    &format!("Could not restart the companion. Check Open Logs Folder for details. ({error})"),
-                    true,
-                );
+                let message =
+                    format!("Could not restart the companion. Check Open Logs Folder for details. ({error})");
+                if self.panel.0.is_null() {
+                    self.balloon(&message, true);
+                } else {
+                    self.set_notice("重启失败，请打开日志查看详情", true);
+                }
             }
         }
     }
@@ -580,6 +983,11 @@ impl LauncherState {
     fn quit(&mut self) {
         self.quitting = true;
         self.remove_icon();
+        if !self.panel.0.is_null() {
+            unsafe {
+                let _ = ShowWindow(self.panel, SW_HIDE);
+            }
+        }
         unsafe {
             let _ = DestroyWindow(self.window);
         }
@@ -595,6 +1003,11 @@ impl LauncherState {
         let status_w = wide(&status);
         unsafe {
             let _ = AppendMenuW(menu, MF_GRAYED, 0, PCWSTR(status_w.as_ptr()));
+            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+        }
+        let center_label = wide("Open Companion Center");
+        unsafe {
+            let _ = AppendMenuW(menu, MF_STRING, MENU_OPEN_CENTER as usize, PCWSTR(center_label.as_ptr()));
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         }
         for (id, label, enabled) in [
@@ -643,12 +1056,33 @@ impl LauncherState {
             self.menu_open = false;
             let _ = PostMessageW(Some(self.window), WM_NULL, WPARAM(0), LPARAM(0));
             match selected {
+                MENU_OPEN_CENTER => self.show_center(),
                 MENU_OPEN_CONSOLE => self.open_console(),
                 MENU_COPY_TOKEN => self.copy_token(),
                 MENU_OPEN_LOGS => self.open_logs(),
                 MENU_RESTART => self.restart(),
                 MENU_QUIT => self.quit(),
                 _ => {}
+            }
+        }
+    }
+}
+
+impl Drop for LauncherState {
+    fn drop(&mut self) {
+        unsafe {
+            if !self.panel.0.is_null() {
+                let _ = DestroyWindow(self.panel);
+                self.panel = HWND::default();
+            }
+            self.fonts.cleanup();
+            if !self.icon_large.0.is_null() {
+                let _ = DestroyIcon(self.icon_large);
+                self.icon_large = HICON::default();
+            }
+            if !self.icon.0.is_null() {
+                let _ = DestroyIcon(self.icon);
+                self.icon = HICON::default();
             }
         }
     }
@@ -688,8 +1122,8 @@ extern "system" fn tray_window_proc(window: HWND, message: u32, wparam: WPARAM, 
                     }
                     if event == WM_RBUTTONUP || event == WM_CONTEXTMENU {
                         state.show_menu();
-                    } else if event == WM_LBUTTONDBLCLK {
-                        state.open_console();
+                    } else if event == WM_LBUTTONUP || event == WM_LBUTTONDBLCLK {
+                        state.show_center();
                     }
                 }
                 LRESULT(0)
@@ -711,18 +1145,17 @@ unsafe fn state_from_window(window: HWND) -> Option<&'static mut LauncherState> 
     unsafe { pointer.as_mut() }
 }
 
-fn create_host_window() -> Result<(HWND, HICON)> {
-    let instance: HINSTANCE = unsafe { GetModuleHandleW(None) }.context("GetModuleHandleW failed")?.into();
+fn create_host_window(instance: HINSTANCE, icon: HICON, icon_large: HICON) -> Result<HWND> {
     let class_name = wide(WINDOW_CLASS);
     let title = wide(WINDOW_TITLE);
-    let icon = unsafe { LoadIconW(None, IDI_INFORMATION) }.context("LoadIconW failed")?;
     let cursor = unsafe { LoadCursorW(None, IDC_ARROW) }.context("LoadCursorW failed")?;
     let class = WNDCLASSEXW {
         cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
         style: windows::Win32::UI::WindowsAndMessaging::WNDCLASS_STYLES(0),
         lpfnWndProc: Some(tray_window_proc),
         hInstance: instance,
-        hIcon: icon,
+        hIcon: icon_large,
+        hIconSm: icon,
         hCursor: cursor,
         hbrBackground: HBRUSH(unsafe { GetStockObject(WHITE_BRUSH) }.0),
         lpszClassName: PCWSTR(class_name.as_ptr()),
@@ -754,7 +1187,399 @@ fn create_host_window() -> Result<(HWND, HICON)> {
         )
     }
     .context("CreateWindowExW for the tray host failed")?;
-    Ok((window, icon))
+    Ok(window)
+}
+
+fn create_center_button(
+    instance: HINSTANCE,
+    parent: HWND,
+    scale: f32,
+    id: u32,
+    label: &str,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+) -> Result<HWND> {
+    let class_name = wide("BUTTON");
+    let text = wide(label);
+    let style = WINDOW_STYLE(WS_CHILD.0 | WS_VISIBLE.0 | WS_TABSTOP.0 | BS_OWNERDRAW as u32);
+    let window = unsafe {
+        CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            PCWSTR(class_name.as_ptr()),
+            PCWSTR(text.as_ptr()),
+            style,
+            scale_px(x, scale),
+            scale_px(y, scale),
+            scale_px(width, scale),
+            scale_px(height, scale),
+            Some(parent),
+            Some(HMENU(id as usize as *mut core::ffi::c_void)),
+            Some(instance),
+            None,
+        )
+    }
+    .with_context(|| format!("create the Companion Center button {label}"))?;
+    Ok(window)
+}
+
+fn build_center_window(instance: HINSTANCE, icon_large: HICON, icon_small: HICON, scale: f32) -> Result<HWND> {
+    let class_name = wide(CENTER_WINDOW_CLASS);
+    let title = wide(CENTER_WINDOW_TITLE);
+    let cursor = unsafe { LoadCursorW(None, IDC_ARROW) }.context("LoadCursorW failed")?;
+    let class = WNDCLASSEXW {
+        cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
+        style: windows::Win32::UI::WindowsAndMessaging::WNDCLASS_STYLES(0),
+        lpfnWndProc: Some(center_window_proc),
+        hInstance: instance,
+        hIcon: icon_large,
+        hIconSm: icon_small,
+        hCursor: cursor,
+        hbrBackground: HBRUSH(unsafe { GetStockObject(NULL_BRUSH) }.0),
+        lpszClassName: PCWSTR(class_name.as_ptr()),
+        ..Default::default()
+    };
+    unsafe {
+        let atom = RegisterClassExW(&class);
+        if atom == 0 {
+            let error = GetLastError();
+            if error.0 != 1410 {
+                bail!("RegisterClassExW failed with error {}", error.0);
+            }
+        }
+    }
+    let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    let ex_style = WS_EX_APPWINDOW;
+    let mut rect = RECT {
+        left: 0,
+        top: 0,
+        right: scale_px(CENTER_CLIENT_WIDTH as f32, scale),
+        bottom: scale_px(CENTER_CLIENT_HEIGHT as f32, scale),
+    };
+    unsafe { AdjustWindowRectEx(&mut rect, style, false, ex_style) }
+        .context("measure the Companion Center window")?;
+    let width = rect.right - rect.left;
+    let height = rect.bottom - rect.top;
+    let window = unsafe {
+        CreateWindowExW(
+            ex_style,
+            PCWSTR(class_name.as_ptr()),
+            PCWSTR(title.as_ptr()),
+            style,
+            0,
+            0,
+            width,
+            height,
+            None,
+            None,
+            Some(instance),
+            None,
+        )
+    }
+    .context("CreateWindowExW for the Companion Center failed")?;
+    unsafe {
+        let screen_width = GetSystemMetrics(SM_CXSCREEN);
+        let screen_height = GetSystemMetrics(SM_CYSCREEN);
+        let x = (screen_width - width) / 2;
+        let y = (screen_height - height) / 2;
+        let _ = SetWindowPos(window, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        let dark: i32 = 1;
+        let _ = DwmSetWindowAttribute(
+            window,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            &dark as *const i32 as *const core::ffi::c_void,
+            std::mem::size_of::<i32>() as u32,
+        );
+    }
+    Ok(window)
+}
+
+fn paint_center(state: &LauncherState, window: HWND) {
+    unsafe {
+        let mut paint = PAINTSTRUCT::default();
+        let hdc = BeginPaint(window, &mut paint);
+        let canvas = Canvas {
+            hdc,
+            scale: state.scale,
+        };
+
+        canvas.fill(0.0, 0.0, CENTER_CLIENT_WIDTH as f32, CENTER_CLIENT_HEIGHT as f32, C_BG);
+
+        let icon_px = canvas.x(64.0);
+        let _ = DrawIconEx(
+            hdc,
+            canvas.x(32.0),
+            canvas.x(24.0),
+            state.icon_large,
+            icon_px,
+            icon_px,
+            0,
+            None,
+            DI_NORMAL,
+        );
+        canvas.text(112.0, 18.0, 420.0, 40.0, "CLT // ORBITAL", state.fonts.title, C_INK, TEXT_LEFT);
+        canvas.text(
+            113.0,
+            58.0,
+            430.0,
+            20.0,
+            "本地伴侣 · 控制中心   //   LOCAL COMPANION",
+            state.fonts.small,
+            C_CYAN,
+            TEXT_LEFT,
+        );
+        canvas.text(
+            536.0,
+            24.0,
+            152.0,
+            18.0,
+            &format!("v{}", env!("CLT_APP_VERSION")),
+            state.fonts.mono_bold,
+            C_CYAN,
+            TEXT_RIGHT,
+        );
+        canvas.frame(568.0, 50.0, 120.0, 24.0, C_BORDER_HI);
+        canvas.fill(580.0, 60.0, 6.0, 6.0, C_OK);
+        canvas.text(592.0, 51.0, 88.0, 22.0, "LOCAL ONLY", state.fonts.mono_bold, C_OK, TEXT_LEFT);
+
+        canvas.fill(32.0, 98.0, 656.0, 1.0, C_BORDER);
+        canvas.fill(32.0, 98.0, 80.0, 2.0, C_IDENTITY_HI);
+
+        let alive = state.alive;
+        canvas.fill(32.0, 112.0, 656.0, 178.0, C_PANEL);
+        canvas.frame(32.0, 112.0, 656.0, 178.0, C_BORDER);
+        canvas.fill(32.0, 112.0, 3.0, 178.0, if alive { C_CYAN } else { C_WARN });
+        canvas.text(
+            50.0,
+            122.0,
+            260.0,
+            20.0,
+            "SERVICE LINK",
+            state.fonts.mono_bold,
+            C_CYAN,
+            TEXT_LEFT,
+        );
+        canvas.text(
+            486.0,
+            122.0,
+            174.0,
+            18.0,
+            if alive { "ONLINE" } else { "OFFLINE" },
+            state.fonts.mono_bold,
+            if alive { C_OK } else { C_WARN },
+            TEXT_RIGHT,
+        );
+        canvas.fill(666.0, 128.0, 8.0, 8.0, if alive { C_OK } else { C_WARN });
+
+        let (service, service_color) = if let Some(pid) = state.service_pid {
+            (format!("运行中 · PID {pid}"), C_INK)
+        } else {
+            ("已停止 · 请点击「重启服务」".to_owned(), C_WARN)
+        };
+        let rows = [
+            ("后台服务", service, service_color, false),
+            (
+                "本地监听",
+                format!(
+                    "ws://127.0.0.1:{}   ·   http://127.0.0.1:{}",
+                    state.port, state.ai_port
+                ),
+                C_CYAN,
+                true,
+            ),
+            (
+                "共享令牌",
+                "••••••••••••   ·   仅保存在本机".to_owned(),
+                C_INK,
+                false,
+            ),
+            (
+                "权限边界",
+                "仅本机回环 · 不向云端上传遥测 · 共享令牌鉴权".to_owned(),
+                C_MUTED,
+                false,
+            ),
+        ];
+        for (row, (label, value, color, mono)) in rows.into_iter().enumerate() {
+            let y = 148.0 + row as f32 * 33.0;
+            canvas.text(50.0, y, 100.0, 24.0, label, state.fonts.small_bold, C_MUTED, TEXT_LEFT);
+            canvas.text(
+                158.0,
+                y,
+                512.0,
+                24.0,
+                &value,
+                if mono { state.fonts.mono } else { state.fonts.body },
+                color,
+                TEXT_LEFT,
+            );
+        }
+
+        canvas.fill(32.0, 304.0, 3.0, 18.0, C_IDENTITY_HI);
+        canvas.text(
+            46.0,
+            301.0,
+            600.0,
+            24.0,
+            "为什么会有两个进程？",
+            state.fonts.heading,
+            C_INK,
+            TEXT_LEFT,
+        );
+        canvas.text(
+            32.0,
+            331.0,
+            656.0,
+            20.0,
+            "托盘与控制中心负责界面和守护；后台 clt-backend 负责本地服务。关闭窗口不会退出伴侣。",
+            state.fonts.small,
+            C_MUTED,
+            TEXT_LEFT,
+        );
+        canvas.text(
+            32.0,
+            354.0,
+            656.0,
+            20.0,
+            "两者都只在本机运行：监听 127.0.0.1，令牌鉴权，不向云端上传遥测。",
+            state.fonts.small,
+            C_MUTED,
+            TEXT_LEFT,
+        );
+
+        let active_notice = state
+            .notice
+            .as_ref()
+            .filter(|(_, _, at)| at.elapsed() < Duration::from_secs(6));
+        let (footer, footer_color) = match active_notice {
+            Some((message, error, _)) => (message.as_str(), if *error { C_WARN } else { C_OK }),
+            None => ("关闭窗口后伴侣仍在托盘 · 单击或双击托盘图标即可再次打开", C_DIM),
+        };
+        canvas.text(32.0, 502.0, 540.0, 18.0, footer, state.fonts.small, footer_color, TEXT_LEFT);
+        canvas.text(
+            560.0,
+            502.0,
+            128.0,
+            18.0,
+            "LOCALHOST ONLY",
+            state.fonts.mono_bold,
+            C_DIM,
+            TEXT_RIGHT,
+        );
+
+        let _ = EndPaint(window, &paint);
+    }
+}
+
+fn draw_center_button(state: &LauncherState, item: &DRAWITEMSTRUCT) {
+    if item.CtlType != ODT_BUTTON {
+        return;
+    }
+    let disabled = item.itemState.0 & ODS_DISABLED.0 != 0;
+    let pressed = item.itemState.0 & ODS_SELECTED.0 != 0;
+    let (fill, border, ink) = match item.CtlID {
+        BTN_OPEN_CONSOLE => {
+            if disabled {
+                (C_PANEL, C_BORDER, C_DIM)
+            } else if pressed {
+                (C_WARN_DARK, C_WARN, C_BG)
+            } else {
+                (C_WARN, C_WARN, C_BG)
+            }
+        }
+        BTN_QUIT => {
+            if pressed {
+                (C_QUIT_BG_PRESSED, C_IDENTITY_HI, C_CRITICAL)
+            } else {
+                (C_QUIT_BG, C_IDENTITY_HI, C_QUIT_INK)
+            }
+        }
+        _ => {
+            if disabled {
+                (C_PANEL, C_BORDER, C_DIM)
+            } else if pressed {
+                (0x122a38, C_CYAN, C_INK)
+            } else {
+                (C_PANEL_HI, C_BORDER_HI, C_INK)
+            }
+        }
+    };
+    unsafe {
+        let hdc = item.hDC;
+        let mut rect = item.rcItem;
+        let fill_brush = CreateSolidBrush(colorref(fill));
+        let _ = FillRect(hdc, &rect, fill_brush);
+        let _ = DeleteObject(HGDIOBJ(fill_brush.0));
+        let border_brush = CreateSolidBrush(colorref(border));
+        let _ = FrameRect(hdc, &rect, border_brush);
+        let _ = DeleteObject(HGDIOBJ(border_brush.0));
+        let mut label = [0u16; 80];
+        let length = GetWindowTextW(item.hwndItem, &mut label) as usize;
+        if length > 0 {
+            let previous = SelectObject(hdc, HGDIOBJ(state.fonts.button.0));
+            SetBkMode(hdc, TRANSPARENT);
+            SetTextColor(hdc, colorref(ink));
+            let _ = DrawTextW(
+                hdc,
+                &mut label[..length],
+                &mut rect,
+                DRAW_TEXT_FORMAT(TEXT_CENTER | DT_SINGLELINE.0 | DT_NOPREFIX.0),
+            );
+            SelectObject(hdc, previous);
+        }
+    }
+}
+
+extern "system" fn center_window_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    unsafe {
+        match message {
+            WM_ERASEBKGND => LRESULT(1),
+            WM_CLOSE => {
+                let _ = ShowWindow(window, SW_HIDE);
+                LRESULT(0)
+            }
+            WM_PAINT => {
+                if let Some(state) = state_from_window(window) {
+                    paint_center(state, window);
+                    LRESULT(0)
+                } else {
+                    DefWindowProcW(window, message, wparam, lparam)
+                }
+            }
+            WM_DRAWITEM => {
+                let item = lparam.0 as *const DRAWITEMSTRUCT;
+                if item.is_null() {
+                    return DefWindowProcW(window, message, wparam, lparam);
+                }
+                if let Some(state) = state_from_window(window) {
+                    draw_center_button(state, &*item);
+                    LRESULT(1)
+                } else {
+                    DefWindowProcW(window, message, wparam, lparam)
+                }
+            }
+            WM_COMMAND => {
+                let id = (wparam.0 & 0xFFFF) as u32;
+                let code = ((wparam.0 >> 16) & 0xFFFF) as u32;
+                if code == BN_CLICKED {
+                    if let Some(state) = state_from_window(window) {
+                        match id {
+                            BTN_OPEN_CONSOLE => state.open_console(),
+                            BTN_COPY_TOKEN => state.copy_token(),
+                            BTN_OPEN_LOGS => state.open_logs(),
+                            BTN_RESTART => state.restart(),
+                            BTN_QUIT => state.quit(),
+                            _ => {}
+                        }
+                        return LRESULT(0);
+                    }
+                }
+                DefWindowProcW(window, message, wparam, lparam)
+            }
+            _ => DefWindowProcW(window, message, wparam, lparam),
+        }
+    }
 }
 
 fn create_tray_mutex() -> Result<Option<HANDLE>> {
@@ -789,6 +1614,11 @@ fn mutex_name() -> String {
 /// Entry point for the `--tray` launcher. It returns after either handing off
 /// to the elevated copy or after the tray loop exits.
 pub fn run_tray() -> Result<()> {
+    unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
+    }
+    let scale = ((unsafe { GetDpiForSystem() }) as f32 / 96.0).clamp(1.0, 3.0);
+    hide_own_console();
     if tray_already_running() {
         return Ok(());
     }
@@ -832,22 +1662,56 @@ pub fn run_tray() -> Result<()> {
         unsafe { RegisterWindowMessageW(PCWSTR(wide("TaskbarCreated").as_ptr())) },
         Ordering::Relaxed,
     );
-    let (window, icon) = match create_host_window() {
+    let instance: HINSTANCE = match unsafe { GetModuleHandleW(None) } {
+        Ok(module) => module.into(),
+        Err(error) => {
+            show_error(&format!("Could not resolve the application module: {error}"));
+            unsafe {
+                let _ = CloseHandle(instance_mutex);
+            }
+            return Err(error.into());
+        }
+    };
+    let (window, icon, icon_large) = match (|| -> Result<(HWND, HICON, HICON)> {
+        let icon = load_brand_icon(instance, unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16))?;
+        let icon_large = match load_brand_icon(instance, scale_px(64.0, scale)) {
+            Ok(large) => large,
+            Err(error) => {
+                unsafe {
+                    let _ = DestroyIcon(icon);
+                }
+                return Err(error);
+            }
+        };
+        let window = match create_host_window(instance, icon, icon_large) {
+            Ok(window) => window,
+            Err(error) => {
+                unsafe {
+                    let _ = DestroyIcon(icon_large);
+                    let _ = DestroyIcon(icon);
+                }
+                return Err(error);
+            }
+        };
+        Ok((window, icon, icon_large))
+    })() {
         Ok(value) => value,
         Err(error) => {
-            show_error(&format!("Could not create the tray host window: {error}"));
+            show_error(&format!("Could not create the tray host window or load its icon: {error}"));
             unsafe {
                 let _ = CloseHandle(instance_mutex);
             }
             return Err(error);
         }
     };
-    let state = match LauncherState::new(window, icon, instance_mutex) {
+    let state = match LauncherState::new(window, icon, icon_large, instance, scale, instance_mutex) {
         Ok(state) => state,
         Err(error) => {
             show_error(&format!("Could not initialize the full-feature companion: {error}"));
             unsafe {
                 let _ = DestroyWindow(window);
+                let _ = DestroyIcon(icon_large);
+                let _ = DestroyIcon(icon);
                 let _ = CloseHandle(instance_mutex);
             }
             return Err(error);
@@ -856,6 +1720,7 @@ pub fn run_tray() -> Result<()> {
     let pointer = Box::into_raw(Box::new(state));
     unsafe {
         SetWindowLongPtrW(window, GWLP_USERDATA, pointer as isize);
+        (*pointer).self_ptr = pointer as isize;
     }
     let state = unsafe { &mut *pointer };
     if let Err(error) = (|| -> Result<()> {
@@ -880,9 +1745,15 @@ pub fn run_tray() -> Result<()> {
     state.update_status();
     std::thread::sleep(Duration::from_millis(450));
     state.update_status();
-    if state.child_alive() {
+    // A freshly launched companion opens its control center so the user can see
+    // what is running and close it explicitly. Debug builds keep the window out
+    // of automation unless the test hook opts in.
+    let show_center = !cfg!(debug_assertions) || std::env::var_os("CLT_LAUNCHER_TEST_SHOW_CENTER").is_some();
+    if show_center {
+        state.show_center();
+    } else if state.child_alive() {
         state.balloon(
-            "Running in the background. Right-click for the shared token, AI console, logs, restart, or quit.",
+            "CLT Companion is running in the tray. Click the icon or right-click and choose Open Companion Center.",
             false,
         );
     }
@@ -978,5 +1849,37 @@ mod tests {
             std::env::var("CLT_AI_PORT").ok().and_then(|v| v.parse().ok()).filter(|v| (1024..=65535).contains(v))
                 .unwrap_or(17891)
         });
+    }
+
+    #[test]
+    fn companion_center_colors_use_win32_colorref_order() {
+        // GDI COLORREF is 0x00BBGGRR while the shared SHIPBOARD palette is
+        // authored as 0xRRGGBB.
+        assert_eq!(colorref(0x05090f).0, 0x000f0905);
+        assert_eq!(colorref(0x77d3e1).0, 0x00e1d377);
+        assert_eq!(colorref(0xffffff).0, 0x00ffffff);
+        assert_eq!(colorref(0xf0bf57).0, 0x0057bff0);
+    }
+
+    #[test]
+    fn embedded_icon_contains_required_windows_sizes() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets").join("clt-orbital.ico");
+        let bytes = std::fs::read(&path).expect("read clt-orbital.ico");
+        assert!(bytes.len() > 6, "icon file is too small");
+        assert_eq!(u16::from_le_bytes([bytes[0], bytes[1]]), 0, "icon reserved field");
+        assert_eq!(u16::from_le_bytes([bytes[2], bytes[3]]), 1, "icon type field");
+        let count = u16::from_le_bytes([bytes[4], bytes[5]]) as usize;
+        assert!(count >= 7, "icon should carry multiple DPI sizes");
+        let mut sizes = Vec::new();
+        for index in 0..count {
+            let entry = 6 + index * 16;
+            let width = if bytes[entry] == 0 { 256 } else { bytes[entry] as u32 };
+            let height = if bytes[entry + 1] == 0 { 256 } else { bytes[entry + 1] as u32 };
+            assert_eq!(width, height, "icon frame {index} must be square");
+            sizes.push(width);
+        }
+        for required in [16u32, 32, 48, 256] {
+            assert!(sizes.contains(&required), "icon is missing the {required}px frame");
+        }
     }
 }

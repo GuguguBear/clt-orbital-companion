@@ -2,6 +2,8 @@
 
 > **v2.0.0 默认实现更新：** 默认 03 已改用原生 Rust 后台 `clt-backend.exe`，协议、token、遥测字段、控制与 AI Bridge/语音能力保持兼容；本文中 `telemetry.ps1`、`eventlog.ps1`、`start-elevated.ps1` 等 PowerShell 实现及 Node 命令是 legacy 回退/对照路径，不再是默认后台。原生模块、原生 Windows API 与验证证据见 [09](09-rust-backend-migration.md) 与 [rust/README.md](../rust/README.md)。
 
+> **v2.4.0 伴侣界面更新：** 默认 03 的 Rust 启动器现在嵌入原创品牌图标、在独自拥有控制台时隐藏 `--tray` 的黑色窗口，并在启动时自动显示原生 **Companion Center**（服务状态、双进程解释、打开 AI 控制台、复制共享令牌、打开日志、重启、退出）。托盘单击/双击或右键 `Open Companion Center` 可重新打开，关闭窗口只隐藏。下文描述的 PowerShell/WinForms/Node 托盘宿主属于 legacy 回退，只有手动回退时才会出现，**没有** Companion Center；默认行为与限制见 [12](12-companion-ui.md)。
+
 > **v2.1.0 遥测新增：** 快照的 `metrics` 增加 `cpuCoreLoads`（最多 64 个按逻辑处理器顺序的 0–100 负载；Rust 取 `sysinfo` 每核 `usage()`，Node 回退取 PDH `Win32_PerfFormattedData_PerfOS_Processor` 的编号行）；`processes` 从 Top 28 扩到 Top 40（前端与协议上限均为 40），供 `realtime64` 预置的 16 个逐核通道与 34 个 CPU 排名通道使用。`cpuCoreLoads` 缺失时 Rust 反序列化默认空数组，旧快照/旧伴侣仍兼容；前端协议会过滤非有限值、截断到 64 并钳制到 0–100。
 
 > 定位：**可选**的本机采集进程，通过 `ws://127.0.0.1` 向壁纸提供真实系统遥测，并可选用媒体键控制、受保护的进程结束、按需网络诊断、Windows Toast 通知桥、v1.9.0 的本机阈值告警与 Windows 事件日志新记录、本地 AI Bridge 与桌面 AI 助手语音。默认完整功能入口以隐藏托盘宿主运行，不保留常驻 CMD 窗口。它**不在 `wallpaper/` 内**，纯壁纸端没有伴侣时仍完整可用（音频频谱 + 媒体信息 + 明确标注的模拟流）。上架创意工坊时不要把它打进壁纸文件夹。

@@ -4,6 +4,8 @@
 
 > **v2.3.0 主题更新：** AI 控制台新增原创 SHIPBOARD 舰载终端外观：默认 **OXIDE**，顶栏「界面」选择器可切换 OXIDE / HARBOUR / DRIFT / 经典 ORBITAL，选择保存在本地 `clt.ai.skin`（≤760px 自动收起）。主题仅是控制台展示层，不修改 provider、密钥、模型、聊天记录或 `/api/*` / WS 协议；镜像令牌与共享源的一致性由 `tests/unit/shipboard.test.ts` 校验。设计与令牌见 [11](11-shipboard-theme.md)。
 
+> **v2.4.0 伴侣界面更新：** 默认 03 启动的 Rust 伴侣现在使用原创品牌图标、自动打开原生 **Companion Center**，并可从其中点击“打开 AI 控制台”或“复制共享令牌”。托盘单击/双击和右键 `Open Companion Center` 也可打开控制中心；旧的 `Open AI Console`、`Copy Shared Token`、`Open Logs Folder`、`Restart Companion`、`Quit CLT Companion` 菜单保留。AI Bridge 网页控制台、API、密钥与模型行为不变；窗口细节和权限边界见 [12](12-companion-ui.md)。本节下方 2.1 已按默认 Rust 入口更新，legacy Node/PowerShell 的说明保留作回退对照。
+
 > 面向：想通过桌面 HUD 使用多个 AI 厂商、同时不希望把 API Key、遥测或通知正文交给壁纸页面或创意工坊内容的用户与开发者。
 >
 > 对应代码：[`ai/`](../ai/)（[providers.mjs](../ai/providers.mjs)、[bridge.mjs](../ai/bridge.mjs)、[assistant.mjs](../ai/assistant.mjs)、[assistantVoice.mjs](../ai/assistantVoice.mjs)、[assistant-voice.ps1](../ai/assistant-voice.ps1)、[vendored msedge-tts](../ai/vendor/msedge-tts/)、[standalone.mjs](../ai/standalone.mjs)、[admin.html](../ai/admin.html)、[admin.css](../ai/admin.css)、[admin.js](../ai/admin.js)）；壁纸侧：[`src/runtime/aiClient.ts`](../src/runtime/aiClient.ts)、[`src/runtime/HudEngine.ts`](../src/runtime/HudEngine.ts)、[`src/runtime/components/TopBar.tsx`](../src/runtime/components/TopBar.tsx)、[`src/runtime/components/HudStage.tsx`](../src/runtime/components/HudStage.tsx)、[`src/renderer/HudRenderer.ts`](../src/renderer/HudRenderer.ts)、[`src/renderer/neural.ts`](../src/renderer/neural.ts)。
@@ -46,12 +48,12 @@ AI 接入由四个部分组成：
 
 双击项目根目录的 [`03-启动完整功能伴侣.cmd`](../03-启动完整功能伴侣.cmd)（或可选的 [`03-启动完整功能伴侣-托盘.vbs`](../03-启动完整功能伴侣-托盘.vbs)），在 UAC 中允许。该启动器会：
 
-- 以隐藏 PowerShell/WinForms 托盘宿主在后台启动带 `--parent-pid` 的 Node 伴侣，**不保留常驻 CMD 窗口**；宿主仍以管理员权限运行；
+- 以已安装的 Rust 托盘宿主（`%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe --tray`）在后台启动带 `--parent-pid` 的 Rust 服务，**不保留常驻 CMD 窗口**；宿主仍以管理员权限运行。v2.4.0 起自动显示原生 Companion Center；
 - 启用遥测、CPU 温度读取尝试、通知、本地阈值/事件日志、媒体控制、进程控制、网络诊断、AI Bridge 和桌面 AI 助手语音；
-- 读取/生成仓库根目录的 `.clt-process-token`，可从右键 `CLT Companion` 托盘菜单的 `Copy Shared Token` 复制；
-- 在托盘菜单提供 `Open AI Console`（`http://127.0.0.1:17891/`）、`Open Logs Folder`、`Restart Companion` 与 `Quit CLT Companion`；日志在 `%LOCALAPPDATA%\CLT-ORBITAL\logs\`，每次启动时轮转。桌面语音入口仍是 `Ctrl+Alt+Space` / HUD AI 按钮；热键 helper 启动时不会打开麦克风，只有你按下热键、点击其托盘 `Talk to AI` 或 HUD AI 按钮后才会采集一句话。
+- 读取/生成仓库根目录的 `.clt-process-token`，可在 Companion Center 点击“复制共享令牌”，或从右键 `CLT Companion` 托盘菜单的 `Copy Shared Token` 复制；
+- Companion Center 与托盘菜单都提供打开 AI 控制台（`http://127.0.0.1:17891/`）、打开日志、重启与退出；托盘保留 `Open AI Console`、`Open Logs Folder`、`Restart Companion`、`Quit CLT Companion` 等旧项，并新增 `Open Companion Center`。日志在 `%LOCALAPPDATA%\CLT-ORBITAL\logs\`，每次启动时轮转。桌面语音入口仍是 `Ctrl+Alt+Space` / HUD AI 按钮；热键 helper 启动时不会打开麦克风，只有你按下热键、点击其托盘 `Talk to AI` 或 HUD AI 按钮后才会采集一句话。
 
-首次打开控制台时输入从托盘复制的同一 token。token 仅保存在当前标签页的 `sessionStorage`，不会写入 `localStorage`；如果使用 `?token=...` 打开，脚本读完立即用 `history.replaceState` 从地址栏移除。
+首次打开控制台时输入从 Companion Center 或托盘复制的同一 token。token 仅保存在当前标签页的 `sessionStorage`，不会写入 `localStorage`；如果使用 `?token=...` 打开，脚本读完立即用 `history.replaceState` 从地址栏移除。
 
 ### 2.2 手动启动（部分功能）
 

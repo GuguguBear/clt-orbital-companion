@@ -8,6 +8,8 @@
 
 > **v2.3.0 说明：** 新增 SHIPBOARD 皮肤（`skin`、2 个选项）与 OXIDE / HARBOUR / DRIFT 三套舰系。生成源为 79 个属性条目、59 个可调输入、10 个 combo、113 个 `user_*` token、14 个 WE 语言区域块；合并到 WE 编辑器项目后连同 `schemecolor` 共 80 个属性。发布前需重新合并 `project.json`，并同步 `wallpaper/index.html` 与 `assets/`。主题为原创设计，不含影视作品标识/素材；发布前复验请以 [07 · 验证报告](07-verification.md) 的 v2.3.0 数据为准。
 
+> **v2.4.0 说明：** 本版只改原生伴侣的图标、`--tray` 控制台隐藏与 Companion Center（Rust 桌面端），不改变 WE 发布素材、属性、下拉选项或 token；无需重新合并 `project.json`，只需同步构建后的 `wallpaper/` 静态资源。原生窗口、UAC/未签名边界见 [12](12-companion-ui.md)；发布前复验以 [07](07-verification.md) 的 v2.4.0 数据为准。
+
 > 发布入口只有一个：Wallpaper Engine 编辑器 → **Workshop → Share Wallpaper on Workshop**。不要用 steamcmd、Steamworks SDK、Steam Web API 或任何脚本/自动化上传；官方明确说明此类方式会导致 Steam 账号封禁。本仓库不包含也不会生成任何上传工具。
 
 ## 1. 发布材料与项目文件
@@ -163,7 +165,7 @@ NOTE: Message events are simulated by default. With the optional companion and i
 
 ## 5. 发布操作顺序
 
-1. 在编辑器关闭状态下运行 `npm run verify`；确认全部测试通过（当前 v2.3.0 基线：Node/legacy 96 单元测试、37 项 AI 测试、21 步主 E2E、2 步 AI E2E；Rust 132 项单元 + 4 项集成测试通过，15 项 live 诊断 ignored；Rust 浏览器 E2E 2/2 与 21/21）。确认 HUD 顶栏/底栏和 Studio 顶栏显示当前 `v2.0.0`；每次更新须递增版本号。
+1. 在编辑器关闭状态下运行 `npm run verify`；确认全部测试通过（当前 v2.4.0 基线：Node/legacy 96 单元测试、37 项 AI 测试、21 步主 E2E、2 步 AI E2E；Rust 134 项单元 + 4 项集成测试通过，15 项 live 诊断 ignored；Rust 浏览器 E2E 2/2 与 21/21）。确认 HUD 顶栏/底栏、Studio 顶栏、AI 控制台与 Companion Center 显示当前 `v2.4.0`；每次更新须递增版本号。
 2. 在 Wallpaper Engine 中按 [03 §2.2](03-wallpaper-engine-integration.md#22-如何导入-wallpaper-engine) 导入/合并属性并打开项目；确认属性侧栏可编辑。
 3. 播放音乐/打开媒体播放器，按 [03 §9](03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤) 逐项验收；在编辑器预览中 **File → Save**。
 4. 发布表单：Title = `CLT // ORBITAL — Live HUD`（或你的本地化标题），Description 使用 §4.1/§4.2 文案（可按需补充你的 Companion 获取方式；不要写必填的个人账号）。Genre = `Sci-Fi`（发布前确认编辑器中显示的值；如编辑器允许再选，保持唯一）。Age rating = `Everyone`。Visibility 按需选择 Public / Friends only / Private。

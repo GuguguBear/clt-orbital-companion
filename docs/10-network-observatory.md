@@ -138,7 +138,7 @@ clt-backend.exe --port 17890 --token <test-token> --dry-run-controls
 - 浏览器 E2E（`tests/e2e/run.mjs`）：Node legacy 路径断言新标签锁定且不伪造；Rust 路径用 `--dry-run-controls` 验证审计 3 个 provider、DNS、quality 3 个目标、NextTrace 状态与 4 个 hop 的可视化，DRY RUN 标记可见。真实网络手工 live 诊断记录见 [07 验证报告](07-verification.md)。
 - 没有自动化真实外网请求；真实出口/NextTrace 数据需要用户本机点击并在有网络的环境验证。
 
-> **v2.3.0 说明：** 网络观测站的 EXIT AUDIT / ROUTE 界面现在随 `appearance.skin = shipboard` 采用舰系标题带、切角 MFD 卡片与状态灯；`LINK / EXIT AUDIT / ROUTE`、所有探测按钮、数据清洗、权限校验、DRY RUN 标记和“不是 VPN 最终判定”的说明不变。舰系下的观测站截图（DRY RUN 夹具）见 [11](11-shipboard-theme.md)。当前完整 `npm run verify` 统计（96 单元、21 步 E2E、AI 37、Rust 132+4）见 [07](07-verification.md) 的 v2.3.0 节。
+> **v2.3.0 说明：** 网络观测站的 EXIT AUDIT / ROUTE 界面现在随 `appearance.skin = shipboard` 采用舰系标题带、切角 MFD 卡片与状态灯；`LINK / EXIT AUDIT / ROUTE`、所有探测按钮、数据清洗、权限校验、DRY RUN 标记和“不是 VPN 最终判定”的说明不变。舰系下的观测站截图（DRY RUN 夹具）见 [11](11-shipboard-theme.md)。v2.3.0 时完整 `npm run verify` 统计（96 单元、21 步 E2E、AI 37、Rust 132+4）见 [07](07-verification.md) 的 v2.3.0 节；最新 v2.4.0 数据见同报告的 v2.4.0 节。
 
 ## 7. v2.2.0 本机实测摘要
 

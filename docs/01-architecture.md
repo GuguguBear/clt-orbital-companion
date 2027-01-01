@@ -202,7 +202,7 @@ Simulator / Companion events / Rule alerts
 
 ### 4.4 资源与内存
 
-- 运行时 JS ≈660 KiB（v2.3.0 未 gzip，676,269 bytes，内含 12 套语言包、音乐-神经耦合、基底轴突、核心细节、网络诊断翻页、`fiber` 主题分支、64 路逐核/进程排名源、网络观测站界面/文案与 SHIPBOARD 主题令牌/预设数据），CSS ≈130 KiB（132,999 bytes，含 SHIPBOARD 样式表），本地字体 9 个 woff2 合计 133,428 bytes（≈130 KiB），噪点纹理 10,757 bytes；`wallpaper/` 连同 `project.json` 合计 1,094,803 bytes（约 1.04 MiB，14 个文件）。AI 光环/字幕使用同一 Canvas/DOM 资源，无新增图片或第三方库。
+- 运行时 JS ≈660 KiB（v2.4.0 未 gzip，676,269 bytes，内含 12 套语言包、音乐-神经耦合、基底轴突、核心细节、网络诊断翻页、`fiber` 主题分支、64 路逐核/进程排名源、网络观测站界面/文案与 SHIPBOARD 主题令牌/预设数据），CSS ≈130 KiB（132,999 bytes，含 SHIPBOARD 样式表），本地字体 9 个 woff2 合计 133,428 bytes（≈130 KiB），噪点纹理 10,757 bytes；`wallpaper/` 连同 `project.json` 合计 1,094,803 bytes（约 1.04 MiB，14 个文件）。AI 光环/字幕使用同一 Canvas/DOM 资源，无新增图片或第三方库。
 - 已读集合上限 400、静音槽上限 96、事件每桶 16–512、全局最近 640、历史示波器 240 点（4 Hz × 60 s，三序列共 720 个 number）、媒体状态单对象、WS 单连接；暂停时不保留 socket。
 - 无 Web Worker/IndexedDB/Service Worker；仅使用 `localStorage` 保存已读/静音/隐蔽/DND 偏好（键前缀 `cltOrbitalHud.v1.runtime`，每显示器独立）。
 

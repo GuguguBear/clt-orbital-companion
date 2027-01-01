@@ -8,6 +8,8 @@
 
 > **v2.3.0 更新：** 新增 SHIPBOARD 皮肤（`skin`）与 OXIDE / HARBOUR / DRIFT 三套舰系。生成源现为 **79 个属性条目 / 59 个可调输入 / 10 个 combo**（19 slider、3 color、18 bool、9 textinput、7 group、7 groupend、6 text）；WE 主题选项顺序为 `silver, frost, gold, ember, violet, oxide, harbour, drift, custom`；`skin` 选项 `orbital / shipboard`。合并进 WE 编辑器生成的项目后，连同 WE 自管的 `schemecolor` 共 80 个属性；本地化仍为 14 个语言区域块，token 增至 **113**。必须重新合并 `project.json` 才能在 WE 侧栏看到 `skin` 与新主题选项；只同步 `wallpaper/index.html` + `assets/` 不足以显示新属性。详见 [11](11-shipboard-theme.md)。
 
+> **v2.4.0 更新：** 本版只改**原生伴侣的图标、启动体验与控制中心**，不新增/删除 WE 属性、下拉选项或本地化 token，也不需要重新合并 `project.json`。03 启动的 Rust 伴侣现在自动显示 **Companion Center**（品牌图标、服务状态/双进程解释、打开 AI 控制台/复制令牌/日志/重启/退出），关闭窗口只隐藏；单击/双击托盘图标或右键 `Open Companion Center` 可再次打开。同步构建后的 `wallpaper/index.html` 与 `assets/` 以保持版本一致即可。原生界面、UAC/未签名边界见 [12](12-companion-ui.md)。
+
 参考规范（官方文档，2026-12 版）：
 
 - AI 参考总览：<https://docs.wallpaperengine.io/web/ai-reference.md>
@@ -338,7 +340,7 @@ WE Web 壁纸输入能力有限：**无键盘、无右键/中键、无滚轮、�
 6. **FPS 上限**：在 WE 设置切 30/60 FPS → 顶栏徽标与 Performance 面板帧率跟随（或更低，当性能档/静态模式有附加封顶时）。
 7. **桌面鼠标**：悬停扇区、点击扇区打开抽屉、测试已读/复制/定位/静音；确认不影响桌面图标双击启动。
 8. **多屏/缩放**：在 100%/125%/150% 缩放、竖屏与超宽屏检查无溢出；每个显示器独立保存已读/静音状态。
-9. **伴侣（v1.9.0 托盘入口）**：先从旧伴侣托盘菜单选 `Quit CLT Companion` 退出（或在旧 17890/17891 被占用时准备确认停止已校验的旧 CLT 进程），双击 **`03-启动完整功能伴侣.cmd`**（或 `.vbs`）并在 UAC 中允许。确认只出现 `CLT Companion` 托盘图标，**没有常驻 CMD/PowerShell 窗口**；右键选 `Copy Shared Token`，粘贴到 WE 右侧栏的 `companion_token`，启用「连接本地伴侣」、端口 17890。等待顶栏出现「宿主已连接」、面板来源变为「实时」；暂停后前端断开，恢复后重连（默认日志级别不记录每次连接，可设置 `CLT_COMPANION_VERBOSE=1` 启动以观察）；从托盘菜单退出后数秒回退模拟。托盘菜单还可打开 AI 控制台（`Open AI Console`）、打开日志目录、重启或退出；日志位于 `%LOCALAPPDATA%\CLT-ORBITAL\logs\`。03 会一次启用实时遥测、通知、本机阈值/事件日志、媒体控制、受保护进程结束、按需网络诊断、本地 AI Bridge 与桌面 AI 助手语音。**如果旧伴侣进程仍在提供 17891，必须先重启 03**：旧进程不会自动获得 v1.7.0 起的语音设置、神经朗读与云端识别，也没有 v1.8.0 的试听/回退诊断和 v1.9.0 的托盘/本地事件。新版 03 启动前会检查全部运行时依赖（缺失/过期时执行 `npm install`）并检查 17890/17891；若发现旧 CLT 进程会询问是否停止，非 CLT 进程不会被结束。更完整的托盘验收见第 16 步。
+9. **伴侣（v1.9.0 托盘入口；v2.4.0 原生 Companion Center）**：先从旧伴侣托盘菜单选 `Quit CLT Companion` 退出（或在旧 17890/17891 被占用时准备确认停止已校验的旧 CLT 进程），双击 **`03-启动完整功能伴侣.cmd`**（或 `.vbs`）并在 UAC 中允许。确认只出现一枚带品牌图标的 `CLT Companion` 托盘图标，**没有常驻 CMD/PowerShell 窗口**；v2.4.0 会自动打开原生 Companion Center，关闭后可从托盘单击/双击重新打开。点击面板“复制共享令牌”（或右键 `Copy Shared Token`）后粘贴到 WE 右侧栏的 `companion_token`，启用「连接本地伴侣」、端口 17890。等待顶栏出现「宿主已连接」、面板来源变为「实时」；暂停后前端断开，恢复后重连（默认日志级别不记录每次连接，可设置 `CLT_COMPANION_VERBOSE=1` 启动以观察）；从托盘菜单退出后数秒回退模拟。Companion Center 与右键托盘菜单（新增 `Open Companion Center`，保留 `Open AI Console`、`Open Logs Folder`、`Restart Companion`、`Quit CLT Companion`）都可打开 AI 控制台、日志目录、重启或退出；关闭窗口只隐藏，托盘和后台继续服务；日志位于 `%LOCALAPPDATA%\CLT-ORBITAL\logs\`。03 会一次启用实时遥测、通知、本机阈值/事件日志、媒体控制、受保护进程结束、按需网络诊断、本地 AI Bridge 与桌面 AI 助手语音。**如果旧伴侣进程仍在提供 17891，必须先重启 03**：旧进程不会自动获得 v1.7.0 起的语音设置、神经朗读与云端识别，也没有 v1.8.0 的试听/回退诊断和 v1.9.0 的托盘/本地事件。新版 03 启动前会检查全部运行时依赖（缺失/过期时执行 `npm install`）并检查 17890/17891；若发现旧 CLT 进程会询问是否停止，非 CLT 进程不会被结束。更完整的托盘验收见第 16 步。
    - **真实通知（可选）**：03 完整启动器会自动开启通知桥；确认日志出现 `Windows notifications: live` 且无权限错误；事件面板整体来源为「混合」，旧模拟通知被清除。触发一条新的 Windows Toast：应出现在信号流中、来源标为「宿主」、时间正确；没有新通知时不应重放启动前已有的通知。停止伴侣后通知桶回到「模拟」。若管理员会话下通知不可用，可改用手动 `npm run companion -- --notifications --token "..."`，或按 [04 §2.3](04-companion-daemon.md#23-windows-系统通知可选默认关闭) 排查。
    - **本机真实事件（v1.9.0）**：确认日志出现 `local events: telemetry health alerts on` 与 `Windows event log: live`；启用后壁纸清除旧的安全桶模拟事件，真实事件来源标为「宿主」。它不需要账号，不读取 Security 日志；详细人工验证见第 17 步。
    - **进程与网络诊断**：从托盘复制的 token 同时解锁「结束进程」与网络诊断；网络探测只在点击按钮时发送。手动 `npm run companion` 默认不启用这些能力。

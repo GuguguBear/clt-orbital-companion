@@ -1,6 +1,6 @@
 # CLT // ORBITAL — 原生 Rust 后台
 
-`clt-backend` 是 v2.0.0 起的**默认本地后台**，当前版本 **v2.3.0**。它用单一可执行文件替换原来的 Node companion、Node AI Bridge、PowerShell 启动器与语音 helper；Wallpaper Engine 前端、Preset Studio、AI 控制台网页、`clt-hud`/`clt-ai` 协议与本地配置格式保持兼容。v2.1.0 为 64 路全实时矩阵新增 `metrics.cpuCoreLoads`（逐逻辑处理器负载）并把 Top 进程从 28 行扩到 40 行；v2.2.0 新增点击触发的出口/代理/DNS 审计、线路质量采样与可选用户自装 NextTrace 的 JSON 路径追踪（不下载、不捆绑、仅 ICMP）；v2.3.0 为 Web 前端新增原创 SHIPBOARD 舰载终端主题（OXIDE/HARBOUR/DRIFT 三舰系，HUD/Studio/AI 控制台），Rust 主体无行为变化，但需以 2.3.0 的 release 与新的 `project.json`/静态资源匹配。
+`clt-backend` 是 v2.0.0 起的**默认本地后台**，当前版本 **v2.4.0**。它用单一可执行文件替换原来的 Node companion、Node AI Bridge、PowerShell 启动器与语音 helper；Wallpaper Engine 前端、Preset Studio、AI 控制台网页、`clt-hud`/`clt-ai` 协议与本地配置格式保持兼容。v2.1.0 为 64 路全实时矩阵新增 `metrics.cpuCoreLoads`（逐逻辑处理器负载）并把 Top 进程从 28 行扩到 40 行；v2.2.0 新增点击触发的出口/代理/DNS 审计、线路质量采样与可选用户自装 NextTrace 的 JSON 路径追踪（不下载、不捆绑、仅 ICMP）；v2.3.0 为 Web 前端新增原创 SHIPBOARD 舰载终端主题（OXIDE/HARBOUR/DRIFT 三舰系，HUD/Studio/AI 控制台），Rust 主体无行为变化，但需以 2.3.0 的 release 与新的 `project.json`/静态资源匹配。v2.4.0 为桌面伴侣新增原创品牌图标、`--tray` 控制台隐藏与原生 Companion Center（服务状态/双进程解释/本地边界/操作按钮），release 启动会自动显示；设计与隐私边界见 [docs/12](../docs/12-companion-ui.md)。
 
 运行时不需要 Node.js、PowerShell、WinForms、Python 或外部语音子进程。Node/PowerShell 源仍保留在仓库中，可手动启动作为回退或对照。
 
@@ -12,7 +12,8 @@ npm run rust:install    # 复制到 %LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.e
 npm run rust:run -- --once
 ```
 
-- 推荐入口是项目根目录的 `03-启动完整功能伴侣.cmd` / `03-启动完整功能伴侣-托盘.vbs`。VBS 只负责无窗口启动已安装的 `clt-backend.exe --tray`；UAC、单实例、旧进程检查、日志轮转、托盘图标与菜单都由 Rust 实现。
+- 推荐入口是项目根目录的 `03-启动完整功能伴侣.cmd` / `03-启动完整功能伴侣-托盘.vbs`。VBS 只负责无窗口启动已安装的 `clt-backend.exe --tray`；UAC、单实例、旧进程检查、日志轮转、品牌图标、Companion Center、托盘图标与菜单都由 Rust 实现。v2.4.0 起通过 `03` 启动会自动显示 Companion Center；关闭窗口只隐藏，单击/双击托盘图标或右键 `Open Companion Center` 可再次打开。
+- 构建图标资源需要 Windows SDK 的 `rc.exe`：`build.rs` 用 `winresource` 把 [`assets/clt-orbital.ico`](clt-backend/assets/clt-orbital.ico)（16–256 px 九种尺寸）嵌入为 EXE 图标资源（ID 1）并写入版本信息；`launcher.rs` 同时用它作为托盘/窗口图标。
 - 为什么安装到用户目录：若项目/构建产物位于带 Low Integrity 标签的目录（例如某些工具沙箱中的工作区），Windows 会把由该文件启动的进程降到 Low Integrity，`Shell_NotifyIcon`、UIPI 相关功能会失败。复制到未标记用户目录后是可正常工作的 Medium/High Integrity 进程。`rust:install` 会检查异常标签；不要直接用工作区里的 debug 构建当正式桌面入口。
 - 升级自旧版时，先退出正在运行的旧 `CLT Companion` 托盘。旧 Node 托盘与 Rust 启动器共用 `Local\CLT-ORBITAL-CompanionTray` 单实例互斥量；旧托盘存在时新 03 会按设计直接退出，不会自动杀掉或热替换旧进程。
 - 首次运行会继续读取现有 `.clt-process-token`；不会改写已有 AI Key、模型缓存或语音设置。
@@ -51,7 +52,7 @@ clt-backend.exe --port 17890 --token <shared-token> --nexttrace-bin "C:\Tools\ne
 | `ai_providers.rs` / `ai_bridge.rs` + `ai_bridge/*.rs` | 24 家厂商注册与四类流式协议、AI 配置/模型缓存、控制台静态资源与严格 CSP、`/api/*`、`/ws`、NDJSON 流式对话、单流互斥、assistant 设置/上下文/STT 上传/试听/会话状态机 |
 | `assistant.rs` / `voice.rs` + `voice/*.rs` | 助手纯函数；全局热键 + 语音托盘线程；WinMM WAV 采集；SAPI COM 本机识别/合成；Edge Read Aloud WebSocket（Sec-MS-GEC v2）与离线回退；取消/冷却/临时文件清理 |
 | `voice_adapter.rs` | 把语音运行时的强类型事件映射到 AI Bridge 的 `VoiceRuntime` 接口 |
-| `launcher.rs` | UAC 自提升、单实例、端口占用检查（仅停止经确认的旧 CLT 进程）、日志、托盘菜单、子进程重启/停止、父进程看护 |
+| `launcher.rs` | UAC 自提升、单实例、端口占用检查（仅停止经确认的旧 CLT 进程）、日志、品牌图标、`--tray` 控制台隐藏、托盘菜单、原生 Companion Center（状态/双进程解释/按钮）、子进程重启/停止、父进程看护 |
 
 ## 兼容性与数据
 
@@ -71,7 +72,7 @@ npm run rust:e2e        # 现有 AI 控制台/HUD 与 WE/Studio 两套浏览器 
 npm run rust:verify     # 以上全部
 ```
 
-`rust:e2e` 调用 `tests/e2e/ai.mjs` 与 `tests/e2e/run.mjs`，通过 `CLT_RUST_E2E_BIN` 选择原生后台；测试只在动态端口、临时 AI 数据目录与 mock 厂商上运行，不接触真实 Key、默认 17890/17891 或用户配置。最终 v2.3.0 的测试数量（Rust 132 单元 + wire 1 + native 3；浏览器 AI 2/2、WE/Studio 21/21）、live Windows 诊断与未自动化项记录在 [docs/07-verification.md](../docs/07-verification.md) 与 [docs/09-rust-backend-migration.md](../docs/09-rust-backend-migration.md)。
+`rust:e2e` 调用 `tests/e2e/ai.mjs` 与 `tests/e2e/run.mjs`，通过 `CLT_RUST_E2E_BIN` 选择原生后台；测试只在动态端口、临时 AI 数据目录与 mock 厂商上运行，不接触真实 Key、默认 17890/17891 或用户配置。最终 v2.4.0 的测试数量（Rust 134 单元 + wire 1 + native 3；浏览器 AI 2/2、WE/Studio 21/21）、live Windows 诊断与未自动化项记录在 [docs/07-verification.md](../docs/07-verification.md) 与 [docs/09-rust-backend-migration.md](../docs/09-rust-backend-migration.md)。v2.4.0 的 GUI 验证使用 Medium Integrity 的 debug 副本，在 27990/27991 动态端口确认了 Companion Center、服务停止禁用/重启、关闭隐藏、托盘消息重开与退出清理；见 [docs/12](../docs/12-companion-ui.md)。
 
 ## 已知限制与迁移说明
 

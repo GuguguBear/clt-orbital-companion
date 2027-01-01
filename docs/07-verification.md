@@ -1,11 +1,51 @@
 # 07 · 验证报告
 
-日期：2027-01-01（Asia/Shanghai；v2.3.0 最终运行与机器可读结果为 UTC 2027-01-01T02:32Z，v2.2.0 历史记录为 2026-12-31T13:52Z，v2.1.0 历史记录为 13:07Z，v2.0.0 历史记录为 12:2xZ，v1.11.0 历史记录为 10:xxZ）  
+日期：2027-01-01（Asia/Shanghai；v2.4.0 最终运行与机器可读结果为 UTC 2027-01-01T03:14Z，v2.3.0 历史记录为 2027-01-01T02:32Z，v2.2.0 历史记录为 2026-12-31T13:52Z，v2.1.0 历史记录为 13:07Z，v2.0.0 历史记录为 12:2xZ，v1.11.0 历史记录为 10:xxZ）
 环境：Windows 11 Pro 10.0.26300 · Node v26.15.1 · npm 11.21.3 · Chromium（Playwright 缓存 1228，headless）· 2560×1440、1920×1080、3440×1440、1080×1920、1280×720 视口；Studio 额外检查 1366×768、1200×800；AI 控制台自动化视口为 1440×960，另用同一 Chromium 探针检查 1180、1080、760、390 宽度的三栏/两栏/单列布局。
 
-> **最新版本为 v2.3.0：** 新增原创 **SHIPBOARD 舰载终端主题**：两套皮肤（ORBITAL / SHIPBOARD）与 OXIDE / HARBOUR / DRIFT 三套舰系，覆盖 HUD/网络观测站、Preset Studio、AI 控制台；经典银白默认保持不变。下面的「v2.3.0 验证结果」是最新结果；v2.2.0 的网络观测站以及更早记录保留为历史基线。主题设计、令牌与边界见 [11](11-shipboard-theme.md)，迁移说明见 [09](09-rust-backend-migration.md)。
+> **最新版本为 v2.4.0：** 为 Rust 桌面伴侣新增原创**品牌图标**、`--tray` 控制台隐藏与原生 **Companion Center**（Win32/GDI 自绘：服务状态/PID/端口、双进程解释、本地权限边界，以及打开 AI 控制台、复制共享令牌、打开日志、重启服务、退出伴侣）。通过 `03` 启动会自动显示窗口，关闭仅隐藏，托盘单击/双击或右键 `Open Companion Center` 可再次打开。本版不改变 WE 属性、HUD、AI 数据面或采集能力。下面的「v2.4.0 验证结果」是最新结果；v2.3.0 的 SHIPBOARD 主题、v2.2.0 的网络观测站以及更早记录保留为历史基线。界面、图标与限制见 [12](12-companion-ui.md)，迁移说明见 [09](09-rust-backend-migration.md)。
 
-## v2.3.0 验证结果（最新）
+## v2.4.0 验证结果（最新）
+
+最终完整验收命令：
+
+```powershell
+npm run verify
+```
+
+`npm run verify` 在 **2027-01-01** 一次完整运行、退出码 **0**；等价链为 `build → test:unit → test:ai → test:e2e → test:e2e:ai → rust:verify`，其中 `rust:verify = rust:check → rust:test → rust:build → rust:install → rust:e2e`。完整日志：[`verify-v2.4.0.log`](../tests/e2e/artifacts/verify-v2.4.0.log)（**75,290 bytes**）。
+
+| 验证项 | 结果 | 本机实测 |
+|---|---|---|
+| Node/legacy 单元测试 `test:unit` | **96/96 通过** | 文档链接与截图目标守卫在新增 `docs/12-companion-ui.md`、README 新章节和 57 张截图后仍通过 |
+| Node/legacy AI 测试 `test:ai` | **37/37 通过** | Rust 界面/图标改动不触及 AI 数据面 |
+| Node/legacy 主 E2E `test:e2e` | **21/21 通过** | 03:06:49–03:09:17 UTC；退出码 0（日志 L237） |
+| Node/legacy AI E2E `test:e2e:ai` | **2/2 通过** | 03:09:36–03:09:49 UTC（日志 L247） |
+| Rust 单元/集成测试 `rust:test` | **单元 134 通过 / 0 失败 / 15 ignored；wire 1 + native 3 通过** | 新增 GDI `COLORREF` 通道顺序测试与 ICO 九尺寸/方形守卫；日志 L423/L430/L439 |
+| Rust 发布构建/安装 `rust:build` / `rust:install` | **通过** | 安装 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`，**6,501,376 bytes**，`--version` 报告 **`clt-backend 2.4.0`**（L460/L461） |
+| **Rust 浏览器 E2E `rust:e2e`** | **AI/HUD 2/2；WE/Studio 21/21** | 已安装的 v2.4.0 release：AI 03:11:47–03:11:51 UTC（L474）；主 E2E 03:11:52–03:14:13 UTC（L503），含 Companion daemon、Realtime 64 live、Network observatory、Shipboard themes 全部通过 |
+| 全链 `npm run verify` | **退出码 0** | Node/legacy 与已安装 Rust release 全绿 |
+
+机器可读结果（最终写入 Rust 运行结果）：
+
+- [`docs/e2e-results.json`](e2e-results.json)：根记录时间 `2027-01-01T03:14:13.996Z`，Rust 主 E2E 21 步全部 `ok:true`。
+- [`docs/ai-e2e-results.json`](ai-e2e-results.json)：根记录时间 `2027-01-01T03:11:52.442Z`，Rust AI/HUD 2 步全部 `ok:true`。
+- Node/legacy 的 21/21 与 2/2 保留在 `verify-v2.4.0.log` 的 **L237 / L247**；Rust 主 E2E 21/21 在 **L503**，Rust AI E2E 2/2 在 **L474**。
+
+最终 verify 之后只更新了文档、截图映射与图标生成脚本说明，并再次运行 `npm run test:unit`（**96/96 通过**，含 README/docs 本地链接与截图目标守卫）和 `npx tsc --noEmit`（退出码 0）；复核日志：[`unit-v2.4.0-final.log`](../tests/e2e/artifacts/unit-v2.4.0-final.log)。
+
+### v2.4.0 验证细节
+
+- **原生界面（本机 Medium Integrity GUI 实测）**：用与正式入口相同的 `--tray` 代码路径，在 27990/27991 动态端口、独立互斥量、测试日志目录下启动 debug 副本；窗口为 `CltCompanionCenter`（736×575，客户区 720×536，96 DPI），标题 `CLT // ORBITAL — 本地伴侣控制中心`。实拍 [`companion-center.png`](screenshots/companion-center.png)（服务运行中，PID 与 `ws/http` 回环端口可见）和 [`companion-center-offline.png`](screenshots/companion-center-offline.png)（服务停止，`OFFLINE`，AI 控制台按钮禁用）。
+- **双进程与端口**：启动器与后台服务均由同一 debug 副本启动，父/子 PID 分别为 `12224 / 36088`（另有最终一轮 `38512 / 39336`、重启后 `42084`）；两个监听只绑定 `127.0.0.1:27990` 与 `127.0.0.1:27991`，服务进程无可见窗口。5 个按钮都是真实 Win32 `BUTTON`（ID 201–205），文本与 UI 一致。
+- **交互实测**：停止测试服务后，卡片在下一次 2 秒状态刷新时切到 `OFFLINE`、状态文字提示“重启”，`打开 AI 控制台` 由 enabled 变为 **disabled**，端口释放；点击“重启服务”后新服务 PID 出现、两个端口重新监听、按钮恢复 enabled；点击“退出伴侣”后 ux-test 进程 0、端口 0。`WM_CLOSE` 后窗口隐藏但启动器/服务/端口保留；向宿主窗口发送托盘左键消息（`WM_LBUTTONUP`）后窗口重新可见。
+- **图标与 EXE 资源**：`ExtractIconEx` 在安装版 EXE 中找到 **1 枚图标**，`LoadImageW` 从嵌入资源成功加载 16/32/64 px；ICO 文件经单测确认含 16、20、24、32、40、48、64、128、256 九档方形帧。安装版 PE 仍为 x64 console 子系统（子进程使用 `CREATE_NO_WINDOW`，`--tray` 在独占控制台时隐藏），`FileVersionInfo` 显示 FileVersion/ProductVersion **2.4.0**、ProductName `CLT // ORBITAL Companion`、FileDescription `CLT // ORBITAL — Local Companion`。安装位置 EXE 无 Low Integrity 标签，SHA-256 `bbb6240c3a55b44c70f6bd7e24c9fd019266688ee7641a91a054718ff8bdeaa2`。
+- **环境相关发现（非产品缺陷）**：本机项目目录带 `Low Mandatory Level (OI)(CI)(NW)`；由工作区直接启动的 EXE 会继承 Low Integrity，`Shell_NotifyIcon` 返回 `ERROR_ACCESS_DENIED (5)`（尝试默认图标同样失败），而同一图标在 Medium Integrity 进程中登记成功。安装脚本刻意复制到未标记的 `%LOCALAPPDATA%\CLT-ORBITAL\bin`；GUI 测试因此使用未标记临时目录中的 debug 副本（与安装版 Medium Integrity 环境一致）。
+- **验证范围诚实说明**：`npm run verify` 的 Rust 浏览器 E2E 运行已安装 release 的**服务模式**；正式 release 的 UAC 同意框、管理员令牌下的 `03` 自动打开窗口与真实桌面托盘点击无法在非管理员自动化中替代，仍需按 [09 §7](09-rust-backend-migration.md#7-仍需人工或环境相关确认的项目) 人工确认。窗口状态文字为 GDI 自绘，不暴露为独立 UI Automation 控件；按钮是标准 Win32 按钮（未实现对话框式 Tab 遍历）。高 DPI、多显示器混合缩放未在本次 100% DPI 环境验证；未签名 release 在部分机器可能显示“未知发布者”。
+- **截图**：**57 张归档截图**：53 张从本轮最终 Rust E2E 产物复制（含 v2.4.0 版本号的 HUD/Studio/AI 控制台/网络观测站/三舰系截图），`architecture-gallery.png` 与 `neural-core-closeup.png` 从本轮原图重新合成，另有 2 张原生 Companion Center 实拍（运行/离线）。未把测试中间产物或旧版 v2.3.0 HUD 截图继续作为当前截图。
+- **本机 WE 同步（v2.4.0）**：本版不新增 WE 属性、下拉选项或 token，**未改写 WE `project.json`**（仍 80 properties（含 `schemecolor`）、113 token、14 语言、9 theme options、2 skin options、workshopid 3865674915、preview 保留，默认 `silver + orbital`）。仅把本轮构建的 `wallpaper/index.html` 与 `assets/` 复制到本机 WE 项目，**13/13 SHA-256 一致**；`app.js` 676,269 B 含 `2.4.0`，`app.css` 132,999 B 含 `data-skin=shipboard`。未重启 Wallpaper Engine 或旧 Node 伴侣；旧伴侣验证期间仍在 17890/17891 监听，未被触碰。
+
+## v2.3.0 验证结果（历史基线）
 
 最终完整验收命令：
 
