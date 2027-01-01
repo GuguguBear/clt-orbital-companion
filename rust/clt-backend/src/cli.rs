@@ -19,7 +19,12 @@ fn interval(value: &str) -> Result<u64, String> {
 }
 
 #[derive(Debug, Clone, Parser)]
-#[command(name = "clt-backend", version = crate::version::APP_VERSION, about = "Native backend for CLT // ORBITAL")]
+#[command(
+    name = "clt-backend",
+    version = crate::version::APP_VERSION,
+    about = "Native backend for CLT // ORBITAL",
+    after_help = "Run without arguments (or with --tray) to open the CLT // ORBITAL Companion tray + Companion Center. Service and diagnostic flags keep the existing CLI behavior."
+)]
 pub struct Cli {
     /// Loopback WebSocket port for the companion protocol.
     #[arg(long, env = "CLT_COMPANION_PORT", default_value = "17890", value_parser = port)]
@@ -112,8 +117,9 @@ pub struct Cli {
     #[arg(long)]
     pub assistant: bool,
 
-    /// Full-feature tray launcher (UAC, single instance, port checks, logs,
-    /// tray icon, native child backend). Uses CLT_COMPANION_PORT/CLT_AI_PORT.
+    /// Open the full-feature Companion (tray icon + Companion Center + local
+    /// service in one process). This is also the default when started with no
+    /// arguments (double-click). Uses CLT_COMPANION_PORT/CLT_AI_PORT.
     #[arg(long)]
     pub tray: bool,
 }

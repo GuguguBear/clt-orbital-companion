@@ -1,111 +1,111 @@
 {
-  "when": "2027-01-01T04:43:02.046Z",
+  "when": "2027-01-01T05:13:35.202Z",
   "browser": "Chromium (Playwright; local path omitted)",
   "results": [
     {
       "name": "Static bundle: wallpaper/ is self-contained, offline, relative-path only",
       "ok": true,
-      "ms": 5
+      "ms": 4
     },
     {
       "name": "Runtime fallback: loads offline from file://, uses audio + media + simulated telemetry",
       "ok": true,
-      "ms": 2649
+      "ms": 2585
     },
     {
       "name": "Neural filaments: ambient firing, event-driven propagation and core feedback",
       "ok": true,
-      "ms": 4611
+      "ms": 4779
     },
     {
       "name": "Oscilloscope smoothing: frame-rate readouts, traces and media progress without extra React snapshots",
       "ok": true,
-      "ms": 3451
+      "ms": 3463
     },
     {
       "name": "Sector hover highlight + drawer stream drill-down with read/copy/locate/mute",
       "ok": true,
-      "ms": 6108
+      "ms": 5997
     },
     {
       "name": "DND, stealth, core click, blacklist purge, keyword redaction and mask modes",
       "ok": true,
-      "ms": 4962
+      "ms": 4899
     },
     {
       "name": "WE properties apply live: theme, colors, fonts, 36 slots, rotation, modules, aggregator, JSON slots/triggers",
       "ok": true,
-      "ms": 5785
+      "ms": 5798
     },
     {
       "name": "Architecture themes: eleven distinct structural layouts keep all instruments readable",
       "ok": true,
-      "ms": 20124
+      "ms": 20142
     },
     {
       "name": "Native Wallpaper Engine API path (no shim): top-level listeners, applyUserProperties, media, real pause",
       "ok": true,
-      "ms": 6605
+      "ms": 6547
     },
     {
       "name": "FPS limiter, performance tiers and static mode throttle the single rAF budget",
       "ok": true,
-      "ms": 5271
+      "ms": 5240
     },
     {
       "name": "Responsive layout: 1920×1080, 3440×1440 ultrawide, 1080×1920 portrait and DPR-2 CSS-pixel canvas",
       "ok": true,
-      "ms": 11071
+      "ms": 10909
     },
     {
       "name": "Typography floor: 64 dense slots, 0.8 interface scale, English UI, Studio narrow + 1:1 preview all >= 12 px",
       "ok": true,
-      "ms": 10285
+      "ms": 10172
     },
     {
       "name": "Preset Studio: live preview, tabs, no external network, no native dialogs",
       "ok": true,
-      "ms": 1384
+      "ms": 1352
     },
     {
       "name": "Studio slots: drag source → slot card, drag app source → sector map, reorder, inspector, live preview",
       "ok": true,
-      "ms": 3952
+      "ms": 3939
     },
     {
       "name": "Studio appearance/privacy/rules controls: theme, module toggle, masking, keyword chips, rule builder",
       "ok": true,
-      "ms": 7485
+      "ms": 7392
     },
     {
       "name": "Studio data: presets, backups, JSON/YAML export, file import, copy, reload persistence",
       "ok": true,
-      "ms": 5414
+      "ms": 5295
     },
     {
       "name": "Companion daemon: auth, live telemetry takeover, live event channel, pause socket close, reconnect, fallback",
       "ok": true,
-      "ms": 10329
+      "ms": 10285
     },
     {
       "name": "Realtime 64 offline: 64 distinct channels stay \"--\" with zero simulated events",
       "ok": true,
-      "ms": 3898
+      "ms": 3866
     },
     {
       "name": "Realtime 64 live: 64 unique channels match fresh host data and drop to \"--\" on disconnect",
       "ok": true,
-      "ms": 9253
+      "ms": 9180
     },
     {
       "name": "Network observatory: exit audit, DNS/proxy signals and optional NextTrace route",
       "ok": true,
-      "ms": 2610
+      "ms": 2609
     },
     {
       "name": "Shipboard themes: OXIDE / HARBOUR / DRIFT on HUD, observatory and Studio",
       "ok": true,
-      "ms": 8266
+      "ms": 8147
     }
   ]
 }

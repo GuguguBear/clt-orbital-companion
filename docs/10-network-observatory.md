@@ -5,6 +5,8 @@
 
 > **v2.5.0 更新：** 默认 Rust 伴侣改为单进程/单托盘图标，网络观测站的采集、权限校验、token/Origin 边界、DRY RUN 标记与探测目标均未改变；最新验证以 [07](07-verification.md) 的 v2.5.0 节为准。界面与单进程架构见 [12](12-companion-ui.md)。
 
+> **v2.6.0 更新：** 正式启动入口改为直接双击独立 GUI exe / 桌面 `CLT ORBITAL` 快捷方式（`03` 仅兼容），网络观测站的采集、能力通告、token/Origin 校验、DRY RUN 标记、探测目标与结果裁剪均未改变；最新验证以 [07](07-verification.md) 的 v2.6.0 节为准。入口与单进程架构见 [12](12-companion-ui.md)。
+
 ## 1. 定位
 
 网络观测站不是一个「自动判定 VPN」的按钮，而是一组**只在用户点击后运行**的真实网络证据工具，嵌入原有的「网络流量 → 网络诊断与详情」弹窗。它不重复抓包、不读取浏览器历史、不读取剪贴板、不常驻轮询。
@@ -116,7 +118,9 @@ NextTrace 的版权与 GPL-3.0 属于其作者；本项目只提供兼容的可�
 ## 5. 命令与配置
 
 ```powershell
-# 默认 03 启动（自动检测 PATH 等位置的 NextTrace）
+# 直接双击桌面 CLT ORBITAL 快捷方式或 %LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe（无参数）
+# 启动完整功能入口（自动检测 PATH 等位置的 NextTrace）。
+# 兼容入口（仍可启动同一程序）：
 03-启动完整功能伴侣.cmd
 
 # 手动后台并指定 NextTrace

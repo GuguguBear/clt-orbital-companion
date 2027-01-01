@@ -1,27 +1,29 @@
-# 09 · Rust 原生后台迁移（v2.0.0 默认入口；v2.3.0 主题；v2.4.0 界面；v2.5.0 单进程）
+# 09 · Rust 原生后台迁移（v2.0.0 默认入口；v2.3.0 主题；v2.4.0 界面；v2.5.0 单进程；v2.6.0 独立 GUI）
 
 日期：2027-01-01  
-适用版本：**v2.5.0**（唯一版本来源：[package.json](../package.json)）；v2.0.0 的迁移基线保留在下文
+适用版本：**v2.6.0**（唯一版本来源：[package.json](../package.json)）；v2.0.0 的迁移基线保留在下文
 关联文档：[验证报告](07-verification.md) · [Rust 开发与运行说明](../rust/README.md) · [AI Bridge](08-ai-bridge.md) · [伴侣协议](04-companion-daemon.md) · [安装与验收](03-wallpaper-engine-integration.md) · [原生伴侣界面](12-companion-ui.md)
 
 ## 1. 结果摘要
 
 v2.0.0 将默认完整后台从 **Node companion + Node AI Bridge + PowerShell 启动器/helper** 替换为**单个原生 Rust 可执行文件** `clt-backend.exe`。Wallpaper Engine 壁纸前端、Preset Studio、AI 控制台网页、`project.json`/WE 属性、`HudConfig` Schema、`clt-hud` v1 与 `clt-ai` v1 协议、`.clt-process-token`、AI 配置/缓存格式都保持不变。
 
-默认入口的变化：
+当前（v2.6.0）默认入口的变化：
 
 ```text
-03-启动完整功能伴侣.cmd
-  └─ wscript.exe（无窗口）
-       └─ 03-启动完整功能伴侣-托盘.vbs（仅启动已安装程序）
-            └─ %LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe --tray   ← 唯一进程
-                 ├─ UAC 自提升（需要时）
-                 ├─ 单实例互斥量 / 端口检查 / 日志轮转 / 品牌图标
-                 ├─ 主线程：托盘菜单 + 原生 Companion Center（自动打开，关闭仅隐藏）
-                 └─ 服务线程（独立 Tokio runtime）：本地 WS / AI Bridge / 遥测 / 通知 / 事件 / 语音
+桌面 CLT ORBITAL 快捷方式 / 直接双击 clt-backend.exe（无参数，Windows GUI 子系统）
+  └─ %LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe   ← 唯一进程
+       ├─ 项目根定位：CLT_PROJECT_ROOT / cwd / exe / project-root.txt / exe 祖先 / 用户级 hint
+       ├─ UAC 自提升（需要时：ShellExecuteW "runas" 同一个 exe，--tray，工作目录=项目根）
+       ├─ 单实例互斥量 / 端口检查 / 日志轮转 / 品牌图标
+       ├─ 主线程：托盘菜单 + 原生 Companion Center（自动打开，关闭仅隐藏）
+       └─ 服务线程（独立 Tokio runtime）：本地 WS / AI Bridge / 遥测 / 通知 / 事件 / 语音
+
+兼容入口：03-启动完整功能伴侣.cmd → wscript → 03-...-托盘.vbs → 同一 exe --tray
+CLI/诊断：clt-backend.exe --version|--help|--once|服务参数 → 按需附着父终端/保持重定向管道
 ```
 
-运行时不再启动 `node.exe`、`powershell.exe`、WinForms、Python 或外部语音 helper，也不再启动第二个 `clt-backend.exe` 子进程；v2.5.0 的托盘后台服务不使用 `--parent-pid` 看门狗（手动 CLI 服务模式仍支持该参数）。`companion/`、`ai/*.mjs`、`ai/assistant-voice.ps1` 与 `companion/start-elevated.ps1` 留在仓库中，作为手动回退/对照；03 不使用它们。
+运行时不再启动 `node.exe`、`powershell.exe`、WinForms、Python 或外部语音 helper，也不再启动第二个 `clt-backend.exe` 子进程；v2.5.0 的托盘后台服务不使用 `--parent-pid` 看门狗（手动 CLI 服务模式仍支持该参数）。`companion/`、`ai/*.mjs`、`ai/assistant-voice.ps1` 与 `companion/start-elevated.ps1` 留在仓库中，作为手动回退/对照；默认入口与 03 都不使用它们。
 
 ## 2. 安装与首次切换
 
@@ -34,9 +36,10 @@ npm run rust:install
 ```
 
 - `rust:build` 生成 `rust/target/release/clt-backend.exe`。
-- `rust:install` 将它复制到 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe` 并检查能报告当前版本（v2.5.0 为 `clt-backend 2.5.0`）。
+- `rust:install` 将它复制到 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`，写入 `project-root.txt` 两层提示，创建桌面 `CLT ORBITAL` 快捷方式，并用管道检查能报告当前版本（v2.6.0 为 `clt-backend 2.6.0`）。
 - 安装位置有意放在用户目录，不放在项目工作区：如果工作区/下载目录带有 **Low Mandatory Level** 完整性标签，由该目录启动的可执行文件可能以 Low Integrity 运行，Windows 会以 `ERROR_ACCESS_DENIED (5)` 拒绝 `Shell_NotifyIcon`，并影响部分桌面交互。复制到未标记的用户目录后进程可为 Medium/High Integrity，托盘与 UIPI 行为正常。`rust:install` 会在目标仍带 Low 标签时报警。
-- **从旧版升级**：先从旧 `CLT Companion` 托盘菜单退出 Node/PowerShell 后台，再运行新版 03。两种启动器共用 `Local\CLT-ORBITAL-CompanionTray` 单实例互斥量；旧托盘存在时新 03 直接退出，不热替换、不自动终止旧进程。若旧 companion 未使用托盘启动器而占用 17890/17891，Rust 启动器会在 UAC 后识别经确认的旧 CLT 进程并询问是否停止，非 CLT 进程不会被结束。
+- **从旧版升级**：先从旧 `CLT Companion` 托盘菜单退出 Node/PowerShell 后台，再双击新版已安装 exe 或桌面快捷方式（兼容的 03 亦可）。各启动器共用 `Local\CLT-ORBITAL-CompanionTray` 单实例互斥量；旧托盘存在时新启动实例直接退出，不热替换、不自动终止旧进程。若旧 companion 未使用托盘启动器而占用 17890/17891，Rust 启动器会在 UAC 后识别经确认的旧 CLT 进程并询问是否停止，非 CLT 进程不会被结束。
+- **v2.6.0 独立 GUI 可执行入口**：`main.rs` 在 crate 级使用 `#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]`，因此只有 release 变成 GUI 子系统（PE subsystem 2），debug 仍为 console 供测试。`is_tray_invocation` 仅在无参数或恰好 `--tray` 时跳过控制台附着，二者都由 `cli_from_args` 归一为 `--tray` 完整伴侣；其余 CLI 调用通过 `attach_console_for_cli()` 附着父控制台（管道/重定向句柄保持不变）。`launcher.rs` 新增 `find_project_root()` 的候选链与 `project-root.txt` 读取/校验；安装器写入 exe 同目录与 `%LOCALAPPDATA%\CLT-ORBITAL\` 的 hint，并创建 `CLT ORBITAL.lnk`（目标 = 已安装 exe、工作目录 = 项目根）。`03`/VBS 保留为兼容入口。测试新增 3 项启动分流与 1 项 hint/项目根校验。
 - **v2.5.0 真正的单进程与单托盘图标**：`service.rs` 把原先 `main.rs` 的服务主体抽成可复用 `service::run`，在 `--tray` 进程内以专用线程和 Tokio runtime 启动；`launcher.rs` 的 `Child`/`Command::new` 子进程管理替换为 `ServiceHandle`（就绪等待、取消令牌、同进程停止/重启/退出）。`CompanionState` 增加取消令牌，Companion WS 在停止时发送 `1001 companion restarting`；遥测、Toast 与事件日志线程都在取消后退出并回收，因此同一端口可在同一 PID 下重新绑定。服务日志改为在 `--tray` 宿主内直接写入轮转后的 `companion.log`，panic 写入 `companion.err.log`。
 - **v2.5.0 语音托盘合并**：AI 语音改用 `start_embedded()` 启动热键窗口线程，默认伴侣不再注册独立的 AI 语音托盘图标或 `Talk to AI`/`Quit CLT assistant voice` 菜单；`Ctrl+Alt+Space` 与 HUD 的 AI OFF/ON 按钮仍通过同一语音 runtime 触发，AI 控制台的语音设置与试听不变。legacy Node 回退仍保留独立语音 helper 托盘。原生窗口、UAC 与限制见 [12](12-companion-ui.md)。
 - **v2.4.0 原生伴侣界面与图标（历史）**：`build.rs` 通过 `winresource` 嵌入原创图标（`assets/clt-orbital.ico`，ID 1）和版本资源；`launcher.rs` 重写图标加载、隐藏 `--tray` 独占控制台、实现原生 Companion Center（Win32/GDI 自绘，按钮为真实 `BUTTON` 控件），并在 release 启动时自动显示窗口；托盘单击/双击与新增 `Open Companion Center` 菜单都进入控制中心。v2.4.0 仍采用“宿主 + 服务子进程”设计，已在 v2.5.0 改为单进程；其窗口文案中的“两个进程”与 PID 更换行为不再适用于当前版本。不会改变 telemetry、AI Bridge、协议、能力或 control action；release 仍需 UAC，未签名。需要 Windows SDK `rc.exe` 重新构建，并运行 `npm run rust:install`。设计与限制详见 [12](12-companion-ui.md)。
@@ -60,7 +63,8 @@ npm run rust:install
 | 流式对话 | `ai_bridge/chat.rs` + provider parsers：OpenAI-compatible / Anthropic / Gemini / Ollama SSE/NDJSON | 单流互斥、NDJSON `start/delta/done/error`、停止、上游错误脱敏、长度截断、HUD 阶段广播与 idle 定时器 |
 | 桌面助手编排 | `ai_bridge/assistant.rs`：设置校验/持久化、STT 目标解析、WAV 上传、上下文白名单、历史、阶段机、试听、重置 | 与 Node Bridge 的 `/api/assistant*` 字段及状态语义保持，DeepSeek `/v1/tools/asr` 与 OpenAI `/audio/transcriptions` 两条路径均保留 |
 | 桌面语音 | `voice.rs` + `voice/{audio,sapi,edge,tray}.rs`：热键窗口线程（伴侣默认 `start_embedded()` 不注册第二枚托盘图标）、WinMM 录音、SAPI COM、Edge WebSocket（`Sec-MS-GEC` v2）、rodio 播放 | 热键 Ctrl+Alt+Space、HUD AI 按钮、识别/录音/朗读/取消/冷却/回退/临时文件清理与 Node 行为对齐；legacy Node 才使用独立语音托盘；不依赖 PowerShell helper |
-| 启动器 | `launcher.rs`：UAC、互斥量、端口占用检测、日志轮转、品牌图标、`--tray` 控制台隐藏、托盘菜单、原生 Companion Center、`ServiceHandle` 同进程服务的启动/停止/重启与日志写入 | 03/VBS 调用路径、共享 token 文件、日志目录、托盘菜单项与旧版对应用户流程一致；v2.5.0 改为单进程/单托盘图标，并在同一 PID 内重启服务，不改变数据面；手动 CLI 服务模式仍支持 `--parent-pid` |
+| 启动入口 | `main.rs`：release GUI 子系统、无参数注入 `--tray`、CLI `AttachConsole` 兼容；安装器 `scripts/install-rust.mjs` 写项目根 hint 并创建桌面 `CLT ORBITAL` 快捷方式 | 双击 exe/快捷方式无需 cmd/VBS；`--version`/`--help`/`--once` 可通过管道/重定向输出；03/VBS 仍兼容 |
+| 启动器 | `launcher.rs`：UAC、互斥量、端口占用检测、项目根定位（`CLT_PROJECT_ROOT`/cwd/exe/hint/祖先/用户级 hint）、日志轮转、品牌图标、托盘菜单、原生 Companion Center、`ServiceHandle` 同进程服务的启动/停止/重启与日志写入 | 快捷方式/exe 直接启动、共享 token 文件、日志目录、托盘菜单项与旧版对应用户流程一致；v2.5.0 改为单进程/单托盘图标，并在同一 PID 内重启服务，不改变数据面；手动 CLI 服务模式仍支持 `--parent-pid` |
 
 ## 4. 安全与隐私边界
 
@@ -83,21 +87,22 @@ npm run rust:install
 
 ## 6. 验证证据
 
-最新 v2.5.0 的 `npm run verify` 结果与本轮测试数量见 [docs/07-verification.md](07-verification.md)；机器可读结果见 [e2e-results.json](e2e-results.json) 与 [ai-e2e-results.json](ai-e2e-results.json)。验证包括：
+最新 v2.6.0 的 `npm run verify` 结果与本轮测试数量见 [docs/07-verification.md](07-verification.md)；机器可读结果见 [e2e-results.json](e2e-results.json) 与 [ai-e2e-results.json](ai-e2e-results.json)。验证包括：
 
-- `npm run rust:check`、`npm run rust:test`：Rust 单元测试（v2.5.0 为 135 通过 / 15 ignored；新增 `in_process_service_starts_stops_and_restarts_on_the_same_port`，以及 v2.4.0 的 GDI 颜色顺序与 ICO 多尺寸守卫）与真实二进制 wire 测试（`tests/companion_wire.rs`，1 项）以及运行时测试（`tests/native_runtime.rs`，3 项，含 `--once`、父进程看门狗、tray 与服务参数互斥）。
+- `npm run rust:check`、`npm run rust:test`：Rust 单元测试（v2.6.0 为 139 通过 / 15 ignored；新增 `no_arguments_opens_the_tray_companion`、`only_no_arguments_or_exact_tray_skips_console_attach`、`diagnostic_flags_still_parse_as_cli_mode` 与 `project_root_hint_is_trimmed_and_requires_admin_assets`，保留 v2.5.0 的 `in_process_service_starts_stops_and_restarts_on_the_same_port` 以及 v2.4.0 的 GDI/ICO 守卫）与真实二进制 wire 测试（`tests/companion_wire.rs`，1 项）以及运行时测试（`tests/native_runtime.rs`，3 项，含 `--once`、父进程看门狗、tray 与服务参数互斥）。
 - `npm run rust:e2e`：将**现有** `tests/e2e/ai.mjs`（2 步）与 `tests/e2e/run.mjs`（21 步，v2.1.0 起含 64 路全实时在线/离线两步，v2.2.0 起含网络观测站 dry-run/Node 锁定一步，v2.3.0 起含 SHIPBOARD 三舰系/Studio 一步）原样切到已安装的 Rust 后台运行并通过；AI 控制台/HUD、24 家厂商目录、模型刷新、流式聊天、密钥脱敏、语音设置、README/WE 前端交互均复用原测试断言。
 - 浏览器 E2E 使用动态端口、本机 mock 厂商、临时 AI 数据目录和测试 token；不调用真实厂商、不使用或打印用户真实的 `.clt-process-token`/AI 配置/Key、不触碰默认 17890/17891。
 - 手工/本机 Windows 诊断（迁移期间已执行，见 07 的努力与限制）：原生事件日志真实查询两个通道并完成格式化（System/Application 各 16/16）；安装后的 Medium Integrity 进程托盘图标登记与启动器拉起子进程成功、单实例与父看门狗退出正常；SAPI 本机语音识别/合成与 Edge 神经合成/播放有独立 live 诊断记录；AMD CLI 的 Authenticode+AMD 签发者验证通过。
-- **v2.5.0 GUI 路径（本机实测）**：把 Medium Integrity 的 debug 副本放在未标记临时目录，在 27990/27991、独立互斥量与测试日志目录下验证：启动后只有一个 `clt-backend.exe` 进程，Companion Center 与两个监听都由同一 PID 持有；窗口显示“PID …（同进程）”与“为什么只看到一个进程？”。点击“重启服务”在约 215 ms 内完成，PID 不变、进程数仍为 1；一个保持连接的测试 WebSocket 收到 `1001 companion restarting` 并关闭；日志显示新服务在同一进程内重新绑定两个端口。外部占用 27990 使一次重启失败时，窗口进入 `OFFLINE`、AI 控制台按钮禁用并提示重启失败；释放端口后再次重启恢复。关闭窗口只隐藏，发送托盘左键消息重新显示；退出按钮结束后进程数为 0、端口监听为 0。`/api/assistant` 返回 `voiceReady=true`、`hotkeyRegistered=true`，顶层窗口中有隐藏的 `CltAssistantVoiceWindow` 而默认伴侣只创建一枚托盘图标；`companion.log.1`/`companion.log` 在宿主启动时按预期轮转。正式 release 的 UAC 同意框、自动打开窗口与真实桌面托盘仍需人工确认；`npm run verify` 只运行 release 的服务模式 E2E，不会替用户批准 UAC。
-- **v2.4.0 GUI 路径（历史，已被上一项的 v2.5.0 单进程验证取代）**：工作区若带 Low Mandatory Level 会让 debug EXE 进程降到 Low Integrity，`Shell_NotifyIcon` 返回错误 5；v2.4.0 的 debug 副本验证了原生窗口、品牌图标资源（`ExtractIconEx` 找到 1 枚图标；ICO 含 16–256 px 九档）、两个本地监听、重启更换 PID、关闭窗口保留、托盘左键消息重新显示，以及退出后两个进程和端口释放。该版本的双进程设计已在 v2.5.0 中改为单进程。
+- **v2.6.0 独立 GUI 入口（本机实测）**：Medium Integrity debug 副本放在未标记临时目录，**不传任何参数**、cwd 为临时目录、`LOCALAPPDATA` 指向没有全局 hint 的临时目录，仅 exe 同目录的 `project-root.txt` 指向项目根；在 27990/27991、独立互斥量与测试日志目录下 16 项检查全部通过：Companion Center 自动出现、tray host 存在、同一 PID 持有两个端口且进程数为 1、`/api/assistant` 返回 `voiceReady=true`/`hotkeyRegistered=true`、`WM_CLOSE` 隐藏而进程继续、托盘左键消息重开、点击“重启服务”约 226 ms 且 PID 不变、外部端口抢占后进入 `OFFLINE` 并禁用 AI 控制台按钮、释放后重启恢复、点击“退出伴侣”后进程与端口清零。release 另行验证：PE subsystem 为 **2 (GUI)**、FileVersion/ProductVersion/`--version` 为 **2.6.0**、安装版 **6,569,984 bytes**、`--help` 含无参数说明、`--once` 输出合法 `source=live` JSON、两层 hint 指向项目根、桌面 `CLT ORBITAL.lnk` 目标/工作目录/图标正确、快捷方式创建不要求安装器提升权限。正式 release 的 UAC 同意框、Explorer 双击/真实桌面托盘点击仍需人工确认；`npm run verify` 只运行 release 的服务模式 E2E，不会替用户批准 UAC。
+- **v2.5.0 GUI 路径（历史基线，已被上一项的 v2.6.0 入口验证取代）**：使用与 03 相同的 `--tray` 代码路径在 Medium Integrity debug 副本上确认了单进程（PID 17168 持有 27990/27991）、`重启服务` 约 215 ms 且 PID 不变、活动 WebSocket 收到 `1001 companion restarting`、端口冲突 OFFLINE/恢复、关闭隐藏与托盘消息重开、退出清理、日志轮转，以及 `voiceReady=true`/`hotkeyRegistered=true` 且无独立语音托盘图标。v2.5.0 的单进程/单托盘行为在 v2.6.0 中完整保留。
+- **v2.4.0 GUI 路径（历史）**：工作区若带 Low Mandatory Level 会让 debug EXE 进程降到 Low Integrity，`Shell_NotifyIcon` 返回错误 5；v2.4.0 的 debug 副本验证了原生窗口、品牌图标资源（`ExtractIconEx` 找到 1 枚图标；ICO 含 16–256 px 九档）、两个本地监听、重启更换 PID、关闭窗口保留、托盘左键消息重新显示，以及退出后两个进程和端口释放。该版本的双进程设计已在 v2.5.0 中改为单进程。
 
 ## 7. 仍需人工或环境相关确认的项目
 
 自动化不能代替真实 UAC 同意、桌面通知中心、目标机扬声器/麦克风和实际 WE 编辑器。首次使用请按下面清单确认：
 
-1. 退出旧 `CLT Companion` 托盘，双击项目根目录的 `03-启动完整功能伴侣.cmd`，在 UAC 中同意；托盘只出现**一枚品牌图标**，自动打开的 Companion Center 显示运行 PID 与品牌图标；Task Manager 中只应有一个 `clt-backend.exe`，窗口的 SERVICE LINK 显示同一个 PID 和“同进程”，说明区显示“为什么只看到一个进程？”。
-2. 在 Companion Center 与右键托盘依次确认：`Open Companion Center`/托盘单击能重新打开；`Open AI Console` 或面板“打开 AI 控制台”打开 `http://127.0.0.1:17891/`；`Copy Shared Token`（面板或菜单）可粘贴但不要把 token 发到聊天/截图；“打开日志”/`Open Logs Folder` 打开 `%LOCALAPPDATA%\CLT-ORBITAL\logs\`；“重启服务”/`Restart Companion` 重启同一进程内的服务——PID 不变、进程数仍为 1、端口重新监听；“退出伴侣”/`Quit CLT Companion` 后唯一的进程退出且端口释放。确认关闭窗口只隐藏窗口，服务仍在。
+1. 退出旧 `CLT Companion` 托盘，直接双击桌面 **`CLT ORBITAL`** 快捷方式或已安装的 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`（兼容的 03/VBS 也可），在 UAC 中同意；托盘只出现**一枚品牌图标**，自动打开的 Companion Center 显示版本 v2.6.0、运行 PID 与品牌图标；Task Manager 中只应有一个 `clt-backend.exe`，窗口的 SERVICE LINK 显示同一个 PID 和“同进程”，说明区显示“为什么只看到一个进程？”。如果项目目录移动过，先 `npm run rust:install` 刷新 hint 或设置 `CLT_PROJECT_ROOT`。
+2. 在 Companion Center 与右键托盘依次确认：`Open Companion Center`/托盘单击能重新打开；`Open AI Console` 或面板“打开 AI 控制台”打开 `http://127.0.0.1:17891/`；`Copy Shared Token`（面板或菜单）可粘贴但不要把 token 发到聊天/截图；“打开日志”/`Open Logs Folder` 打开 `%LOCALAPPDATA%\CLT-ORBITAL\logs\`；“重启服务”/`Restart Companion` 重启同一进程内的服务——PID 不变、进程数仍为 1、端口重新监听；“退出伴侣”/`Quit CLT Companion` 后唯一的进程退出且端口释放。确认关闭窗口只隐藏窗口，服务仍在。另确认在 cmd 或 PowerShell 中 `clt-backend.exe --version | Out-String` 显示 `clt-backend 2.6.0`，`npm run rust:run -- --once` 打印真实 JSON；检查桌面 `CLT ORBITAL` 快捷方式的目标是已安装 exe、工作目录是项目根。
 3. 在 WE 侧栏确认 `companion_port=17890`、`companion_token` 为同一共享 token，重新应用项目后等待实时数据；在 HUD 中确认进程详情、网络诊断与媒体按钮解锁。
 4. 在 AI 控制台输入同一 token，保存无敏感信息的测试配置/模型，发送一条测试对话；确认 HUD 阶段（thinking/answering/done）与自动 idle 正常。
 5. 若默认本机识别与默认神经朗读需要验证：按 `Ctrl+Alt+Space` 或点击 HUD 的 AI 按钮（默认 Rust 伴侣不再有 `Talk to AI` 语音托盘图标）说一句短句，确认麦克风只在触发后打开、播报与字幕正常；在「语音设置」显式切换云端识别时再做一次无敏感内容的短句测试并检查临时录音已清理。

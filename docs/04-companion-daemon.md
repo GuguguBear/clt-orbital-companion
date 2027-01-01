@@ -6,6 +6,8 @@
 
 > **v2.5.0 单进程更新：** 默认 Rust 伴侣现在在**同一个 `clt-backend.exe` 进程**内运行托盘/Companion Center 主线程与本地服务线程；任务管理器只有一个同名进程，`重启服务` 保持 PID 不变。“服务状态/双进程解释”的旧窗口文案已改为“为什么只看到一个进程？”。AI 语音不再有独立托盘图标：`Ctrl+Alt+Space` 或 HUD 的 AI 按钮触发；下文 Node/PowerShell 回退中的多进程结构、`Talk to AI` 语音托盘和 helper 父 PID 看门狗仍然只属于 legacy 回退。默认行为见 [12](12-companion-ui.md)。
 
+> **v2.6.0 独立 GUI 入口更新：** 默认入口不再是 `03` 脚本：直接双击已安装的 GUI exe 或桌面 `CLT ORBITAL` 快捷方式（无参数）即启动完整 Companion，自动请求 UAC；`npm run rust:install` 写入项目根 `project-root.txt` 并创建桌面快捷方式，支持从任意位置启动。单进程/单托盘、同 PID 重启服务与 `Ctrl+Alt+Space`/HUD AI 触发保持不变。`03-启动完整功能伴侣.cmd` / `.vbs` 仅保留兼容；CLI/服务参数仍可通过 `npm run rust:run -- ...` 或直接调用已安装 exe 使用。下文 Node/PowerShell 的多进程宿主、`03` 依赖检查与托盘说明属于 legacy 回退或历史；当前入口、终端行为与边界见 [12](12-companion-ui.md)。
+
 > **v2.1.0 遥测新增：** 快照的 `metrics` 增加 `cpuCoreLoads`（最多 64 个按逻辑处理器顺序的 0–100 负载；Rust 取 `sysinfo` 每核 `usage()`，Node 回退取 PDH `Win32_PerfFormattedData_PerfOS_Processor` 的编号行）；`processes` 从 Top 28 扩到 Top 40（前端与协议上限均为 40），供 `realtime64` 预置的 16 个逐核通道与 34 个 CPU 排名通道使用。`cpuCoreLoads` 缺失时 Rust 反序列化默认空数组，旧快照/旧伴侣仍兼容；前端协议会过滤非有限值、截断到 64 并钳制到 0–100。
 
 > 定位：**可选**的本机采集进程，通过 `ws://127.0.0.1` 向壁纸提供真实系统遥测，并可选用媒体键控制、受保护的进程结束、按需网络诊断、Windows Toast 通知桥、v1.9.0 的本机阈值告警与 Windows 事件日志新记录、本地 AI Bridge 与桌面 AI 助手语音。默认完整功能入口以隐藏托盘宿主运行，不保留常驻 CMD 窗口。它**不在 `wallpaper/` 内**，纯壁纸端没有伴侣时仍完整可用（音频频谱 + 媒体信息 + 明确标注的模拟流）。上架创意工坊时不要把它打进壁纸文件夹。

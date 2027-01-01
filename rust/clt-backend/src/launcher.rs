@@ -511,14 +511,37 @@ fn clear_clt_port(port: u16, role: &str) -> Result<()> {
     Ok(())
 }
 
+fn is_project_root(candidate: &Path) -> bool {
+    candidate.join("ai").join("admin.html").is_file() && candidate.join("ai").join("admin.js").is_file()
+}
+
+fn read_project_hint(path: &Path) -> Option<PathBuf> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(trimmed))
+    }
+}
+
 fn find_project_root() -> Result<PathBuf> {
     let mut candidates = Vec::new();
+    if let Some(override_root) = std::env::var_os("CLT_PROJECT_ROOT") {
+        if !override_root.is_empty() {
+            candidates.push(PathBuf::from(override_root));
+        }
+    }
     if let Ok(current) = std::env::current_dir() {
         candidates.push(current);
     }
     if let Ok(executable) = std::env::current_exe() {
         if let Some(parent) = executable.parent() {
-            let mut cursor = Some(parent);
+            candidates.push(parent.to_path_buf());
+            if let Some(from_hint) = read_project_hint(&parent.join("project-root.txt")) {
+                candidates.push(from_hint);
+            }
+            let mut cursor = parent.parent();
             for _ in 0..5 {
                 let Some(directory) = cursor else { break };
                 candidates.push(directory.to_path_buf());
@@ -526,12 +549,23 @@ fn find_project_root() -> Result<PathBuf> {
             }
         }
     }
+    // The installer stores a global hint for the user-local executable so it
+    // can be launched from Explorer/Start Menu without a shell wrapper. It is
+    // validated below just like every other candidate.
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        let hint = PathBuf::from(local).join("CLT-ORBITAL").join("project-root.txt");
+        if let Some(from_hint) = read_project_hint(&hint) {
+            candidates.push(from_hint);
+        }
+    }
     for candidate in candidates {
-        if candidate.join("ai").join("admin.html").is_file() && candidate.join("ai").join("admin.js").is_file() {
+        if is_project_root(&candidate) {
             return Ok(candidate);
         }
     }
-    bail!("Could not locate ai/admin.html. Keep clt-backend.exe inside the CLT // ORBITAL project folder.")
+    bail!(
+        "Could not locate ai/admin.html. Start CLT // ORBITAL from its project folder, or run `npm run rust:install` again to refresh project-root.txt."
+    )
 }
 
 fn rotate_logs(stdout: &Path, stderr: &Path) -> Result<()> {
@@ -1876,6 +1910,28 @@ mod tests {
         assert!(!PathBuf::from(format!("{}.6", out.display())).exists());
         assert_eq!(std::fs::read_to_string(format!("{}.1", err.display())).unwrap(), "err-new");
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn project_root_hint_is_trimmed_and_requires_admin_assets() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join(format!("clt-hint-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&base).unwrap();
+        let hint_path = base.join("project-root.txt");
+        std::fs::write(&hint_path, format!("  {}\r\n", base.display())).unwrap();
+        assert_eq!(read_project_hint(&hint_path), Some(base.clone()));
+        std::fs::write(&hint_path, " \r\n\t").unwrap();
+        assert!(read_project_hint(&hint_path).is_none());
+        assert!(read_project_hint(&base.join("missing.txt")).is_none());
+        assert!(!is_project_root(&base));
+        let project = base.join("project");
+        std::fs::create_dir_all(project.join("ai")).unwrap();
+        std::fs::write(project.join("ai").join("admin.html"), "<html>").unwrap();
+        assert!(!is_project_root(&project));
+        std::fs::write(project.join("ai").join("admin.js"), "//").unwrap();
+        assert!(is_project_root(&project));
+        let _ = std::fs::remove_dir_all(base);
     }
 
     #[test]

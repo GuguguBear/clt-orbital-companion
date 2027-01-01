@@ -8,6 +8,8 @@
 
 > **v2.5.0 单进程/单托盘更新：** 默认 Rust 伴侣只在唯一的 `clt-backend.exe` 进程内运行 AI Bridge 与桌面语音（服务线程内的 Tokio runtime）；任务管理器只有一个进程，`重启服务` 保持 PID 不变。AI 语音使用 `start_embedded()`：不再注册第二枚 AI 语音托盘图标，也没有 `Talk to AI`/`Quit CLT assistant voice` 菜单；`Ctrl+Alt+Space`、HUD 的 AI OFF/ON 按钮和 AI 控制台的语音设置/试听仍然可用。下文 §1 和语音 helper 章节中有关 Node 进程、PowerShell helper 与托盘语音菜单的具体描述属于 legacy 回退；默认 Rust AI 控制台、API、密钥、模型与隐私边界不变。单进程架构见 [12](12-companion-ui.md)。
 
+> **v2.6.0 入口更新：** 正式入口改为**直接双击独立 GUI exe / 桌面 `CLT ORBITAL` 快捷方式**（无参数即完整 Companion；`03` 仅兼容）。双击启动后 `--ai-bridge --assistant` 由完整功能入口自动启用，AI Bridge 仍只监听 `127.0.0.1:17891` 并需要共享 token；发布版是 Windows GUI 子系统，但 `--version`/`--help`/`--once` 与手动服务模式仍可在终端/管道中使用。安装器写入 `project-root.txt` 并创建快捷方式，AI 配置/缓存位置（`%APPDATA%\CLT-ORBITAL\`）与 24 家厂商、协议、密钥与隐私边界均不变。启动入口细节见 [12](12-companion-ui.md)。
+
 > 面向：想通过桌面 HUD 使用多个 AI 厂商、同时不希望把 API Key、遥测或通知正文交给壁纸页面或创意工坊内容的用户与开发者。
 >
 > 对应代码：[`ai/`](../ai/)（[providers.mjs](../ai/providers.mjs)、[bridge.mjs](../ai/bridge.mjs)、[assistant.mjs](../ai/assistant.mjs)、[assistantVoice.mjs](../ai/assistantVoice.mjs)、[assistant-voice.ps1](../ai/assistant-voice.ps1)、[vendored msedge-tts](../ai/vendor/msedge-tts/)、[standalone.mjs](../ai/standalone.mjs)、[admin.html](../ai/admin.html)、[admin.css](../ai/admin.css)、[admin.js](../ai/admin.js)）；壁纸侧：[`src/runtime/aiClient.ts`](../src/runtime/aiClient.ts)、[`src/runtime/HudEngine.ts`](../src/runtime/HudEngine.ts)、[`src/runtime/components/TopBar.tsx`](../src/runtime/components/TopBar.tsx)、[`src/runtime/components/HudStage.tsx`](../src/runtime/components/HudStage.tsx)、[`src/renderer/HudRenderer.ts`](../src/renderer/HudRenderer.ts)、[`src/renderer/neural.ts`](../src/renderer/neural.ts)。

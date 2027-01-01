@@ -1,6 +1,6 @@
 {
   "name": "clt-orbital-hud",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "private": true,
   "type": "module",
   "description": "CLT // ORBITAL — a Wallpaper Engine web wallpaper with a silver sci-fi ring HUD and original SHIPBOARD shipboard themes, optional local companion telemetry, a local multi-vendor AI Bridge, and an offline Preset Studio.",

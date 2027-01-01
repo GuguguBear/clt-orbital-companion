@@ -1,11 +1,53 @@
 # 07 · 验证报告
 
-日期：2027-01-01（Asia/Shanghai；v2.5.0 最终运行与机器可读结果为 UTC 2027-01-01T04:43Z，v2.4.0 历史记录为 03:14Z，v2.3.0 历史记录为 02:32Z，v2.2.0 历史记录为 2026-12-31T13:52Z，v2.1.0 历史记录为 13:07Z，v2.0.0 历史记录为 12:2xZ，v1.11.0 历史记录为 10:xxZ）
+日期：2027-01-01（Asia/Shanghai；v2.6.0 最终运行与机器可读结果为 UTC 2027-01-01T05:13Z，v2.5.0 历史记录为 04:43Z，v2.4.0 历史记录为 03:14Z，v2.3.0 历史记录为 02:32Z，v2.2.0 历史记录为 2026-12-31T13:52Z，v2.1.0 历史记录为 13:07Z，v2.0.0 历史记录为 12:2xZ，v1.11.0 历史记录为 10:xxZ）
 环境：Windows 11 Pro 10.0.26300 · Node v26.15.1 · npm 11.21.3 · Chromium（Playwright 缓存 1228，headless）· 2560×1440、1920×1080、3440×1440、1080×1920、1280×720 视口；Studio 额外检查 1366×768、1200×800；AI 控制台自动化视口为 1440×960，另用同一 Chromium 探针检查 1180、1080、760、390 宽度的三栏/两栏/单列布局。
 
-> **最新版本为 v2.5.0：** 默认 Rust 桌面伴侣改为**真正的单进程、单托盘图标体验**：同一个 `clt-backend.exe` 中运行 Win32 消息循环/Companion Center 主线程与本地 WebSocket、AI Bridge、遥测、通知、事件日志和语音服务线程；默认路径不再创建第二个同名进程，`重启服务` 使用取消令牌关闭并回收旧服务线程/运行时后在同一 PID 内重建并重新绑定端口。AI 语音不再注册独立的第二枚托盘图标，`Ctrl+Alt+Space`、HUD 的 AI OFF/ON 按钮与 AI 控制台语音设置继续可用。本版不改变 WE 属性、HUD、AI 密钥/Provider/模型、协议或采集权限边界。下面的「v2.5.0 验证结果」是最新结果；v2.4.0 的双进程 Companion Center、v2.3.0 主题、v2.2.0 网络观测站及更早记录保留为历史基线。界面与限制见 [12](12-companion-ui.md)，迁移说明见 [09](09-rust-backend-migration.md)。
+> **最新版本为 v2.6.0：** 正式入口改为**独立 Windows GUI 可执行文件**：release 构建使用 `windows_subsystem = "windows"`（PE subsystem 2），直接双击 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe` 或桌面 **`CLT ORBITAL`** 快捷方式（无参数）即请求 UAC、显示 Companion Center、注册唯一一枚品牌托盘图标并启动同进程本地服务；`03` 仅保留兼容。安装器写入 exe 同目录与 `%LOCALAPPDATA%\CLT-ORBITAL\project-root.txt` 并创建桌面快捷方式；`--version`/`--help`/`--once` 通过管道/重定向或父控制台继续可用。v2.5.0 的单进程/单托盘与同 PID 重启服务、v2.4.0 的界面/图标与更早能力保持不变；本版不改变 WE 属性、HUD、AI 数据面或采集权限边界。下面的「v2.6.0 验证结果」是最新结果；v2.5.0 及更早记录保留为历史基线。入口与限制见 [12](12-companion-ui.md)，迁移说明见 [09](09-rust-backend-migration.md)。
 
-## v2.5.0 验证结果（最新）
+## v2.6.0 验证结果（最新）
+
+最终完整验收命令：
+
+```powershell
+npm run verify
+```
+
+`npm run verify` 在 **2027-01-01** 一次完整运行、退出码 **0**；等价链为 `build → test:unit → test:ai → test:e2e → test:e2e:ai → rust:verify`，其中 `rust:verify = rust:check → rust:test → rust:build → rust:install → rust:e2e`。完整日志：[`verify-v2.6.0.log`](../tests/e2e/artifacts/verify-v2.6.0.log)（**75,702 bytes**）。
+
+| 验证项 | 结果 | 本机实测 |
+|---|---|---|
+| Node/legacy 单元测试 `test:unit` | **96/96 通过** | README/docs 本地链接、截图目标与版本单一来源守卫全部通过 |
+| Node/legacy AI 测试 `test:ai` | **37/37 通过** | v2.6.0 入口改动不改变 AI 数据面 |
+| Node/legacy 主 E2E `test:e2e` | **21/21 通过** | 05:07:45–05:10:12 UTC；退出码 0（日志 L237） |
+| Node/legacy AI E2E `test:e2e:ai` | **2/2 通过** | 05:10:30–05:10:44 UTC（日志 L247） |
+| Rust 单元/集成测试 `rust:test` | **单元 139 通过 / 0 失败 / 15 ignored；wire 1 + native 3 通过** | 新增启动模式/CLI 分流 3 项与项目根 hint 校验 1 项；日志 L427/L434/L443 |
+| Rust 发布构建/安装 `rust:build` / `rust:install` | **通过** | 安装 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`，**6,569,984 bytes**，`--version` 报告 **`clt-backend 2.6.0`**；创建 `C:\Users\chuts\Desktop\CLT ORBITAL.lnk` 并打印无需 cmd/VBS（L454–L458） |
+| **Rust 浏览器 E2E `rust:e2e`** | **AI/HUD 2/2；WE/Studio 21/21** | 已安装的 v2.6.0 release：AI 05:11:13–05:11:17 UTC（L471）；主 E2E 05:11:18–05:13:34 UTC（L500），含 Companion daemon、Realtime 64 live、Network observatory、Shipboard themes 全部通过 |
+| 全链 `npm run verify` | **退出码 0** | Node/legacy 与已安装 Rust release 全绿 |
+
+机器可读结果（最终写入 Rust 运行结果）：
+
+- [`docs/e2e-results.json`](e2e-results.json)：根记录时间 `2027-01-01T05:13:35.202Z`，Rust 主 E2E 21 步全部 `ok:true`。
+- [`docs/ai-e2e-results.json`](ai-e2e-results.json)：根记录时间 `2027-01-01T05:11:17.988Z`，Rust AI/HUD 2 步全部 `ok:true`。
+- Node/legacy 的 21/21 与 2/2 保留在 `verify-v2.6.0.log` 的 **L237 / L247**；Rust 主 E2E 21/21 在 **L500**，Rust AI E2E 2/2 在 **L471**。
+
+最终 verify 之后只更新了文档、截图与验证措辞，并再次运行 `npm run test:unit`（**96/96 通过**，含 README/docs 本地链接与截图目标守卫）和 `npx tsc --noEmit`（退出码 0）；复核日志：[`unit-v2.6.0-final.log`](../tests/e2e/artifacts/unit-v2.6.0-final.log)。
+
+### v2.6.0 验证细节
+
+- **独立 GUI 入口（本机 Medium Integrity GUI 实测，16 项检查全部通过）**：把 debug 副本放在未标记临时目录，**不传任何参数**启动，cwd 为临时目录、`LOCALAPPDATA` 指向没有全局 hint 的临时目录，仅 exe 同目录的 `project-root.txt` 指向项目根，在 27990/27991 端口、独立互斥量与测试日志目录下验证：Companion Center 自动出现（进程 PID 41228，窗口类 `CltCompanionCenter`），隐藏的 `CltCompanionTrayHost` 存在；`127.0.0.1:27990` 与 `127.0.0.1:27991` 都由这同一个 PID 监听，`Win32_Process` 只有 1 个 `clt-backend.exe`；`GET /api/assistant` 返回 `voiceReady=true`、`hotkeyRegistered=true`；窗口五个按钮标签正确，`WM_CLOSE` 后窗口隐藏而进程/端口保留，向宿主发送托盘左键消息后窗口重新显示；点击“重启服务”在约 **226 ms** 内返回，PID 不变、进程数为 1、两个端口重新由同一 PID 监听、AI 控制台按钮恢复可用；用测试线程抢占 27990 后点击“重启服务”，界面进入 `OFFLINE`、`打开 AI 控制台` 按钮禁用、27990 由测试进程持有，并保存离线截图；释放端口后再次点击重启，服务恢复、按钮重新可用；点击“退出伴侣”后进程以退出码 0 结束、端口监听清零、`clt-backend.exe` 数量为 0。离线截图与恢复截图来自真实 Win32 窗口 `PrintWindow`。正式 release 的 UAC 同意框与 Explorer 真实双击体验仍需人工确认（见下方范围说明）。
+- **Release GUI 子系统与 CLI 兼容（本机实测）**：`rust/target/release/clt-backend.exe`（以及安装后副本）PE subsystem = **2 (GUI)**；debug 副本仍为 **3 (console)**。release 临时副本用 Node `spawnSync` 管道验证：`--version` 退出码 0、stdout 为 `clt-backend 2.6.0`、stderr 为空；`--help` 退出码 0，包含 “Run without arguments (or with --tray) to open the CLT // ORBITAL Companion tray + Companion Center.”；`--once` 退出码 0、stdout 是合法 JSON（`source=live`、含 CPU 负载读数）、stderr 为空。`FileVersionInfo` 的 FileVersion/ProductVersion 为 **2.6.0**，ProductName `CLT // ORBITAL Companion`，FileDescription `CLT // ORBITAL — Local Companion`；`ExtractIconEx` 找到 **1 枚图标**。另实测：PowerShell 的 `& exe --version | Out-String` 与 `Start-Process -Wait -RedirectStandardOutput` 都能等待并得到版本；直接 `$(& exe --version)` 命令替换因 PowerShell 不等待 GUI 程序而为空，这是 shell 行为，已写入 [12 §3.1](12-companion-ui.md) 与 [rust/README.md](../rust/README.md)。直接附着真实父控制台的场景以代码路径与分流单测覆盖为主；管道/重定向路径已端到端验证。
+- **安装器 hint、快捷方式与已安装版本**：`npm run rust:install` 退出码 0，安装后大小 **6,569,984 bytes**、SHA-256 `ce9b86c5b70f9b2fbf0d690358e28052c78b867dfe4cbb6b8099a2d3d6cf13e5`；`%LOCALAPPDATA%\CLT-ORBITAL\bin\project-root.txt` 与 `%LOCALAPPDATA%\CLT-ORBITAL\project-root.txt` 均为 **39 bytes UTF-8**，内容为项目根绝对路径加 CRLF，Node 读取并 `trim()` 后能在项目根找到 `ai/admin.html`；安装版 `icacls` 未发现 Low Mandatory Level。桌面快捷方式路径 `C:\Users\chuts\Desktop\CLT ORBITAL.lnk`（2,193 bytes，WScript.Shell 读取）：TargetPath = `C:\Users\chuts\AppData\Local\CLT-ORBITAL\bin\clt-backend.exe`、WorkingDirectory = `D:\Projects\CLT 全科幻动态桌面`、IconLocation = 已安装 exe,0、Description = `CLT // ORBITAL Companion`。`CLT_SKIP_SHORTCUT=1` 与 `CLT_SHORTCUT_DIR` 已实现但本次未单独动态测试。
+- **新增 Rust 单测 4 项**：`main::tests::no_arguments_opens_the_tray_companion`、`main::tests::only_no_arguments_or_exact_tray_skips_console_attach`、`main::tests::diagnostic_flags_still_parse_as_cli_mode`、`launcher::tests::project_root_hint_is_trimmed_and_requires_admin_assets`；覆盖无参数 → `--tray`、仅无参数/精确 `--tray` 跳过控制台附着、CLI 诊断参数仍解析为服务/once 模式，以及 hint 的 `trim`、空文件/缺失文件、项目根必须同时存在 `ai/admin.html` 与 `ai/admin.js`。安装器和窗口路径（包括 `CLT_PROJECT_ROOT`、exe 祖先与用户级 hint）由本机 GUI 测试与安装检查覆盖。
+- **保留能力基线**：v2.5.0 的单进程、单托盘、同 PID 重启服务、`1001 companion restarting`、语音 `start_embedded()` 与无独立语音托盘、AI/HUD 数据面在 v2.6.0 的 `rust:e2e` 与 GUI 验证中保持通过；本轮未改动 `service.rs`、`server.rs` 或语音模块，相关 v2.5.0 记录保留在下方历史小节。
+- **环境相关发现（非产品缺陷）**：本机项目目录带 `Low Mandatory Level (OI)(CI)(NW)`；直接由工作区启动 EXE 会继承 Low Integrity，`Shell_NotifyIcon` 返回 `ERROR_ACCESS_DENIED (5)`，安装脚本复制到未标记的 `%LOCALAPPDATA%\CLT-ORBITAL\bin` 后正常。GUI 生命周期测试因此使用未标记临时目录的 Medium Integrity debug 副本，并通过 debug-only 的跳过 UAC 钩子与零参数路径运行；release 用管道方式验证 CLI 元数据，不能在本自动化中批准 UAC，因此 release 的真实 UAC 同意、管理员令牌下自动打开窗口与 Explorer 双击/真实桌面托盘点击仍需按 [09 §7](09-rust-backend-migration.md#7-仍需人工或环境相关确认的项目) 人工确认。
+- **截图**：**57 张归档截图**：53 张从本轮最终 Rust E2E 产物复制（HUD/Studio/AI 控制台/网络观测站/三舰系等均来自 v2.6.0 构建），`architecture-gallery.png`（2008×1024，4/4/3 居中排版）与 `neural-core-closeup.png`（1100×1100 中心裁切）由本轮原图重新合成，另外 2 张为 Companion Center 的 v2.6.0 原生窗口实拍（在线 `companion-center.png` 37,667 bytes、离线 `companion-center-offline.png` 36,566 bytes，均为 736×575）；抽查的 5 个映射文件与 E2E 产物字节完全一致。
+- **本机 WE 同步（v2.6.0）**：本版不新增 WE 属性、下拉选项或 token，**未改写 WE `project.json`**（前后均 147,877 bytes、修改时间保持 `2027-01-01 10:32:37`；仍 80 properties（含 `schemecolor`）、113 token、14 语言、9 theme options、2 skin options、workshopid 3865674915、preview 保留，默认 `silver + orbital`）。只把本轮构建的 `wallpaper/index.html` 与 `assets/` 复制到本机 WE 项目，**13/13 SHA-256 一致**；`app.js` 676,269 B 含 `2.6.0`，`app.css` 132,999 B 含 `data-skin=shipboard`。未重启 Wallpaper Engine。
+
+## v2.5.0 验证结果（历史基线）
+
+> 本小节保留 v2.5.0 的单进程/单托盘与同 PID 重启验证记录。v2.6.0 未改变 `service.rs`/`server.rs`/语音模块，但正式入口已改为**不经过 03 的独立 GUI exe/桌面快捷方式**，安装包大小、GUI 入口与 CLI 行为以上方 v2.6.0 小节为准。
 
 最终完整验收命令：
 
@@ -50,7 +92,7 @@ npm run verify
 
 ## v2.4.0 验证结果（历史基线）
 
-> v2.4.0 的双进程宿主验证记录如下；其 `重启更换 PID`、两个进程与第二枚 AI 语音托盘图标的行为已在 v2.5.0 中改变，当前版本请以本节上方的 v2.5.0 结果为准。
+> v2.4.0 的双进程宿主验证记录如下；其 `重启更换 PID`、两个进程与第二枚 AI 语音托盘图标的行为已在 v2.5.0 中改变，当前版本请以本报告顶部的 v2.6.0 结果为准。
 
 最终完整验收命令：
 
@@ -390,7 +432,7 @@ npm run verify        # = build → test:unit → test:ai → test:e2e → test:
 ## 未自动化 / 需人工确认的项
 
 1. 在真实 Wallpaper Engine 编辑器中导入/合并 `project.json`、保存项目与音频标记、应用到桌面（步骤见 [03 §2.2、§9](03-wallpaper-engine-integration.md)）。
-2. **AMD Ryzen CPU 温度**：E2E 以普通权限运行，无法批准 UAC，也无法自动化读取管理员模式下的真实传感器值。请从旧 `CLT Companion` 托盘菜单退出，双击 `03-启动完整功能伴侣.cmd`（或 `.vbs`）并在 UAC 允许后确认左侧「温度」/核心 `THERMAL //` 出现真实摄氏度；03 的托盘宿主会同时启用通知、本地事件、媒体控制、进程控制与网络诊断。若仍为 `--`，按 [04 §7](04-companion-daemon.md#7-故障排查) 排查。GPU 温度与 CPU 频率仍为 `--`。
+2. **AMD Ryzen CPU 温度**：E2E 以普通权限运行，无法批准 UAC，也无法自动化读取管理员模式下的真实传感器值。请从旧 `CLT Companion` 托盘菜单退出，直接双击桌面 `CLT ORBITAL` 快捷方式或已安装的 `clt-backend.exe`（兼容的 `03-启动完整功能伴侣.cmd` / `.vbs` 亦可）并在 UAC 允许后确认左侧「温度」/核心 `THERMAL //` 出现真实摄氏度；完整功能入口会同时启用通知、本地事件、媒体控制、进程控制与网络诊断。若仍为 `--`，按 [04 §7](04-companion-daemon.md#7-故障排查) 排查。GPU 温度与 CPU 频率仍为 `--`。
 3. **媒体控制真实按键**：E2E 只验证到“壁纸按钮 → WebSocket → 伴侣 dry-run 日志”，没有实际注入媒体/音量键，以免影响测试机当前播放和音量。请在真实桌面连接本地伴侣后手动确认上一首、播放/暂停、下一首、音量−、静音、音量+；自动化的 helper 白名单/dry-run 单测已通过。
 4. 真实 WE 音频监听在桌面层的表现（编辑器预览始终有音频数据；桌面层需 `supportsaudioprocessing:true` 且开启 Audio recording）。
 5. 真实媒体播放器集成（依赖系统媒体叠加与 WE Media integration support 设置）。
@@ -399,13 +441,13 @@ npm run verify        # = build → test:unit → test:ai → test:e2e → test:
 8. 可选伴侣在目标机器上的实际 CPU 占用随硬件/Windows 版本而异；建议用 3000–5000 ms 周期或 `--latency-host none` 以降低开销。管理员模式还会增加每 4 拍一次的 AMD SDK CLI 调用。
 9. 演示平滑效果的真实桌面视觉验收：E2E 已在 Chromium 中验证逐帧更新与像素变化，但不同 WE 纹理分辨率、刷新率与 `performance_tier`/`motion_level` 组合下的最终观感仍需在目标机确认；采样周期（如伴侣 2 秒）决定真实数据更新率，平滑只负责展示间过渡，不产生未来数据。
 10. Windows 通知桥的真实系统验证已在本机用**合成 Toast** 完成；不同第三方应用的通知模板（多 binding、仅图片、进展条、原地更新等）可能表现不同，启用 `--notifications` 后请用你常用的应用在实际桌面再确认。若目标 Windows 环境返回 `Denied`/`Unspecified`，通知将保持模拟；这不影响其他功能。
-11. 进程结束的真实桌面验收：E2E 与单测只使用 dry-run；本轮仅对测试自建的一次性进程做过真实 `Stop-Process` 冒烟。请用 `03-启动完整功能伴侣.cmd` 启动伴侣，从 `CLT Companion` 托盘菜单 `Copy Shared Token` 复制并填入 WE 侧栏 `companion_token`，先对一个**可丢弃的测试进程**确认二次确认、成功弹窗/关闭与失败原因显示；03 以管理员权限运行，可结束的非保护进程范围更大，请务必确认目标并避免用未保存工作的应用验证，也不要公开 token 或 `.clt-process-token`。
+11. 进程结束的真实桌面验收：E2E 与单测只使用 dry-run；本轮仅对测试自建的一次性进程做过真实 `Stop-Process` 冒烟。请用完整功能入口（直接双击已安装的 exe/快捷方式，或兼容的 `03-启动完整功能伴侣.cmd`）启动伴侣，从 `CLT Companion` 托盘菜单 `Copy Shared Token` 复制并填入 WE 侧栏 `companion_token`，先对一个**可丢弃的测试进程**确认二次确认、成功弹窗/关闭与失败原因显示；完整功能伴侣以管理员权限运行，可结束的非保护进程范围更大，请务必确认目标并避免用未保存工作的应用验证，也不要公开 token 或 `.clt-process-token`。
 12. 网络诊断的真实桌面验收：E2E 使用 dry-run 合成结果；非 dry-run 的 helper/curl 协议链路已在本机通过真实网关 Ping、DNS、TCP 与 HTTP 请求验证，但「在真实 Wallpaper Engine 中点击五项探测按钮、观察结果卡片与弹窗滚动」仍需人工确认。默认公网探测目标为 `223.5.5.5` 与 `example.com`/`https://example.com/`，如你的网络策略禁止出站 ICMP/DNS/HTTP，请预期相应项返回 `timeout`/`dns-failed`/`connect-failed`/`http-failed`，或改用 `--probe-host`/`--probe-dns`/`--probe-url`。请把 `.clt-process-token` 视为本机凭据，不要截图或公开。
 13. 神经光丝的真实桌面观感：E2E 在 Chromium 中验证了自发信号、事件双脉冲、`notify → im → core` 级联、核心反馈的门限/诊断，并保存了多回路并发画面；不同 WE 纹理分辨率、刷新率、主题（银白/霜蓝/余烬等）与自定义 `flowTarget` 下的亮度、色偏和主观节奏仍需按 [03 §9 第12步](03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤)人工确认。E2E 的 `neural-response.png` 使用合成测试事件，不代表真实通知内容。v1.5.0 的轴突终扣、核心刻度/珠点/卡尺弧与慢速陀螺环也应按 [03 §9 第12步](03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤)在真实 WE 的纹理分辨率与 DPI 下放大确认；几何诊断只保证连接与覆盖关系，最终观感仍以桌面实际缩放为准。
 14. 界面架构主题的真实桌面验收：E2E 已在 Chromium 中验证 11 套布局的结构、数值区域与无溢出（含 `fiber` 的纤维/珠链缓存、真实事件脉冲与抽屉因果追踪，详见第21项）；真实 Wallpaper Engine 的纹理分辨率/字体渲染差异、不同 DPI/刷新率下各主题的观感、鼠标悬停与 DND 在 `spine` 竖栏中的操作手感仍需按 [03 §9 第13步](03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤)人工确认。尤其请在编辑器预览中确认 `03 矩阵舱室`、`05 幕场影院`、`06 舱盖全息`、`08 双列机架`、`09 脊线终端` 的模块开关行为符合预期。
-15. AI Bridge 的真实厂商与浏览器语音：自动化只用本机 mock 厂商和临时 `CLT_AI_DATA_DIR`，未调用真实厂商 API、真实 API Key 或真实浏览器麦克风；不同厂商的模型目录、地区/额度、错误码和限流仍以你实际账户为准。请按 [03 §9 第14步](03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤)用测试 Key、无敏感内容的短问题在控制台验收；浏览器语音识别可能使用浏览器厂商的联网服务，麦克风权限/系统语音包需在真实浏览器和桌面确认。不要把真实 Key、聊天正文、`.clt-process-token` 或含这些内容的截图提交到仓库或创意工坊。`03` 通过托盘宿主以管理员权限运行 AI Bridge；若不希望 AI Bridge 继承管理员权限，请按 [08 §2.2](08-ai-bridge.md#22-手动启动部分功能) 手动只用普通权限启动所需能力。
+15. AI Bridge 的真实厂商与浏览器语音：自动化只用本机 mock 厂商和临时 `CLT_AI_DATA_DIR`，未调用真实厂商 API、真实 API Key 或真实浏览器麦克风；不同厂商的模型目录、地区/额度、错误码和限流仍以你实际账户为准。请按 [03 §9 第14步](03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤)用测试 Key、无敏感内容的短问题在控制台验收；浏览器语音识别可能使用浏览器厂商的联网服务，麦克风权限/系统语音包需在真实浏览器和桌面确认。不要把真实 Key、聊天正文、`.clt-process-token` 或含这些内容的截图提交到仓库或创意工坊。完整功能入口通过托盘宿主以管理员权限运行 AI Bridge；若不希望 AI Bridge 继承管理员权限，请按 [08 §2.2](08-ai-bridge.md#22-手动启动部分功能) 手动只用普通权限启动所需能力。
 16. **音乐神经律动的主观自然度与真实音乐同步**：自动化在 Chromium 中用确定性合成频谱与浏览器 shim 验证了频段空间响应、音头触发、一次中继、核心呼吸、静音消退、静态冻结与事件计数隔离，并保存了 `audio-neural.png`。但“像活的神经一样自然”带有主观审美，且不同音乐风格（强鼓点、纯人声、长音铺底、高频噪声）、系统音量、自动增益、`audio_reactivity` 1/2、WE 的音频回调时序与真实刷新率都会影响节奏密度/亮度。最终阈值与视觉强度应在真实 Wallpaper Engine 桌面播放你常听的音乐后按 [03 §9 第3步](03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤)确认；若需要更克制或更明显，可只调整 `updateAudio()` 的阈值/冷却与 `HudRenderer` 的 `audioReaction`/`audioCore` 权重，无需改动事件协议或语言包。
-17. **桌面 AI 助手的真实口述、神经朗读听感与系统集成（v1.7.0 起；v1.8.0 复验）**：自动化验证了真实 `msedge-tts` 到文件的合成、mock 播放、WPF 静音播放探针、录音器无语音短探针、`selftest`（1 个 zh-CN 识别器、2 个合成语音、1 个录音设备）、`hotkey` helper 的热键/托盘启动退出、控制台「语音设置」真实 UI 与持久化、HUD AI 入口（AI OFF）及 37 项 fake-voice/mock 转写与语音可靠性测试；**没有真实打开麦克风完成一句人声识别，也没有真实出声播放神经朗读**。请按 [03 §9 第15步](03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤)在真实桌面从旧 `CLT Companion` 托盘菜单退出后，用 03 启动器重启伴侣并验收：① 在「语音设置」点击“试听当前音色”，分别试听默认晓晓「温暖自然」与另外一两个神经音色（如云希、晓伊），切换回答语气确认语速/音高变化；断网或令合成失败，确认自动回退本机 Windows 朗读且有日志警告、自动回合冷却期内立即走本机、状态显示回退原因，手动试听仍可强制重试神经；切到「本机 Windows」确认完全离线朗读和试听；试听不应创建对话历史或改变 HUD 阶段。② 用默认本机识别口述一句无敏感内容的问题，确认只打开一次默认麦克风、识别一句后关闭、HUD 依次聆听→思考→回答→播报→完成、字幕与朗读一致；关闭「语音播报」后不发声，开启「只读桌面状态」后回答可引用白名单读数且不含主机名/IP/账户等敏感字段，再次热键可取消/打断，从 `CLT Companion` 托盘菜单退出后 helper/麦克风/朗读子进程全部退出。`Ctrl+Alt+Space` 可能被其他应用占用，可右键 AI 助手的托盘图标选 `Talk to AI` 或点击 HUD AI 按钮；不同 Windows 版本的语音包/麦克风隐私设置与远程桌面/锁屏会话的音频设备可用性不同，可先运行 `ai/assistant-voice.ps1 -Mode selftest`。不要把真实识别文本、音频、API Key、`.clt-process-token` 或含这些内容的截图提交到仓库或创意工坊。
+17. **桌面 AI 助手的真实口述、神经朗读听感与系统集成（v1.7.0 起；v1.8.0 复验）**：自动化验证了真实 `msedge-tts` 到文件的合成、mock 播放、WPF 静音播放探针、录音器无语音短探针、`selftest`（1 个 zh-CN 识别器、2 个合成语音、1 个录音设备）、`hotkey` helper 的热键/托盘启动退出、控制台「语音设置」真实 UI 与持久化、HUD AI 入口（AI OFF）及 37 项 fake-voice/mock 转写与语音可靠性测试；**没有真实打开麦克风完成一句人声识别，也没有真实出声播放神经朗读**。请按 [03 §9 第15步](03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤)在真实桌面从旧 `CLT Companion` 托盘菜单退出后，用新版完整功能入口（exe/快捷方式；03 兼容）重启伴侣并验收：① 在「语音设置」点击“试听当前音色”，分别试听默认晓晓「温暖自然」与另外一两个神经音色（如云希、晓伊），切换回答语气确认语速/音高变化；断网或令合成失败，确认自动回退本机 Windows 朗读且有日志警告、自动回合冷却期内立即走本机、状态显示回退原因，手动试听仍可强制重试神经；切到「本机 Windows」确认完全离线朗读和试听；试听不应创建对话历史或改变 HUD 阶段。② 用默认本机识别口述一句无敏感内容的问题，确认只打开一次默认麦克风、识别一句后关闭、HUD 依次聆听→思考→回答→播报→完成、字幕与朗读一致；关闭「语音播报」后不发声，开启「只读桌面状态」后回答可引用白名单读数且不含主机名/IP/账户等敏感字段，再次热键可取消/打断，从 `CLT Companion` 托盘菜单退出后 helper/麦克风/朗读子进程全部退出。`Ctrl+Alt+Space` 可能被其他应用占用，可右键 AI 助手的托盘图标选 `Talk to AI` 或点击 HUD AI 按钮；不同 Windows 版本的语音包/麦克风隐私设置与远程桌面/锁屏会话的音频设备可用性不同，可先运行 `ai/assistant-voice.ps1 -Mode selftest`。不要把真实识别文本、音频、API Key、`.clt-process-token` 或含这些内容的截图提交到仓库或创意工坊。
 18. **OpenAI 兼容云端语音识别的真实厂商/模型可用性（v1.7.0 起；v1.8.0 复验；v1.11.0 明确与 DeepSeek 路径区分）**：自动化只用 mock 验证 `/audio/transcriptions` 的 multipart 请求、识别文本进入助手回合、预检、取消、非法/超大 WAV 拒绝、路径不可信与临时 WAV 清理；AI E2E 只配置设置/界面，不发起真实转写。真实使用前必须在「语音设置」选择「云端识别」和已配置 Key/Base URL 且支持 `/audio/transcriptions` 的 OpenAI 兼容厂商与模型（`sttProvider` 留空则固定为触发时解析出的当前厂商），并先用无敏感内容的中文短句手动试一次。若返回 401/403/404/405 或模型不存在，多表示凭据、Base URL 或该厂商/模型不支持转写（例如只提供文本对话的入口不能用同一模型转写），请换厂商（如 OpenAI、Groq、硅基流动等实际支持者）或模型；本版不内置现代本地语音识别模型，如果无法使用云端识别，可保留本机识别并安装对应 Windows 语音识别语言包。验收时确认：只有显式选「云端识别」才上传触发后的一句 WAV；成功后转写文本进入当前对话厂商、原始音频不进入聊天/壁纸/日志；成功、超时、失败或取消后系统临时目录不残留该 WAV；录音期间切换当前厂商或设置不应改变本次上传/朗读目标，下一回合才生效。DeepSeek 的自动语种/无模型字段路径另有第23项。
 19. **v1.8.0 启动器的依赖补装与旧 CLT AI Bridge 端口处理（人工验收）**：为不触发 UAC/重启你当前的伴侣，自动化只运行依赖检查单测、当前目录 `scripts/check-deps.mjs` 和 PowerShell 语法解析；03 启动器的真实交互仍需手动确认。验证：① 在测试副本（或临时改名一个直接依赖）模拟缺失/版本过期的 `node_modules`，运行 `03-启动完整功能伴侣.cmd`，应自动执行 `npm install` 并在完成后启动，而不是带着缺失的 `msedge-tts` 启动；离线且装包失败应有明确中文提示。② 保持正确版本占用 17891 的旧 CLT AI Bridge 运行，再运行 03：应提示旧 CLT AI Bridge 的 PID 并询问是否停止，拒绝时应退出且不修改它；停止后才启动新 AI Bridge。③ 让一个非 CLT 程序占用 17891：03 应报端口占用并退出，绝不停止该进程。若当前机器不需要重复启动，至少静态核对文件中“仅匹配 CLT AI 进程才提供停止选项”的逻辑，并记录未实测。
 20. **v1.9.0 托盘伴侣、日志轮转与真实本机事件（人工验收）**：自动化仅验证了脚本 ASCII/PowerShell 语法、菜单/入口/参数静态断言、合成阈值快照、`eventlog.ps1` 自检、测试模式事件链路，以及独立的 WinForms 托盘图标/Timer/剪贴板/互斥量小烟测；**没有真实批准 UAC、没有实际点击 03 托盘菜单的重启/退出、没有向真实事件日志写入事件并等待其展示、也没有制造真实 CPU/温度/内存/磁盘阈值**。请按 [03 §9 第16–17步](03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤) 验证：① 03/VBS 的真实 UAC、无常驻 CMD/PowerShell 窗口、托盘图标、菜单项、单实例、日志目录与轮转、`Restart Companion`/`Quit CLT Companion`、宿主异常退出后 Node 的 `--parent-pid` 看门狗；② 在愿意写入测试记录的测试机用管理员终端执行 `eventcreate /T ERROR /ID 900 /L APPLICATION /SO "CLT Manual Test" /D "CLT manual acceptance event"`，确认新 Application Error 在几秒内以 `Windows Event Log` 进入 security 桶、来源「宿主」、不重放旧记录、不读 Security 日志、不读聊天/邮件/剪贴板；③ 只有实际持续命中阈值时才验证 `CLT Monitor` 告警、释放后重新布防与冷却，勿为验收制造高温或占满磁盘；④ 确认 IM/邮件/日历/剪贴板仍为模拟且整体标记「混合」；⑤ 验证 `Copy Shared Token`、`Open AI Console`、`Open Logs Folder` 可用，且日志/截图不含 token。若发现托盘初始化或 UAC 问题，记录 Windows 版本、是否管理员与 `companion.err.log`（不要附 token/个人正文）再修复。当前环境未执行这一步，`npm run verify` 的全部通过不等价于该人工验收通过。

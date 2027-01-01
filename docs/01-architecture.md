@@ -6,6 +6,8 @@
 
 > **v2.5.0 更新：** 默认 03 的 Rust 伴侣改为**单进程、单托盘图标**：Win32 消息循环/Companion Center 主线程与本地 WebSocket、AI Bridge、遥测、通知、事件和语音线程都在同一个 `clt-backend.exe` 内，`重启服务` 保持同一 PID。AI 语音不再单独占用托盘图标，入口为 `Ctrl+Alt+Space` 或 HUD AI 按钮。本文较早提到“桌面 AI 助手托盘”“helper 子进程”的段落属于 legacy Node 回退或设计背景；当前进程/线程拓扑与边界见 [12](12-companion-ui.md)，迁移与测试见 [09](09-rust-backend-migration.md)。
 
+> **v2.6.0 更新：** 正式启动入口改为**独立 Windows GUI 可执行文件**：双击已安装的 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe` 或桌面 `CLT ORBITAL` 快捷方式（无参数）即请求 UAC 并打开 Companion Center、托盘与同进程本地服务；`03` 仅保留兼容。release 使用 GUI 子系统；终端 CLI 参数仍可附着父控制台/重定向管道。安装器的 `project-root.txt` 让 exe 在任意工作目录定位项目根。本文的 03 入口、WinForms 托盘与 Node/PowerShell helper 拓扑属于 v2.0–v2.4 历史或 legacy 回退；当前入口与单进程拓扑见 [12](12-companion-ui.md)，架构契约与数据面不变。
+
 > 目标形态：**Wallpaper Engine Web 壁纸（Windows / CEF 桌面壁纸层）**，纯前端静态资源离线运行；真实系统遥测由**可选本地 Companion Daemon** 通过 `ws://127.0.0.1` 提供；可选的 **AI Bridge** 以另一个回环 WebSocket 提供 AI 状态（厂商密钥只在 Bridge/本机配置中）；v1.6.0 起可选伴侣内的**桌面 AI 助手**提供托盘/全局热键与语音 helper，v1.7.0 增加 Edge 神经朗读音色、回答语气与可选的 OpenAI 兼容云端转写，呈现层仍是 HUD 字幕与顶栏按钮；v1.8.0 补上运行时依赖/端口自检、语音试听与回退诊断、单回合设置快照和临时文件校验；**v1.9.0** 将完整功能入口改为隐藏 WinForms 托盘宿主（不再保留常驻 CMD 窗口），并增加无需账号的真实遥测阈值告警与新到 Windows 事件日志源（共用现有 `security` 桶）；**v1.10.0** 新增默认不启用的 `11 纤维光场` 视觉主题：独立 CSS 布局/仪舱样式、页内门控的纤维束/珠链/径向脉冲绘制分支，以及抽屉中的真实信号因果追踪，原有 10 套布局保持经典路径；**v1.11.0** 为本地 AI Bridge/控制台的桌面语音识别新增 DeepSeek 官方 ASR（`/v1/tools/asr`），复用现有 DeepSeek Key、自动检测语种，保留默认本机识别与 OpenAI 兼容 Whisper 路径，不改变壁纸预设或 WE 属性。复杂预设编辑放在独立的 **Preset Studio**，不随壁纸打包。
 >
 > 纯壁纸端不假设任何原生桌面权限，不读取文件系统、不截屏、不监听键盘/剪贴板、不弹原生对话框。所有设置以 Wallpaper Engine `general.properties` 为准。
