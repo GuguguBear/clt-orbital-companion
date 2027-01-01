@@ -1,0 +1,252 @@
+/* ==========================================================================
+   Preset Studio — SHIPBOARD chrome (original design, v2.3.0)
+
+   The Studio's own interface can run the shipboard skin independently of the
+   HUD preset being authored. Scoped under .st-root[data-skin="shipboard"];
+   the classic silver chrome is untouched. No font-size declarations here:
+   every type rule comes from studio.css (or is custom-property driven).
+   ========================================================================== */
+
+.st-root[data-skin="shipboard"] {
+  background:
+    radial-gradient(ellipse 70% 78% at 74% 42%, rgba(var(--st-sb-instrument-rgb), 0.07), transparent 62%),
+    radial-gradient(ellipse 82% 82% at 16% 8%, rgba(var(--st-sb-identity-rgb), 0.17), transparent 56%),
+    var(--st-bg);
+}
+.st-root[data-skin="shipboard"] ::selection { background: rgba(var(--st-sb-identity-bright-rgb), 0.32); color: #fff; }
+.st-root[data-skin="shipboard"] ::-webkit-scrollbar-thumb { background: rgba(var(--st-sb-ink-rgb), 0.18); }
+.st-root[data-skin="shipboard"] ::-webkit-scrollbar-thumb:hover { background: rgba(var(--st-sb-instrument-rgb), 0.4); }
+
+/* Command rail ------------------------------------------------------- */
+.st-root[data-skin="shipboard"] .st-top {
+  border-bottom: 1px solid rgba(var(--st-sb-instrument-rgb), 0.3);
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.32) 0%, rgba(0, 0, 0, 0.25) 50%, transparent 80%),
+    linear-gradient(90deg, var(--st-sb-identity) 0%, rgba(var(--st-sb-identity-rgb), 0.62) 48%, rgba(var(--st-sb-identity-rgb), 0.12) 80%, transparent 100%),
+    linear-gradient(180deg, var(--st-sb-panel-2), var(--st-sb-panel));
+  box-shadow: inset 0 2px 0 var(--st-sb-identity-bright);
+}
+.st-root[data-skin="shipboard"] .st-top::after {
+  background: linear-gradient(90deg, var(--st-sb-instrument) 0, rgba(var(--st-sb-instrument-rgb), 0.3) 32%, rgba(var(--st-sb-identity-bright-rgb), 0.6) 58%, transparent 100%);
+  opacity: 0.9;
+}
+.st-root[data-skin="shipboard"] .st-logo { color: var(--st-sb-instrument); }
+.st-root[data-skin="shipboard"] .st-brand-name { letter-spacing: 0.17em; }
+.st-root[data-skin="shipboard"] .st-brand-name span { color: var(--st-sb-instrument); }
+.st-root[data-skin="shipboard"] .st-brand-sub { color: rgba(var(--st-sb-ink-rgb), 0.58); }
+.st-root[data-skin="shipboard"] .st-version { color: rgba(var(--st-sb-ink-rgb), 0.72); }
+.st-root[data-skin="shipboard"] .st-flow {
+  border-color: rgba(var(--st-sb-ink-rgb), 0.14);
+  background: rgba(var(--st-sb-bg-rgb), 0.42);
+  color: rgba(var(--st-sb-ink-rgb), 0.62);
+}
+.st-root[data-skin="shipboard"] .st-flow i { border-color: rgba(var(--st-sb-instrument-rgb), 0.42); color: var(--st-sb-instrument); }
+
+.st-root[data-skin="shipboard"] .st-theme-picker {
+  border-color: rgba(var(--st-sb-ink-rgb), 0.18);
+  background: rgba(var(--st-sb-bg-rgb), 0.52);
+  color: rgba(var(--st-sb-ink-rgb), 0.62);
+}
+.st-root[data-skin="shipboard"] .st-theme-picker select { color: var(--st-sb-ink); }
+.st-root[data-skin="shipboard"] .st-theme-picker select option { background: var(--st-sb-panel); color: var(--st-sb-ink); }
+.st-root[data-skin="shipboard"] .st-theme-picker:hover,
+.st-root[data-skin="shipboard"] .st-theme-picker:focus-within { border-color: rgba(var(--st-sb-instrument-rgb), 0.62); }
+
+.st-root[data-skin="shipboard"] .st-top-btn {
+  border-color: rgba(var(--st-sb-ink-rgb), 0.17);
+  background: rgba(var(--st-sb-ink-rgb), 0.028);
+  color: rgba(var(--st-sb-ink-rgb), 0.76);
+}
+.st-root[data-skin="shipboard"] .st-top-btn:hover {
+  border-color: rgba(var(--st-sb-instrument-rgb), 0.62);
+  background: rgba(var(--st-sb-instrument-rgb), 0.08);
+  color: var(--st-sb-ink);
+}
+.st-root[data-skin="shipboard"] .st-top-btn.is-accent {
+  border-color: var(--st-sb-identity-bright);
+  background: rgba(var(--st-sb-identity-bright-rgb), 0.16);
+  color: var(--st-sb-ink);
+  box-shadow: inset 0 -2px 0 rgba(var(--st-sb-identity-bright-rgb), 0.55);
+}
+
+/* Deck editor -------------------------------------------------------- */
+.st-root[data-skin="shipboard"] .st-editor {
+  border-right-color: rgba(var(--st-sb-ink-rgb), 0.11);
+  background: linear-gradient(180deg, var(--st-sb-panel), var(--st-sb-bg));
+}
+.st-root[data-skin="shipboard"] .st-tabs {
+  border-bottom-color: rgba(var(--st-sb-ink-rgb), 0.12);
+  background: rgba(var(--st-sb-bg-rgb), 0.55);
+}
+.st-root[data-skin="shipboard"] .st-tab {
+  border-right-color: rgba(var(--st-sb-ink-rgb), 0.08);
+  color: rgba(var(--st-sb-ink-rgb), 0.55);
+}
+.st-root[data-skin="shipboard"] .st-tab:hover { background: rgba(var(--st-sb-instrument-rgb), 0.06); color: var(--st-sb-ink); }
+.st-root[data-skin="shipboard"] .st-tab.is-active {
+  color: var(--st-sb-ink);
+  background: linear-gradient(180deg, rgba(var(--st-sb-identity-rgb), 0.52), rgba(var(--st-sb-identity-rgb), 0.14));
+  border-bottom-color: var(--st-sb-identity-bright);
+  box-shadow: inset 2px 0 0 var(--st-sb-identity-bright);
+}
+.st-root[data-skin="shipboard"] .st-tab.is-active .st-tab-text em { color: var(--st-sb-instrument); }
+.st-root[data-skin="shipboard"] .st-editor-status {
+  border-bottom-color: rgba(var(--st-sb-ink-rgb), 0.1);
+  background: rgba(var(--st-sb-bg-rgb), 0.52);
+  color: rgba(var(--st-sb-ink-rgb), 0.6);
+}
+.st-root[data-skin="shipboard"] .st-valid i { border-radius: 0; }
+.st-root[data-skin="shipboard"] .st-valid.is-ok { color: var(--st-sb-ok); }
+.st-root[data-skin="shipboard"] .st-valid.is-err { color: var(--st-sb-critical); }
+.st-root[data-skin="shipboard"] .st-status-meta { color: rgba(var(--st-sb-ink-rgb), 0.64); }
+.st-root[data-skin="shipboard"] .st-status-saved { color: rgba(var(--st-sb-ink-rgb), 0.42); }
+
+/* Section plates ----------------------------------------------------- */
+.st-root[data-skin="shipboard"] .st-section {
+  border-color: var(--st-sb-line);
+  background: linear-gradient(180deg, rgba(var(--st-sb-panel-2-rgb), 0.82), rgba(var(--st-sb-panel-rgb), 0.6) 42%, rgba(var(--st-sb-bg-rgb), 0.55));
+  box-shadow: inset 0 1px 0 rgba(var(--st-sb-ink-rgb), 0.045);
+}
+.st-root[data-skin="shipboard"] .st-section::before {
+  border-color: rgba(var(--st-sb-instrument-rgb), 0.72);
+  width: 0.62rem;
+  height: 0.62rem;
+}
+.st-root[data-skin="shipboard"] .st-sec-head {
+  border-bottom: 1px solid rgba(var(--st-sb-ink-rgb), 0.13);
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.28) 56%, transparent 100%),
+    linear-gradient(90deg, var(--st-sb-identity) 0%, rgba(var(--st-sb-identity-rgb), 0.66) 56%, rgba(var(--st-sb-identity-rgb), 0.14) 100%);
+  box-shadow: inset 2px 0 0 var(--st-sb-identity-bright);
+}
+.st-root[data-skin="shipboard"] .st-sec-titles h3 { color: var(--st-sb-ink); letter-spacing: 0.08em; }
+.st-root[data-skin="shipboard"] .st-sec-titles span { color: var(--st-sb-instrument); }
+.st-root[data-skin="shipboard"] .st-sec-right .sec-note { color: rgba(var(--st-sb-ink-rgb), 0.68); }
+.st-root[data-skin="shipboard"] .sec-help { color: rgba(var(--st-sb-ink-rgb), 0.58); }
+.st-root[data-skin="shipboard"] .sec-help code,
+.st-root[data-skin="shipboard"] .inline-note code,
+.st-root[data-skin="shipboard"] .insp-note code,
+.st-root[data-skin="shipboard"] .bridge-notes code,
+.st-root[data-skin="shipboard"] .check-list code,
+.st-root[data-skin="shipboard"] .pv-foot code,
+.st-root[data-skin="shipboard"] .bridge-card code {
+  color: var(--st-sb-instrument);
+  border-color: rgba(var(--st-sb-instrument-rgb), 0.28);
+  background: rgba(var(--st-sb-instrument-rgb), 0.08);
+}
+.st-root[data-skin="shipboard"] .inline-note {
+  border-color: rgba(var(--st-sb-ink-rgb), 0.12);
+  background: rgba(var(--st-sb-bg-rgb), 0.42);
+  color: rgba(var(--st-sb-ink-rgb), 0.62);
+}
+
+/* Cards, chips and controls ----------------------------------------- */
+.st-root[data-skin="shipboard"] .arch-card,
+.st-root[data-skin="shipboard"] .theme-card {
+  border-color: rgba(var(--st-sb-ink-rgb), 0.14);
+  background: rgba(var(--st-sb-ink-rgb), 0.025);
+  color: var(--st-sb-ink);
+}
+.st-root[data-skin="shipboard"] .arch-card:hover,
+.st-root[data-skin="shipboard"] .theme-card:hover { border-color: rgba(var(--st-sb-instrument-rgb), 0.58); background: rgba(var(--st-sb-instrument-rgb), 0.05); }
+.st-root[data-skin="shipboard"] .arch-card.is-active,
+.st-root[data-skin="shipboard"] .theme-card.is-active {
+  border-color: var(--st-sb-identity-bright);
+  background: rgba(var(--st-sb-identity-bright-rgb), 0.12);
+  box-shadow: inset 0 -2px 0 var(--st-sb-identity-bright), inset 0 0 0 1px rgba(var(--st-sb-identity-bright-rgb), 0.22);
+}
+.st-root[data-skin="shipboard"] .theme-swatches i { border-radius: 0; border-color: rgba(var(--st-sb-ink-rgb), 0.3); }
+.st-root[data-skin="shipboard"] .theme-check { color: var(--st-sb-identity-bright); }
+.st-root[data-skin="shipboard"] .arch-check { color: var(--st-sb-identity-bright); }
+.st-root[data-skin="shipboard"] .st-btn,
+.st-root[data-skin="shipboard"] .mini-btn {
+  border-color: rgba(var(--st-sb-ink-rgb), 0.2);
+  background: rgba(var(--st-sb-ink-rgb), 0.025);
+  color: var(--st-sb-ink);
+}
+.st-root[data-skin="shipboard"] .st-btn:hover:not(:disabled),
+.st-root[data-skin="shipboard"] .mini-btn:hover:not(:disabled) {
+  border-color: rgba(var(--st-sb-instrument-rgb), 0.64);
+  background: rgba(var(--st-sb-instrument-rgb), 0.08);
+}
+.st-root[data-skin="shipboard"] .st-btn.tone-accent {
+  border-color: var(--st-sb-identity-bright);
+  background: rgba(var(--st-sb-identity-bright-rgb), 0.16);
+  color: var(--st-sb-ink);
+}
+.st-root[data-skin="shipboard"] .st-btn.tone-ghost { border-color: rgba(var(--st-sb-ink-rgb), 0.14); color: rgba(var(--st-sb-ink-rgb), 0.72); }
+.st-root[data-skin="shipboard"] .st-btn.tone-danger { border-color: rgba(var(--st-sb-critical-rgb), 0.65); background: rgba(var(--st-sb-critical-rgb), 0.1); color: #ffd1c9; }
+.st-root[data-skin="shipboard"] .ctl-select select,
+.st-root[data-skin="shipboard"] .ctl-num,
+.st-root[data-skin="shipboard"] .num-wrap input,
+.st-root[data-skin="shipboard"] .ctl-text input,
+.st-root[data-skin="shipboard"] .chip-box,
+.st-root[data-skin="shipboard"] .rule-builder input,
+.st-root[data-skin="shipboard"] .rule-builder select,
+.st-root[data-skin="shipboard"] .rule-builder textarea {
+  border-color: rgba(var(--st-sb-ink-rgb), 0.18);
+  background: rgba(var(--st-sb-bg-rgb), 0.5);
+  color: var(--st-sb-ink);
+}
+.st-root[data-skin="shipboard"] .ctl-select select:focus,
+.st-root[data-skin="shipboard"] .ctl-num:focus,
+.st-root[data-skin="shipboard"] .ctl-text input:focus,
+.st-root[data-skin="shipboard"] .chip-box:focus-within { border-color: var(--st-sb-instrument); }
+.st-root[data-skin="shipboard"] .seg { border-color: rgba(var(--st-sb-ink-rgb), 0.16); }
+.st-root[data-skin="shipboard"] .seg button { color: rgba(var(--st-sb-ink-rgb), 0.62); }
+.st-root[data-skin="shipboard"] .seg button.is-active {
+  background: rgba(var(--st-sb-identity-bright-rgb), 0.16);
+  color: var(--st-sb-ink);
+  box-shadow: inset 0 -2px 0 var(--st-sb-identity-bright);
+}
+.st-root[data-skin="shipboard"] .ctl-toggle button[aria-pressed="true"] {
+  border-color: var(--st-sb-identity-bright);
+  background: rgba(var(--st-sb-identity-bright-rgb), 0.14);
+}
+
+/* Preview station ---------------------------------------------------- */
+.st-root[data-skin="shipboard"] .pv-pane {
+  border-color: rgba(var(--st-sb-instrument-rgb), 0.3);
+  background: linear-gradient(180deg, rgba(var(--st-sb-panel-2-rgb), 0.72), rgba(var(--st-sb-bg-rgb), 0.6));
+  box-shadow: inset 0 1px 0 rgba(var(--st-sb-ink-rgb), 0.05);
+}
+.st-root[data-skin="shipboard"] .pv-toolbar {
+  border-bottom-color: rgba(var(--st-sb-ink-rgb), 0.12);
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.18) 60%, transparent),
+    linear-gradient(90deg, rgba(var(--st-sb-identity-rgb), 0.82), rgba(var(--st-sb-identity-rgb), 0.24) 60%, transparent);
+  box-shadow: inset 2px 0 0 var(--st-sb-identity-bright);
+}
+.st-root[data-skin="shipboard"] .pv-kicker { border-color: rgba(var(--st-sb-instrument-rgb), 0.45); color: var(--st-sb-instrument); }
+.st-root[data-skin="shipboard"] .pv-title { color: var(--st-sb-ink); letter-spacing: 0.1em; }
+.st-root[data-skin="shipboard"] .pv-status { color: rgba(var(--st-sb-ink-rgb), 0.65); }
+.st-root[data-skin="shipboard"] .pv-status.is-ready { color: var(--st-sb-ok); }
+.st-root[data-skin="shipboard"] .pv-status.is-ready i { background: var(--st-sb-ok); border-radius: 0; box-shadow: 0 0 6px rgba(var(--st-sb-ok-rgb), 0.5); }
+.st-root[data-skin="shipboard"] .pv-res,
+.st-root[data-skin="shipboard"] .pv-reload { border-color: rgba(var(--st-sb-ink-rgb), 0.17); }
+.st-root[data-skin="shipboard"] .pv-res button { border-right-color: rgba(var(--st-sb-ink-rgb), 0.12); color: rgba(var(--st-sb-ink-rgb), 0.62); }
+.st-root[data-skin="shipboard"] .pv-res button.is-active { background: rgba(var(--st-sb-identity-bright-rgb), 0.16); color: var(--st-sb-ink); box-shadow: inset 0 -2px 0 var(--st-sb-identity-bright); }
+.st-root[data-skin="shipboard"] .pv-reload { color: rgba(var(--st-sb-ink-rgb), 0.7); background: rgba(var(--st-sb-bg-rgb), 0.4); }
+.st-root[data-skin="shipboard"] .pv-viewport {
+  background:
+    radial-gradient(ellipse 70% 70% at 50% 50%, rgba(var(--st-sb-instrument-rgb), 0.08), transparent 65%),
+    var(--st-sb-bg);
+}
+.st-root[data-skin="shipboard"] .pv-grid-bg {
+  opacity: 0.7;
+  background-image:
+    linear-gradient(rgba(var(--st-sb-instrument-rgb), 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--st-sb-instrument-rgb), 0.055) 1px, transparent 1px);
+}
+.st-root[data-skin="shipboard"] .pv-iframe { border-color: rgba(var(--st-sb-instrument-rgb), 0.42); background: var(--st-sb-bg); }
+.st-root[data-skin="shipboard"] .pv-foot {
+  border-top-color: rgba(var(--st-sb-ink-rgb), 0.11);
+  background: rgba(var(--st-sb-bg-rgb), 0.55);
+  color: rgba(var(--st-sb-ink-rgb), 0.55);
+}
+.st-root[data-skin="shipboard"] .st-toast {
+  border-color: var(--st-sb-identity-bright);
+  background: linear-gradient(180deg, var(--st-sb-panel-2), var(--st-sb-bg));
+  color: var(--st-sb-ink);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+}

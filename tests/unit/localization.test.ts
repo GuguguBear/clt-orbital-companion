@@ -192,7 +192,7 @@ test('WE localization covers all supported languages, keeps support links, and e
     if (spec.label) labelTokens.add(`user_${spec.key}`);
     spec.options?.forEach((_, index) => labelTokens.add(`user_${spec.key}_opt_${index}`));
   }
-  assert.equal(labelTokens.size, 107);
+  assert.equal(labelTokens.size, 113);
   for (const code of WE_LOCALE_CODES) {
     assert.deepEqual(Object.keys(loc[code]).sort(), [...labelTokens].sort(), `${code} has every WE label token`);
     for (const token of labelTokens) assert.ok(loc[code][token].trim(), `${code} ${token} is non-empty`);
@@ -204,9 +204,9 @@ test('WE localization covers all supported languages, keeps support links, and e
     assert.match(note, /\*\*/, `${code} keeps Markdown emphasis`);
     assert.equal(note.includes('{'), false);
   }
-  assert.equal(Object.keys(props).length, 78, 'general.properties includes the new support description');
-  assert.equal(WE_PROPERTY_SPECS.length, 78);
-  assert.equal(WE_PROPERTY_SPECS.filter((spec) => ['bool', 'color', 'slider', 'combo', 'textinput'].includes(spec.type)).length, 58, 'editable input count is unchanged');
+  assert.equal(Object.keys(props).length, 79, 'general.properties includes the SKINBOARD skin and support description');
+  assert.equal(WE_PROPERTY_SPECS.length, 79);
+  assert.equal(WE_PROPERTY_SPECS.filter((spec) => ['bool', 'color', 'slider', 'combo', 'textinput'].includes(spec.type)).length, 59, 'editable input count includes the new skin selector');
   assert.equal(WE_PROPERTY_SPECS.filter((spec) => spec.type === 'text').length, 6);
   assert.equal(props.support_note.type, 'text');
   assert.equal(props.support_note.alerttype, 'info');

@@ -15,6 +15,7 @@ export function configToWeSuggestions(config: HudConfig): Record<string, string 
   void zh;
   const out: Record<string, string | number | boolean> = {};
   out.theme = a.theme;
+  out.skin = a.skin;
   out.layout_theme = a.architecture;
   if (a.theme === 'custom') {
     out.primary_color = hexToWeColor(a.colors.primary);

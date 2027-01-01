@@ -3,6 +3,8 @@
 const TOKEN_KEY = 'clt.ai.token';
 const PREF_TTS = 'clt.ai.tts';
 const PREF_LANG = 'clt.ai.lang';
+const PREF_THEME = 'clt.ai.skin';
+const CONSOLE_THEMES = ['oxide', 'harbour', 'drift', 'orbital'];
 const MAX_MESSAGES = 24;
 const MAX_MESSAGE_CHARS = 12000;
 const MAX_TOTAL_CHARS = 60000;
@@ -113,7 +115,7 @@ function cacheElements() {
     'assistantVoiceState', 'assistantHint', 'assistantSpeechToggle', 'assistantContextToggle', 'assistantResetButton',
     'assistantSettingsToggle', 'assistantSettingsPanel', 'assistantVoiceSelect', 'assistantPersonaSelect',
     'assistantSttEngineSelect', 'assistantSttLanguageSelect', 'assistantSttLanguageLabel', 'assistantSttProviderSelect',
-    'assistantSttModelInput', 'assistantSttModelLabel', 'assistantSettingsNote', 'assistantVoiceTestButton', 'assistantSpeechStatus',
+    'assistantSttModelInput', 'assistantSttModelLabel', 'assistantSettingsNote', 'assistantVoiceTestButton', 'assistantSpeechStatus', 'aiThemeSelect',
   ]) els[name] = byId(name);
 }
 
@@ -1922,7 +1924,32 @@ function savePreferences() {
   } catch { /* ignore */ }
 }
 
+function loadConsoleTheme() {
+  try {
+    const saved = localStorage.getItem(PREF_THEME);
+    return CONSOLE_THEMES.includes(saved) ? saved : 'oxide';
+  } catch {
+    return 'oxide';
+  }
+}
+
+function applyConsoleTheme(value) {
+  const theme = CONSOLE_THEMES.includes(value) ? value : 'oxide';
+  const root = document.documentElement;
+  root.dataset.skin = theme === 'orbital' ? 'orbital' : 'shipboard';
+  root.dataset.variant = theme;
+  const select = els.aiThemeSelect || byId('aiThemeSelect');
+  if (select) select.value = theme;
+  try {
+    localStorage.setItem(PREF_THEME, theme);
+  } catch { /* localStorage can be disabled. */ }
+}
+
 function wireEvents() {
+  if (els.aiThemeSelect) {
+    els.aiThemeSelect.addEventListener('change', () => applyConsoleTheme(els.aiThemeSelect.value));
+  }
+
   els.tokenForm.addEventListener('submit', (event) => {
     event.preventDefault();
     void connectWithToken(els.tokenInput.value, { announce: true });
@@ -2137,6 +2164,7 @@ function wireEvents() {
 function init() {
   cacheElements();
   loadPreferences();
+  applyConsoleTheme(loadConsoleTheme());
   els.voiceLang.value = state.voiceLang;
   els.ttsToggle.checked = state.ttsEnabled;
   els.ttsToggle.disabled = !ttsSupported;

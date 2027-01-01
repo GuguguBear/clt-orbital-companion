@@ -1,6 +1,7 @@
 import { PALETTES, THEME_IDS } from '../../shared/defaults';
 import { ARCHITECTURES } from '../../shared/architecture';
-import type { ArchitectureId, HudConfig, Palette, ThemeId } from '../../shared/types';
+import { SHIPBOARD_THEMES, SHIP_THEME_IDS, isShipThemeId } from '../../shared/shipboard';
+import type { ArchitectureId, HudConfig, Palette, SkinId, ThemeId } from '../../shared/types';
 import { Section, Segmented, SliderField, ToggleField } from '../controls';
 
 const THEME_CARDS: Array<{ id: ThemeId; zh: string; en: string }> = [
@@ -9,7 +10,17 @@ const THEME_CARDS: Array<{ id: ThemeId; zh: string; en: string }> = [
   { id: 'gold', zh: '曜金', en: 'GOLD' },
   { id: 'ember', zh: '余烬', en: 'EMBER' },
   { id: 'violet', zh: '星紫', en: 'VIOLET' },
+  ...SHIP_THEME_IDS.map((id) => ({
+    id: id as ThemeId,
+    zh: SHIPBOARD_THEMES[id].zh,
+    en: `${SHIPBOARD_THEMES[id].code} // ${SHIPBOARD_THEMES[id].en}`,
+  })),
   { id: 'custom', zh: '自定义', en: 'CUSTOM' },
+];
+
+const SKIN_CARDS: Array<{ id: SkinId; zh: string; en: string; swatches: [string, string, string] }> = [
+  { id: 'orbital', zh: '经典银白', en: 'ORBITAL // CLASSIC', swatches: ['#edf1f5', '#9bcfeb', '#ff6b57'] },
+  { id: 'shipboard', zh: '舰载终端', en: 'SHIPBOARD // OPERATOR', swatches: ['#e8eff4', '#d65a63', '#77d3e1'] },
 ];
 
 const COLOR_FIELDS: Array<{ key: keyof Palette; label: string; en: string }> = [
@@ -37,9 +48,35 @@ export function AppearanceTab({ config, update }: { config: HudConfig; update: (
   const applyTheme = (id: ThemeId) => update((d) => {
     d.appearance.theme = id;
     if (id !== 'custom') d.appearance.colors = { ...PALETTES[id] };
+    if (isShipThemeId(id)) d.appearance.skin = 'shipboard';
   });
   return (
     <div class="tab-stack">
+      <Section title="界面皮肤" kicker="SURFACE SKIN / 2 FAMILIES" right={<span class="sec-note">与 WE 侧栏 `skin` 对应 · 与架构/配色正交</span>}>
+        <div class="theme-grid skin-grid">
+          {SKIN_CARDS.map((skin) => (
+            <button
+              type="button"
+              key={skin.id}
+              data-skin-choice={skin.id}
+              class={`theme-card skin-card ${a.skin === skin.id ? 'is-active' : ''}`}
+              onClick={() => update((d) => { d.appearance.skin = skin.id; })}
+              aria-pressed={a.skin === skin.id}
+            >
+              <span class="theme-swatches">
+                {skin.swatches.map((color) => <i style={{ background: color }} />)}
+              </span>
+              <span class="theme-name">{skin.zh}</span>
+              <span class="theme-en">{skin.en}</span>
+              {a.skin === skin.id ? <span class="theme-check">ACTIVE</span> : null}
+            </button>
+          ))}
+        </div>
+        <p class="sec-help">
+          ORBITAL 是原始银白圆环皮肤；SHIPBOARD 是原创舰载操作终端皮肤——切角仪表板、舰系色识别带、真实状态灯与高对比控制条。下方 OXIDE / HARBOUR / DRIFT 三张配色卡会自动切换到 SHIPBOARD；经典配色也可以与 SHIPBOARD 混用。所有状态色保持绿=正常、琥珀=注意/不确定、红=严重告警。
+        </p>
+      </Section>
+
       <Section title="界面架构主题" kicker={`ARCHITECTURE / ${ARCHITECTURES.length} LAYOUTS`} right={<span class="sec-note">与 WE 侧栏 `layout_theme` 对应 · 结构不只是配色</span>}>
         <div class="arch-grid">
           {ARCHITECTURES.map((arch) => (
@@ -65,10 +102,11 @@ export function AppearanceTab({ config, update }: { config: HudConfig; update: (
         </p>
       </Section>
 
-      <Section title="配色主题与色彩" kicker="COLOUR PALETTE" right={<span class="sec-note">与 WE 侧栏 `theme` + 自定义颜色属性对应</span>}>
+      <Section title="配色主题与色彩" kicker="COLOUR PALETTE / 3 SHIP SERIES" right={<span class="sec-note">与 WE 侧栏 `theme` + 自定义颜色属性对应</span>}>
         <div class="theme-grid">
           {THEME_CARDS.map((th) => {
             const palette = th.id === 'custom' ? a.colors : PALETTES[th.id];
+            const ship = isShipThemeId(th.id) ? SHIPBOARD_THEMES[th.id] : null;
             return (
               <button
                 type="button"
@@ -77,10 +115,21 @@ export function AppearanceTab({ config, update }: { config: HudConfig; update: (
                 onClick={() => applyTheme(th.id)}
                 aria-pressed={a.theme === th.id}
               >
-                <span class="theme-swatches">
-                  <i style={{ background: palette.primary }} />
-                  <i style={{ background: palette.accent }} />
-                  <i style={{ background: palette.alert }} />
+                <span class={`theme-swatches ${ship ? 'is-ship' : ''}`}>
+                  {ship ? (
+                    <>
+                      <i style={{ background: ship.tokens.identityBright }} />
+                      <i style={{ background: ship.tokens.instrument }} />
+                      <i style={{ background: ship.tokens.ok }} />
+                      <i style={{ background: ship.tokens.critical }} />
+                    </>
+                  ) : (
+                    <>
+                      <i style={{ background: palette.primary }} />
+                      <i style={{ background: palette.accent }} />
+                      <i style={{ background: palette.alert }} />
+                    </>
+                  )}
                 </span>
                 <span class="theme-name">{th.zh}</span>
                 <span class="theme-en">{th.en}</span>
@@ -120,6 +169,9 @@ export function AppearanceTab({ config, update }: { config: HudConfig; update: (
             </button>
           </div>
         )}
+        <p class="sec-help">
+          舰系配色：OXIDE 绛红舰系 / HARBOUR 冷蓝旗舰 / DRIFT 橙棕货船。点击任一舰系卡片会把皮肤切换为 SHIPBOARD；三套舰系的识别色只用于标题带、选中态与仪表，语义状态色保持一致。
+        </p>
       </Section>
 
       <Section title="字体与界面缩放" kicker="TYPOGRAPHY">

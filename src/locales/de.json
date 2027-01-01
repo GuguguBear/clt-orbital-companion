@@ -581,7 +581,7 @@
     "user_theme_opt_2": "Solargold",
     "user_theme_opt_3": "Glut",
     "user_theme_opt_4": "Sternenviolett",
-    "user_theme_opt_5": "Eigene Farben…",
+    "user_theme_opt_5": "OXIDE · Korvette",
     "user_layout_theme": "Layout-Architektur",
     "user_layout_theme_opt_0": "01 · ORBITALKERN",
     "user_layout_theme_opt_1": "02 · KOMMANDODECK",
@@ -680,7 +680,13 @@
     "user_companion_port": "Companion-Port auf 127.0.0.1 (1024–65535)",
     "user_companion_token": "Optionales gemeinsames Token",
     "user_simulation_fallback": "Simulierter Ersatz, wenn der Companion offline ist",
-    "user_companion_note": "Im Wallpaper ist keine ausführbare Datei enthalten. Ohne Companion zeigt es **Audiospektrum + Medien + klar gekennzeichnete Simulation**. Lokalen Companion aktivieren, um echte CPU-/GPU-/Speicher-/Netzwerk-/Prozessdaten ausschließlich über ws://127.0.0.1 zu streamen."
+    "user_companion_note": "Im Wallpaper ist keine ausführbare Datei enthalten. Ohne Companion zeigt es **Audiospektrum + Medien + klar gekennzeichnete Simulation**. Lokalen Companion aktivieren, um echte CPU-/GPU-/Speicher-/Netzwerk-/Prozessdaten ausschließlich über ws://127.0.0.1 zu streamen.",
+    "user_theme_opt_6": "HARBOUR · Flaggschiff",
+    "user_theme_opt_7": "DRIFT · Frachter",
+    "user_theme_opt_8": "Eigene Farben…",
+    "user_skin": "Oberflächen-Skin",
+    "user_skin_opt_0": "ORBITAL · klassischer Silberring",
+    "user_skin_opt_1": "SHIPBOARD · Bedienterminal"
   },
   "sim": {
     "notification.0": [

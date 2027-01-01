@@ -2,6 +2,8 @@
 
 > **v2.0.0 默认实现更新：** 本文下面的运行拓扑与模块职责保留协议/设计契约；默认完整后台已于 v2.0.0 改为单个原生 Rust 可执行文件（`rust/clt-backend`，由 `03` 启动器使用），Node companion、PowerShell helper 与 Node AI Bridge 仅作为手动回退保留。迁移映射、安装与验证见 [09 · Rust 原生后台迁移](09-rust-backend-migration.md)。
 
+> **v2.3.0 更新：** 新增原创 **SHIPBOARD 舰载终端主题**（`appearance.skin = orbital | shipboard`），以及 OXIDE / HARBOUR / DRIFT 三套舰系配色；覆盖 HUD 与网络观测站、Preset Studio 自身界面、AI 控制台。HUD 默认仍为 ORBITAL 银白；主题只改变展示层，不改变采集、协议、权限或数据语义。设计与令牌见 [11 · SHIPBOARD 舰载终端主题](11-shipboard-theme.md)。
+
 > 目标形态：**Wallpaper Engine Web 壁纸（Windows / CEF 桌面壁纸层）**，纯前端静态资源离线运行；真实系统遥测由**可选本地 Companion Daemon** 通过 `ws://127.0.0.1` 提供；可选的 **AI Bridge** 以另一个回环 WebSocket 提供 AI 状态（厂商密钥只在 Bridge/本机配置中）；v1.6.0 起可选伴侣内的**桌面 AI 助手**提供托盘/全局热键与语音 helper，v1.7.0 增加 Edge 神经朗读音色、回答语气与可选的 OpenAI 兼容云端转写，呈现层仍是 HUD 字幕与顶栏按钮；v1.8.0 补上运行时依赖/端口自检、语音试听与回退诊断、单回合设置快照和临时文件校验；**v1.9.0** 将完整功能入口改为隐藏 WinForms 托盘宿主（不再保留常驻 CMD 窗口），并增加无需账号的真实遥测阈值告警与新到 Windows 事件日志源（共用现有 `security` 桶）；**v1.10.0** 新增默认不启用的 `11 纤维光场` 视觉主题：独立 CSS 布局/仪舱样式、页内门控的纤维束/珠链/径向脉冲绘制分支，以及抽屉中的真实信号因果追踪，原有 10 套布局保持经典路径；**v1.11.0** 为本地 AI Bridge/控制台的桌面语音识别新增 DeepSeek 官方 ASR（`/v1/tools/asr`），复用现有 DeepSeek Key、自动检测语种，保留默认本机识别与 OpenAI 兼容 Whisper 路径，不改变壁纸预设或 WE 属性。复杂预设编辑放在独立的 **Preset Studio**，不随壁纸打包。
 >
 > 纯壁纸端不假设任何原生桌面权限，不读取文件系统、不截屏、不监听键盘/剪贴板、不弹原生对话框。所有设置以 Wallpaper Engine `general.properties` 为准。
@@ -18,7 +20,7 @@
                 ▼                                                          │
 ┌──────────────────────────────── 静态前端 wallpaper/ ──────────────────────────────────┐
 │  platform/weHost.ts  ── 顶层同步注册监听器；持有 rawProps / fps / audio / media / paused │
-│  platform/mapProperties.ts ── 58 个输入属性（+ 支持说明）→ 强类型 HudConfig（含降级与告警）  │
+│  platform/mapProperties.ts ── 59 个输入属性（+ 支持说明）→ 强类型 HudConfig（含降级与告警）  │
 │                                                                                       │
 │  runtime/HudEngine.ts ── 唯一 rAF 循环、节流、数据源仲裁、规则与 UI 快照                  │
 │      ├── TelemetrySmoother ── 原始快照 → 按帧插值的显示快照（触发/告警仍用原始值）          │
@@ -152,6 +154,14 @@ Simulator / Companion events / Rule alerts
 - **前端模块**：`src/runtime/netAudit.ts` 只做结果清洗与迹象推导（纯函数，单测覆盖）；`NetworkAuditTab.tsx`、`NextTraceTab.tsx` 只通过 `HudEngine.requestNetAudit/requestNetQuality/requestNextTraceStatus/requestNextTrace` 操作，结果保存在 `UiState` 内存字段；不写 localStorage。网络弹窗按 `LINK / EXIT AUDIT / ROUTE` 标签切换，原链路内容不变。
 - **能力协商**：Rust v2.2+ 在 hello 中额外通告 `net-audit`；检测到 NextTrace（或测试 `--dry-run-controls`）再通告 `nexttrace`。Node legacy 只保留原 `net-probes` 五项，前端锁定新标签并说明原因。详细端点、隐私边界与限制见 [10 · 网络观测站](10-network-observatory.md)。
 
+### 3.6 SHIPBOARD 舰载终端主题（v2.3.0）
+
+- **共享令牌**：`src/shared/shipboard.ts` 是两套皮肤、三套舰系的唯一事实来源。`resolveShipboardTokens(theme, colors)` 把 HUD/Studio 的旧色板与舰系扩展令牌统一为 ink / identity / instrument / ok / warn / critical；`shipboardCssVars` 输出 HUD 的 `--clt-sb-*` 变量，`studioShipboardStyle` 输出 Studio 的 `--st-*` 与 `--st-sb-*` 变量。经典 ORBITAL 与 `silver/frost/gold/ember/violet/custom` 的原有路径不变。
+- **HUD**：`App.tsx` 在 `.clt-root` 上输出 `data-skin` 与 `data-variant`，并在 SHIPBOARD 模式下改用舰系令牌（主色=ink、强调=instrument、告警=critical）；`src/styles/shipboard.css` 完全作用域化在 `.clt-root[data-skin="shipboard"]`，只覆盖背景/外壳/顶栏/底栏/MFD 面板/标题带/指示灯/观测站弹层与状态色，不改 11 套架构的布局规则与 `runtime.css` 原有规则。没有新增 keyframe 动画或字体。
+- **Studio**：`src/studio/shipboard.css` 作用域化在 `.st-root[data-skin="shipboard"]`；`App.tsx` 拥有独立的 Studio 界面主题状态（`cltOrbitalStudio.v1.skin`，默认 OXIDE）。HUD 预设侧的 `appearance.skin` 与新增舰系卡片由 `AppearanceTab` 写入配置，并同步预览 iframe；Studio 自身外观与导出的预设互不覆盖。
+- **AI 控制台**：`ai/admin.css` 用 `html[data-skin="shipboard"]` + `[data-variant]` 镜像共享令牌；`ai/admin.js` 读取/写入 `clt.ai.skin`（默认 OXIDE），`ai/admin.html` 提供顶栏选择器。它不触碰 API、provider 配置、密钥或聊天状态；镜像值由单元测试校验。
+- **配置与能力**：`appearance.skin`（默认 `orbital`）与新增 ThemeId 经 `types.ts`、`defaults.ts`、`config.ts`、`mapProperties.ts`、`weSuggest.ts` 与 `weProperties.ts` 贯通；WE 新增 `skin` 属性并扩展 `theme` 选项，旧配置缺省字段按 `orbital` 回退。`nexttrace`/`net-audit` 能力、探测权限与数据契约均不受主题影响。完整端点、令牌表、WE/本地化细节与测试证据见 [11 · SHIPBOARD 舰载终端主题](11-shipboard-theme.md)。
+
 ## 4. 渲染管线与性能设计
 
 ### 4.1 单循环与帧预算
@@ -192,7 +202,7 @@ Simulator / Companion events / Rule alerts
 
 ### 4.4 资源与内存
 
-- 运行时 JS ≈654 KiB（v2.2.0 未 gzip，669,685 bytes，内含 12 套语言包、音乐-神经耦合、基底轴突、核心细节、网络诊断翻页、`fiber` 主题分支、64 路逐核/进程排名源与网络观测站界面/文案），CSS ≈110 KiB（112,689 bytes），本地字体 9 个 woff2 合计 133,428 bytes（≈130 KiB），噪点纹理 10,757 bytes；`wallpaper/` 连同 `project.json` 合计 1,062,329 bytes（约 1.01 MiB，14 个文件）。AI 光环/字幕使用同一 Canvas/DOM 资源，无新增图片或第三方库。
+- 运行时 JS ≈660 KiB（v2.3.0 未 gzip，676,269 bytes，内含 12 套语言包、音乐-神经耦合、基底轴突、核心细节、网络诊断翻页、`fiber` 主题分支、64 路逐核/进程排名源、网络观测站界面/文案与 SHIPBOARD 主题令牌/预设数据），CSS ≈130 KiB（132,999 bytes，含 SHIPBOARD 样式表），本地字体 9 个 woff2 合计 133,428 bytes（≈130 KiB），噪点纹理 10,757 bytes；`wallpaper/` 连同 `project.json` 合计 1,094,803 bytes（约 1.04 MiB，14 个文件）。AI 光环/字幕使用同一 Canvas/DOM 资源，无新增图片或第三方库。
 - 已读集合上限 400、静音槽上限 96、事件每桶 16–512、全局最近 640、历史示波器 240 点（4 Hz × 60 s，三序列共 720 个 number）、媒体状态单对象、WS 单连接；暂停时不保留 socket。
 - 无 Web Worker/IndexedDB/Service Worker；仅使用 `localStorage` 保存已读/静音/隐蔽/DND 偏好（键前缀 `cltOrbitalHud.v1.runtime`，每显示器独立）。
 
@@ -234,7 +244,7 @@ Simulator / Companion events / Rule alerts
 
 ### 7.2 数据与回退
 
-- `src/locales/source.en.json` 是翻译源目录，包含 `ui`（330 键）、`metrics`（17 项 label/hint）、`buckets`（12）、`slots`（24 组 label/short）、`architectures`（11）、`we`（107 个 `user_*` token）、`sim`（25 个模拟模板 × app/title/body）。用 `npm run locales:source` 从当前源字符串重建，单测断言两者完全一致，防止后续改动漏翻译。
+- `src/locales/source.en.json` 是翻译源目录，包含 `ui`（330 键）、`metrics`（17 项 label/hint）、`buckets`（12）、`slots`（24 组 label/short）、`architectures`（11）、`we`（113 个 `user_*` token）、`sim`（25 个模拟模板 × app/title/body）。用 `npm run locales:source` 从当前源字符串重建，单测断言两者完全一致，防止后续改动漏翻译。
 - zh / en 的 UI 源字符串仍保留在 `i18n.ts` 与 `weProperties.ts` 中，其余 10 套 JSON 作为覆盖层；缺失键回退英文。指标、事件桶和槽位标签在模块初始化时扩成 `Record<Language, string>`。模拟事件按模板 key 取本地化文本，构建通知中的 `{version}` 占位符在运行时替换为 `APP_VERSION`。
 - 用户自定义的槽位名、规则名、真实系统通知/媒体原文不自动改写；预置槽位名、内置规则名、告警与解析警告会本地化。品牌名、CPU/GPU/FPS 等缩写及科幻装饰标记保留原文。Preset Studio 与 AI 控制台自身 UI 仍以中文为主，本次多语言范围聚焦壁纸运行时和 WE 侧栏。
 - 字体栈由 `src/shared/fonts.ts` 按当前语言为 DOM 与 Canvas 选择系统回退：拉丁/西里尔使用 Segoe UI / Noto Sans，简体中文使用 Microsoft YaHei UI / PingFang SC，繁体中文使用 Microsoft JhengHei UI / PingFang TC，日文使用 Yu Gothic UI / Hiragino Sans，韩文使用 Malgun Gothic / Apple SD Gothic Neo；`src/styles/runtime.css` 保留同类基础栈。全部来自本机，不引入任何在线字体。运行仍遵守 ≥12px 下限与单 rAF；长文本以单行省略、收缩或在短窗口隐藏次要面板处理，避免遮挡关键读数。

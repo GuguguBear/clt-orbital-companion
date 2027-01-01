@@ -4,7 +4,7 @@
 
 > 最终形态：**Wallpaper Engine Web 壁纸（Windows）**，纯前端静态资源、离线零构建依赖；真实系统遥测由**可选的本地 Companion Daemon**（`ws://127.0.0.1`）提供；复杂预设编辑由独立的 **Preset Studio** 离线完成。纯壁纸端不假设任何原生桌面权限，不包含任何可执行文件。
 
-> **当前版本：v2.2.0**（单版本来源为 [package.json](package.json)）。本版在网络详情中加入 **网络观测站**：出口 IP / 系统代理 / DNS 出站审计、10 次真实 RTT 与丢包采样，以及可选的用户自装 NextTrace 路径追踪（不自动下载、不捆绑 GPL 二进制）。v2.1.0 的 **64 路全实时矩阵**（14 系统指标 + 16 逐核负载 + 34 CPU 实时进程排名，64 通道互不重复，严格无模拟）与 v2.0.0 的**原生 Rust 单可执行后台**继续保留。交付边界见 [网络观测站说明](docs/10-network-observatory.md) 与 [Rust 后台迁移说明](docs/09-rust-backend-migration.md)。
+> **当前版本：v2.3.0**（单版本来源为 [package.json](package.json)）。本版新增原创 **SHIPBOARD 舰载终端主题**：一套操作台式皮肤（切角 MFD 面板、舰系标题带、状态灯、GUI + 命令行证据视觉），包含 **OXIDE / HARBOUR / DRIFT** 三套舰系，覆盖 HUD 壁纸与网络观测站、Preset Studio、AI 控制台三端。经典 **ORBITAL 银白**皮肤与全部旧配置继续保留，HUD 默认仍是银白。v2.2.0 的**网络观测站**（出口 IP / 代理 / DNS 审计、线路质量、可选 NextTrace 外挂）、v2.1.0 的 **64 路全实时矩阵**与 v2.0.0 的**原生 Rust 单可执行后台**继续保留。主题设计说明见 [SHIPBOARD 舰载终端主题](docs/11-shipboard-theme.md)。
 
 ![CLT // ORBITAL 默认 2560×1440 画面](docs/screenshots/wallpaper-2560x1440.png)
 
@@ -16,9 +16,17 @@
 |---|---|
 | ![](docs/screenshots/network-observatory.png) | ![](docs/screenshots/nexttrace-route.png) |
 
+| SHIPBOARD · OXIDE（HUD） | SHIPBOARD · HARBOUR（HUD） | SHIPBOARD · DRIFT（HUD） |
+|---|---|---|
+| ![SHIPBOARD OXIDE](docs/screenshots/shipboard-oxide.png) | ![SHIPBOARD HARBOUR](docs/screenshots/shipboard-harbour.png) | ![SHIPBOARD DRIFT](docs/screenshots/shipboard-drift.png) |
+
+| SHIPBOARD OXIDE · 网络观测站（DRY RUN） | SHIPBOARD · Preset Studio | AI 控制台 · HARBOUR / DRIFT |
+|---|---|---|
+| ![SHIPBOARD 网络观测站](docs/screenshots/shipboard-network.png) | ![SHIPBOARD Studio](docs/screenshots/studio-shipboard.png) | ![AI 控制台 HARBOUR](docs/screenshots/ai-console-harbour.png) ![AI 控制台 DRIFT](docs/screenshots/ai-console-drift.png) |
+
 ## 版本与更新
 
-- **当前版本：`v2.2.0`**。版本号由 [package.json](package.json) 统一提供，显示在 HUD 顶栏与底栏、Preset Studio 顶栏、AI 控制台顶栏，并写入伴侣 / AI Bridge 的日志与 `hello`。
+- **当前版本：`v2.3.0`**。版本号由 [package.json](package.json) 统一提供，显示在 HUD 顶栏与底栏、Preset Studio 顶栏、AI 控制台顶栏，并写入伴侣 / AI Bridge 的日志与 `hello`。
 - **每次用户可见的更新都必须递增版本号**，不能只改代码：修复用 `npm run version:patch`，新功能用 `npm run version:minor`，不兼容变更用 `npm run version:major`。这些命令会同步 [package.json](package.json) 与 [package-lock.json](package-lock.json)，不自动创建 Git 提交或标签。
 - 版本递增后必须重新执行 `npm run build` 和 `npm run verify`，再同步本机 WE 项目资源；交付说明、验证报告与带版本的截图应写明对应版本。进入下一轮更新前先递增版本，用户即可从 HUD 顶栏/底栏直接确认是否已更新。
 
@@ -51,6 +59,16 @@
 - **隐私与权限**：所有新动作都需要已连接、带共享 token 且 Origin 可信的本地伴侣；仅 Rust v2.2+ 后台提供，Node legacy 回退的新标签页会如实显示不可用，不会伪造结果。结果只在内存中显示，不落盘、不写日志；代理 URL 中的凭据在 Rust 端脱敏；不读取浏览器历史/剪贴板/抓包。
 - **升级提示**：旧伴侣不会热加载 v2.2.0。先从旧 `CLT Companion` 托盘退出，重新运行 `03` 启动已安装的 v2.2.0 Rust 后台；如果新装 NextTrace，需再重启一次后台完成检测，并在 Wallpaper Engine 中重新打开/应用项目以加载新前端资源。详细说明见 [docs/10-network-observatory.md](docs/10-network-observatory.md)。
 
+### v2.3.0 新增：SHIPBOARD 舰载终端主题（三端 × 三舰系）
+
+- **两套皮肤、三套舰系**：`appearance.skin` 在原有 `orbital`（经典银白）之外新增 `shipboard`；`appearance.theme` 在原有 silver/frost/gold/ember/violet 之外新增 **OXIDE 绛红舰系**、**HARBOUR 冷蓝旗舰**、**DRIFT 橙棕货船**。皮肤决定结构与材质，配色仍是独立轴；两轴可以自由组合。默认值不变：HUD 仍是 `silver + orbital`。
+- **HUD**：六块面板改为深色 MFD 板 + 舰系识别色标题带 + 切角细框 + 方形状态灯；顶栏/底栏变成命令与状态轨；主圆环仍保留，配色随舰系切换。11 套布局架构、全部槽位/数据绑定、静态档与 FPS 预算保持不变。网络观测站（LINK / EXIT AUDIT / ROUTE）的标题、卡片、出口状态、信号与质量块同步换装，**DRY RUN 标记与“不是 VPN 最终判定”的边界文案原样保留**。
+- **Preset Studio**：顶栏新增独立的「界面」下拉（`ORBITAL / OXIDE / HARBOUR / DRIFT`，本地保存，默认 OXIDE，不影响导出）；外观页新增「界面皮肤」两卡片与三张舰系配色卡（点击舰系自动切到 SHIPBOARD）；新增完整预设 **舰载终端 · OXIDE / HARBOUR / DRIFT**；HUD 预览 iframe 实时显示皮肤与舰系。
+- **AI 控制台**：默认 OXIDE；顶栏「界面」下拉可切换 `OXIDE / HARBOUR / DRIFT / ORBITAL` 并本地持久化（≤760px 自动收起）。解锁门、Provider/模型/流式对话、桌面语音与所有 API 不变；主题不修改配置、Key、模型或聊天内容。
+- **配色与可读性**：舰系识别色（标题带/选中态/环）与语义状态色（绿=正常、琥珀=注意/不确定、红=严重告警）分离；三套舰系的主文字/面板、次级文字与状态色都通过对比度单测。字体继续使用本地 Rajdhani / JetBrains Mono（DRIFT 预设用 Share Tech Mono），不新增字体、图片、依赖或外部请求。
+- **WE 与配置**：新增 WE 属性 `skin`；主题选项顺序为 `silver, frost, gold, ember, violet, oxide, harbour, drift, custom`；生成源 **79 个属性条目 / 59 个可交互输入 / 10 个 combo**，本机 WE 合并后含 `schemecolor` 共 80 个属性；14 个语言区域块、**113 个 `user_*` token**；全部 10 个翻译包已补齐新标签。升级必须重新合并 `project.json`（[03](docs/03-wallpaper-engine-integration.md) 有步骤）。
+- **升级提示**：前端主题只需同步 `wallpaper/` 与新 `project.json`；AI 控制台与 Rust 后台的 `2.3.0` 版本仍需重新安装/启动后台后才一致。旧伴侣不会热加载；先在旧托盘退出，再运行 `03`。本机已安装 `clt-backend 2.3.0`。完整设计、令牌、扩展规则与限制见 [docs/11-shipboard-theme.md](docs/11-shipboard-theme.md)。
+
 ## 语言支持
 
 - 壁纸运行时、WE 侧栏属性与模拟事件支持 **12 种语言**（采用 Wallpaper Engine 官方翻译指南列出的 Steam 前 12 大语言）：English、简体中文、Русский、Español、Português、Deutsch、日本語、Français、Polski、한국어、Türkçe、繁體中文。
@@ -80,6 +98,7 @@ CLT // ORBITAL 的壁纸本体、Preset Studio、本地伴侣与 AI 接入都可
 | WE 项目目录结构、完整 `project.json`、监听与降级核心代码 | [docs/03-wallpaper-engine-integration.md](docs/03-wallpaper-engine-integration.md) · [project.json](project.json) |
 | **v2.0.0 默认原生 Rust 后台**（架构、安装、功能等价、验证与限制） | [docs/09-rust-backend-migration.md](docs/09-rust-backend-migration.md) · [rust/README.md](rust/README.md) · [rust/](rust/) |
 | **网络观测站（v2.2.0）**：出口 IP / 代理 / DNS 出站审计、线路质量与 NextTrace 可选外挂 | [docs/10-network-observatory.md](docs/10-network-observatory.md) |
+| **SHIPBOARD 舰载终端主题（v2.3.0）**：两套皮肤、三套舰系、三端换装、配置/WE/测试与边界 | [docs/11-shipboard-theme.md](docs/11-shipboard-theme.md) |
 | 本地伴侣协议、运行、安全与扩展（默认 Rust；Node/PowerShell 回退说明保留） | [docs/04-companion-daemon.md](docs/04-companion-daemon.md) · [companion/](companion/) |
 | 本地 AI Bridge：多厂商密钥、模型列表自动刷新、语音控制台与 HUD 状态（默认 Rust；网页与 API 保持） | [docs/08-ai-bridge.md](docs/08-ai-bridge.md) · [ai/](ai/) |
 | 创意工坊上架自检清单 + 中英文描述文案 + 缩略图 | [docs/05-workshop-checklist.md](docs/05-workshop-checklist.md) · [store-preview.png](store-preview.png) |
@@ -88,7 +107,7 @@ CLT // ORBITAL 的壁纸本体、Preset Studio、本地伴侣与 AI 接入都可
 
 ## 它是什么（以及不是什么）
 
-**是**：一个可导入 Wallpaper Engine 的完整 Web 壁纸原型（WE 侧栏 58 个实时生效的输入属性，另有支持说明等分组/说明项，共 78 个属性条目）、一个可离线运行的 Preset Studio 预设编辑器、以及一个可选的本地真实遥测伴侣。
+**是**：一个可导入 Wallpaper Engine 的完整 Web 壁纸原型（WE 侧栏 **59** 个实时生效的输入属性，另有支持说明等分组/说明项，共 **79** 个属性条目；原有 ORBITAL 与新增 SHIPBOARD 皮肤、OXIDE/HARBOUR/DRIFT 三套舰系）、一个可离线运行的 Preset Studio 预设编辑器、以及一个可选的本地真实遥测伴侣。
 
 **不是 / 不做假设**：
 
@@ -102,7 +121,7 @@ CLT // ORBITAL 的壁纸本体、Preset Studio、本地伴侣与 AI 接入都可
 - **本机真实事件源（v1.9.0，无需账号）**：启用 `--local-events` 后，`HealthEventMonitor` 只为真实遥测快照生成持续阈值告警——CPU 负载 ≥90% 连续 3 个采样、CPU 温度 ≥88°C 连续 2 个采样、内存 ≥92% 连续 3 个采样、磁盘已用 ≥95% 连续 2 个采样；各有释放阈值、锁存和冷却，模拟快照与遥测间隔超过 60 秒后的旧计数均不会触发。v2.0.0 默认 Rust 后台用原生 Win32 Event Log API（legacy Node 回退使用 `eventlog.ps1`），只读取 **System/Application** 日志 Level 1(Critical)/2(Error)：启动时已有记录仅用于建立 RecordId 基线，只转发之后的新记录；不读取 Security 日志。两类真实告警都进入现有 `security` 事件桶（应用名分别为 `CLT Monitor` / `Windows Event Log`），可在信号流/抽屉中查看；启用后壁纸会清除旧的安全桶模拟事件，但通知、IM、邮件、日历、剪贴板等其余桶仍按来源分别处理。不新增 WE 属性或事件桶，不抓取微信/QQ 数据库、邮箱、日历或屏幕。
 - **视觉**：中心银白刻度圆环、24/36/64 等可变槽位、每个扇区独立的条形码光条矩阵（按活动度、事件率、规则加权与局部音频感受响应）、内环汇聚/互联光丝 + 树突分枝 + 突触节点 + 流动粒子、可呼吸的音频感受膜与纤毛、告警/脉冲环、外环旋转扫描弧、核心时钟（日期/星期/UTC 偏移/CPU·GPU·MEM/热感）。
 - **音乐是神经系统的感受**：64 段频谱映射到圆环上对应角度的神经元，并向邻近节点轻微扩散；鼓点/音头造成的正谱通量会触发视觉专用的动作电位，从被点亮的扇区沿光丝向核心传播，强音头会分裂出更轻的邻域回声，较强的波可在下一级突触中继一次。持续的低音铺底/长音会生成缓和的“神经电流”，让网络在无鼓点段落也持续起伏；低频、中频、高频分别汇成核心的温和呼吸光环，音头抵达时绽放为柔和的纤毛与光点——**不套用告警的冲击环，也不计入事件、规则或 AI 计数**。静音后感受响应自然消退，自发的静默神经活动重新接管；`static` 档完全冻结，`calm`/`eco` 与 FPS 预算限制节奏密度。全部复用现有 rAF 与预分配缓冲，不新增 WebAudio、定时器或每帧对象。
-- **12 种主流语言**：HUD 文案、指标/事件桶名称、预置槽位标签、内置规则与告警、模拟事件、WE 侧栏 107 个标签/选项 token 与 14 个 WE 语言区域块全部本地化；WE 切换语言时侧栏与壁纸同时更新，未知语言安全回退 English。语言包位于 `src/locales/`，单测强制检查键完整、占位符一致、真实翻译比例和支持链接。
+- **12 种主流语言**：HUD 文案、指标/事件桶名称、预置槽位标签、内置规则与告警、模拟事件、WE 侧栏 **113 个**标签/选项 token 与 14 个 WE 语言区域块全部本地化；WE 切换语言时侧栏与壁纸同时更新，未知语言安全回退 English。语言包位于 `src/locales/`，单测强制检查键完整、占位符一致、真实翻译比例和支持链接。
 - **11 套界面架构主题**：界面结构主题与配色完全解耦，不是换色。WE 侧栏「界面架构主题」或 Studio 外观页可切换：`01 轨道中枢`（均衡三栏）、`02 舰桥指挥`（左全高控制台＋右上主幕＋右下控制坞）、`03 矩阵舱室`（主舞台 2×2 大格＋马赛克面板）、`04 侧舷仪阵`（左主幕＋右侧 2×3 仪表阵）、`05 幕场影院`（上宽幅主幕＋底部六联坞）、`06 舱盖全息`（全幅 HUD＋悬浮侧席）、`07 天穹天桥`（上三联＋横向主幕＋下三联）、`08 双列机架`（中央门户＋两侧三层面板）、`09 脊线终端`（左侧竖向指挥脊）、`10 黑碑终端`（左侧 3×2 面板墙＋右侧通高门户）、`11 纤维光场`（收窄两侧玻璃仪舱、放大中央圆环并启用专属纤维/因果追踪渲染）。每套会真正重排主舞台与六个面板；窄屏、矮窗口和竖屏自动回退到可读的堆叠布局，模块开关、交互与全部数据绑定保持不变。
 - **纤维光场（v1.10.0，独立 opt-in 主题）**：选择 `11 · 纤维光场` 后，舞台获得更大画幅，两侧面板收窄并改用低边框玻璃仪舱与点线刻度。圆环额外叠加一条**离屏缓存的纤维场**：真实 `flowTarget`/基底轴突变成多股近并行纤维束，环上有四层开/闭珠链和小针状蕾丝；悬停扇区会出现局部纤维透镜。事件到达时，同一份真实扇区脉冲会触发白热针束与短径向数据块，warning/critical 使用琥珀/告警色且随脉冲衰减，不制造无事件的高能循环。抽屉里新增 `TRACE` 因果条：读取槽位真实来源、关键词/正则过滤条件、扇区、实际流向以及能指向该槽位的已启用规则（利用真实规则引擎计数）；只有最新事件确实满足条件时才高亮规则芯片。该追踪不展示虚构的 AI 思考图。切回 `01 轨道中枢`（或任何旧主题）即可回退；默认值、已有预设和旧主题的布局/绘制路径不变。
 - **动态神经光丝**：内环光丝构成会「活着」的神经网络。常态下，弱信号冲动自发沿已启用链路传递，节点呼吸/闪烁、树突末端微光、核心轨道点缓慢环绕；当事件、规则或指标触发扇区脉冲时，信号会从命中扇区沿 `flowTarget` 自动发出，强事件双脉冲，并继续级联最多两跳，点亮沿途节点与终末；抵达核心时触发核心边缘日冕、径向火花、扩散环与轨道点增强。不同严重度会使用主色/强调色/告警色的彗尾与核心反馈；悬停/聚焦继续只高亮关联回路。`static` 档冻结冲动与核心反馈；`eco`/`calm` 档降低节点、树突与冲动预算；全部复用唯一 rAF，无新增定时器、事件协议或逐帧对象分配。
@@ -126,7 +145,7 @@ CLT // ORBITAL 的壁纸本体、Preset Studio、本地伴侣与 AI 接入都可
 - **隐私**：默认本地、不上传遥测；`full/partial/masked` 三档通知脱敏、剪贴板摘要、主机/账号/IP 掩码、应用黑名单、关键词强制打码、轻量敏感模糊；复制只得到脱敏后的文本；已读/静音/隐蔽/DND 仅写 `localStorage`。AI 只会在你主动触发时发送数据：① 在浏览器控制台发送文本或使用浏览器语音；② 按桌面助手热键、托盘项或 HUD AI 按钮后的语音回合。桌面识别默认为 Windows 本机方式、不上传音频；**仅当你把语音识别显式切换为「云端识别」**并触发时，才把这一句临时 WAV 录音发送给所选转写厂商（DeepSeek 官方 ASR，或支持 `/audio/transcriptions` 的 OpenAI 兼容厂商），识别后删除临时文件；**语音朗读默认为微软 Edge 在线神经语音**，发送的只是准备朗读的回答文本，不包含系统提示、只读上下文、浏览器历史或麦克风音频；可在「语音设置」切回本机 Windows 语音（会恢复机械音质但完全离线）。对话文本/识别文本会发往所选厂商，是否附带只读桌面状态仍由该开关控制（默认关闭）：开启时仅附带时间、CPU/GPU 负载与温度、内存/磁盘/电池数值、进程数量、网络模式/链路状态/协商速率/上下行/延迟/抖动/丢包/TCP/UDP 计数；**不发送**主机名、IP、DNS/网关、适配器名、账户、路径、进程名、硬件型号、通知正文、剪贴板、屏幕或文件。浏览器语音识别仍可能使用浏览器厂商的联网服务；云端转写/神经朗读厂商对其收到的文本/音频适用各自的数据政策。
 - **字号下限**：所有可见文字——运行时 DOM、Canvas 圆环标签、Studio 自身界面与 SVG 扇区图——实际渲染值均不低于 **12px**；高密度槽位自动收缩为短标签/编号，悬停时补全读数；界面缩放 ≥1.19 时自动收起次要面板以避免任何裁切。
 - **自定义双层**：
-- WE 侧栏 58 个可调输入属性（界面架构主题/配色主题/自定义三色、字体/缩放、环径、偏心、转速/方向、槽位 12–64、矩阵/光丝密度、扫描线/颗粒/暗角/面板磨砂、动态/性能档、8 个模块开关、隐私、4 类阈值规则、免打扰、聚合、伴侣、槽位 JSON、触发器 JSON），以及顶部的自愿支持说明和 5 条内置说明；均可携带 12 语言本地化（14 个 WE 语言区域块），全部通过 `applyUserProperties` 实时生效。
+- WE 侧栏 59 个可调输入属性（界面皮肤/界面架构主题/配色主题/自定义三色、字体/缩放、环径、偏心、转速/方向、槽位 12–64、矩阵/光丝密度、扫描线/颗粒/暗角/面板磨砂、动态/性能档、8 个模块开关、隐私、4 类阈值规则、免打扰、聚合、伴侣、槽位 JSON、触发器 JSON），以及顶部的自愿支持说明和 5 条内置说明；均可携带 12 语言本地化（14 个 WE 语言区域块），全部通过 `applyUserProperties` 实时生效。
   - 独立 **Preset Studio**（离线浏览器工具）：11 套界面架构卡片与 11 张结构缩略图（点击即同步实时预览）、配色/字体/材质/动效全量编辑、三列拖拽槽位绑定（指标/事件桶/应用通知源/进程/64 个逻辑核心/40 个 CPU 排名 → 槽位卡片或 SVG 扇区图）、唯一信号源计数与重复警告、交换顺序、槽位检查器、隐私实时预览、规则构建器、全量预设（含 64 路全实时矩阵）、JSON/YAML 导入导出、本地快照/恢复、WE 侧栏建议值。
 - **Wallpaper Engine 规范**：`project.json` 只含允许键；`type:"web"`、`file:"index.html"`、单一分类 `Sci-Fi`、`Everyone` 分级；`general.supportsaudioprocessing:true`；挂载全部 6 个事件/音频/媒体监听（模块顶层一次注册）；应用用户 FPS 上限；`setPaused` 暂停时取消 rAF + 关闭 WS；无 `shadowBlur`/每帧滤镜；离屏缓存静态圆环与矩阵；Canvas 不乘 DPR；`ResizeObserver` 适配任意长宽比；不依赖键盘/滚轮/右键、无原生弹窗。
 
@@ -139,14 +158,14 @@ CLT // ORBITAL 的壁纸本体、Preset Studio、本地伴侣与 AI 接入都可
 
 ### 语音识别怎么选（v1.11.0）
 
-1. 从旧 `CLT Companion` 托盘菜单选 `Quit CLT Companion`，再重新运行 03 启动器，让本地后台加载当前版本（v2.2.0，Rust 原生实现）；旧进程不会热加载新代码。然后打开 AI 控制台 `http://127.0.0.1:17891/`，输入共享 token。
+1. 从旧 `CLT Companion` 托盘菜单选 `Quit CLT Companion`，再重新运行 03 启动器，让本地后台加载当前版本（v2.3.0，Rust 原生实现）；旧进程不会热加载新代码。然后打开 AI 控制台 `http://127.0.0.1:17891/`，输入共享 token。
 2. 在控制台 `DESKTOP VOICE` 区展开「语音设置」。识别下拉有「本机 Windows（离线，准确度有限）」与「云端识别（更准，上传录音）」。默认是本机；它使用 Windows 旧式 `System.Speech` 听写，适合必须离线时，但中文短句准确度有限。
 3. 选择「云端识别」并保持「转写厂商」为「当前厂商」。如果你的当前厂商是 **DeepSeek**，界面会显示“DeepSeek 自动识别，无需模型”，语种自动判断，直接使用已保存的 DeepSeek Key，不需要再配 Whisper 厂商。选其他厂商时，则只能选支持 `/audio/transcriptions` 的 OpenAI 兼容厂商，并需填写该厂商实际支持的转写模型；语言可选自动/中文/English。
 4. 保存后从下一句起生效。只在你主动按热键/托盘/HUD AI 并开始云端识别时，这一句临时 WAV 才会上传；识别完成、失败或取消后会删除。若识别质量仍不理想，可再换 DeepSeek/OpenAI 兼容厂商；错误会在 HUD/控制台显示 HTTP 状态和脱敏后的提示。
 
 ## 快速开始
 
-前置（默认产品）：Windows 10/11 x64 与已安装的 Rust 后台（`npm run rust:install`，本版已安装为 v2.2.0）；可选安装 Wallpaper Engine（Windows）。构建壁纸/Studio/文档与运行 legacy Node 回退才需要 Node.js ≥ 20、npm；legacy PowerShell 启动器/helper 需要 Windows PowerShell 5.1。Rust 从源码重建需要稳定版 Rust 工具链。
+前置（默认产品）：Windows 10/11 x64 与已安装的 Rust 后台（`npm run rust:install`，本版已安装为 v2.3.0）；可选安装 Wallpaper Engine（Windows）。构建壁纸/Studio/文档与运行 legacy Node 回退才需要 Node.js ≥ 20、npm；legacy PowerShell 启动器/helper 需要 Windows PowerShell 5.1。Rust 从源码重建需要稳定版 Rust 工具链。
 
 ### 最省事：双击项目根目录里的快捷脚本
 
@@ -156,7 +175,7 @@ CLT // ORBITAL 的壁纸本体、Preset Studio、本地伴侣与 AI 接入都可
 | `02-打开预设编辑器.cmd` | 自动检查依赖/构建、启动本地服务器并打开 Preset Studio（会弹出一个保持运行的命令行窗口，关掉或 Ctrl+C 即停止）。 |
 | `03-启动完整功能伴侣.cmd` | **推荐的完整功能入口，v2.0.0 起默认启动原生 Rust 后台。** 它先检查 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`，再由纯 ASCII 的 VBS 启动该可执行文件的 `--tray` 模式；启动器请求一次 UAC 管理员授权并作为隐藏托盘宿主管理 Rust 后台子进程，不保留常驻 CMD 窗口（批处理本身会极短闪一下），不启动 PowerShell 或 Node。一次启用当前全部本地能力：原生系统遥测、AMD Ryzen Master SDK CPU 温度读取尝试（仅管理员且 AMD 签名的 CLI 存在时）、启动后新到的 Windows Toast 通知、本机遥测阈值与原生 Windows Event Log 新记录、媒体/音量控制、受保护的进程结束、按需网络诊断、**本地 AI Bridge 控制台**（`http://127.0.0.1:17891/`）与**桌面 AI 助手语音**（全局 `Ctrl+Alt+Space`、托盘项，默认识别走本机 SAPI、默认朗读走 Edge 在线神经语音，可在「语音设置」切换云端识别与本机音色）。右键 `CLT Companion` 托盘图标可复制共享 token（同一 token 填入 WE 侧栏的 `companion_token` 与 AI 控制台）、打开控制台或日志目录、重启/退出。日志在 `%LOCALAPPDATA%\CLT-ORBITAL\logs\`；若旧 CLT 进程占用 17890/17891，会先确认是否停止。**升级前先退出旧 `CLT Companion` 托盘；旧进程不会热加载新版本。** |
 | `03-启动完整功能伴侣-托盘.vbs` | 可选的无 CMD 闪现启动方式：内容与 `03` 等价，调用同一个已安装 Rust 启动器，不弹出批处理窗口。部分安全软件会询问是否允许运行 `.vbs`，请只运行本项目自带的这一份。 |
-| `04-导入后合并WE属性.cmd` | 在 Wallpaper Engine 里用 **Create Wallpaper** 导入 `wallpaper\index.html` 并关闭编辑器后，双击它自动把 58 个输入属性、支持说明与全部 12 语言 WE 标签合并进刚导入的项目。 |
+| `04-导入后合并WE属性.cmd` | 在 Wallpaper Engine 里用 **Create Wallpaper** 导入 `wallpaper\index.html` 并关闭编辑器后，双击它自动把 59 个输入属性、支持说明与全部 12 语言 WE 标签合并进刚导入的项目。 |
 
 > 如果双后缀被资源管理器隐藏，实际文件名是 `01-预览壁纸.cmd` 等 `.cmd` 批处理文件。它们只调用本机已安装的 Rust 后台、legacy Node、浏览器与 `scripts/` 下的脚本，不联网下载任何东西。
 
@@ -194,7 +213,7 @@ npm run locales:source # 改完界面文案后重建 src/locales/source.en.json 
 ## 导入 Wallpaper Engine（两步）
 
 1. 把只包含 `index.html`、`project.json`、`assets/` 的 [`wallpaper/`](wallpaper/) 放进独立文件夹，用 WE 编辑器 **Create Wallpaper** 导入 `index.html`（核对导入清单，点 OK）。编辑器会把项目复制到 `…\wallpaper_engine\projects\myprojects\<项目名>\` 并生成它自己的 `project.json`。
-2. 在编辑器中 **File → Quit** 完全关闭它，然后运行合并脚本把 58 个输入属性、支持说明和 12 语言 WE 本地化写入编辑器生成的项目文件（自动备份并保留编辑器写入的 `schemecolor`/版本等字段）：
+2. 在编辑器中 **File → Quit** 完全关闭它，然后运行合并脚本把 59 个输入属性、支持说明和 12 语言 WE 本地化写入编辑器生成的项目文件（自动备份并保留编辑器写入的 `schemecolor`/版本等字段）：
 
    ```powershell
    node scripts/merge-we-project.mjs "C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine\projects\myprojects\<项目名>\project.json"
@@ -308,16 +327,18 @@ npm run companion:once                                 # 打印一帧真实遥�
 |---|---|
 | ![](docs/screenshots/ai-voice-settings.png) | ![](docs/screenshots/ai-deepseek-asr.png) |
 
-更多截图见 [docs/screenshots/](docs/screenshots/)：11 套架构的 2560×1440 原图、新主题的径向脉冲与因果追踪、网络观测站与 NextTrace 路径（DRY RUN 示例）、DeepSeek ASR 语音设置、悬停高亮、隐蔽/勿扰、原生 WE API 路径、64 槽位英文界面、Studio 外观/规则构建器/数据与发布、1:1 预览。
+更多截图见 [docs/screenshots/](docs/screenshots/)：11 套架构的 2560×1440 原图、新主题的径向脉冲与因果追踪、SHIPBOARD 三舰系与 Studio 舰载界面、AI 控制台 HARBOUR/DRIFT、网络观测站与 NextTrace 路径（DRY RUN 示例）、DeepSeek ASR 语音设置、悬停高亮、隐蔽/勿扰、原生 WE API 路径、64 槽位英文界面、Studio 外观/规则构建器/数据与发布、1:1 预览。
 
 ## 验证结果
+
+- **v2.3.0 SHIPBOARD 主题（自动）**：`tests/unit/shipboard.test.ts` 新增 5 项（三舰系与色板唯一性、对比度阈值、配置/WE 往返与旧配置回退、WE 标签与全部语言包、HUD/Studio 作用域与 AI 控制台令牌镜像），单元总数 **96/96**；主 E2E 增为 **21 步**，Node legacy 与已安装 Rust release 各 21/21（新增 `Shipboard themes` 步骤覆盖 OXIDE/HARBOUR/DRIFT HUD、经典主题回归、SHIPBOARD 网络观测站、Studio 三舰系切换与预览、皮肤/舰系卡片）；AI 集成 E2E 2/2 增加控制台默认 OXIDE、三舰系与 ORBITAL 切换及持久化断言；Rust 132 单元 + 1 wire + 3 native 通过，15 项 live ignored；已安装 `clt-backend 2.3.0`。本轮 verify 日志、机器可读结果、截图与 WE 合并验证见 [docs/07-verification.md](docs/07-verification.md)。
 
 - **v2.2.0 网络观测站（自动）**：新增 `tests/unit/netAudit.test.ts`（5 项）与 Rust `net_audit::tests`（6）/`nexttrace::tests`（4）；浏览器 E2E 增为 20 步，Node legacy 断言新标签锁定且不伪造，Rust dry-run 断言出口审计 3 provider、DNS 出站、3 目标线路采样、NextTrace 状态与 4 跳渲染，全部以 `DRY RUN` 明确标注。真实网络手工 live 诊断（本机 Cloudflare WARP 出口、ASN/路由源/DNS 出站、10 次采样 0% 丢包、NextTrace v1.7.7 2 跳到 1.1.1.1）与限制见 [docs/10](docs/10-network-observatory.md) 和 [docs/07-verification.md](docs/07-verification.md)。最终 `npm run verify`：单元 91/91、AI 37/37、主 E2E 20/20、AI E2E 2/2、Rust 132 单元 + 4 集成、Rust 浏览器 E2E 2/2 与 20/20。
 - **v2.1.0 验证（自动）**：64 路全实时矩阵单测验证 64 个槽位的 id/标签/短标签/数据源身份全部唯一、14+16+34 组成、无预留通道、Schema/配置接受 `core`/`cpuRank` 且拒绝越界索引、WE 与 Studio 强制 64 槽与关闭模拟、自定义 JSON 覆盖绑定但仍严格 64 槽；两条新浏览器 E2E 在 Node 回退与已安装 Rust release 上验证 64 路全实时数据（逐核与逐进程排名逐项等于最新快照）和离线/断连全部 `--` 且零模拟事件。最终 `npm run verify` 结果与完整运行记录见 [docs/07-verification.md](docs/07-verification.md)。
 - **v2.2.0 默认 Rust 后台（自动）**：`npm run rust:test` 通过 **132 项单元测试 + 1 项 companion wire 集成测试 + 3 项 native runtime 集成测试**（另有 15 项需真实硬件/网络/权限的 `#[ignore]` live 诊断，不计为失败）；`npm run rust:e2e` 把现有浏览器 E2E 调到已安装的 Rust release 后台，AI 控制台/HUD **2/2** 与 WE/Studio **20/20** 全部通过。`npm run verify` 现会在原有 Node/legacy 验证之后继续执行 Rust check/test/build/install/E2E；v2.2.0 的完整运行记录见 [docs/07-verification.md](docs/07-verification.md) 与 [docs/09-rust-backend-migration.md](docs/09-rust-backend-migration.md)。真实 Windows Event Log 查询/格式化、Toast 基线、启动器拉起/单实例/看门狗、SAPI 识别/合成与 Edge 神经语音/播放等 live 诊断结果与限制也在该报告中列明。
-- **单元测试 91 项全部通过**（`npm run test:unit`）：配置校验、JSON Schema（Ajv 2020-12）校验默认配置与 5 套预设、**网络观测站**（结果清洗边界、代理/隧道/hosting/多出口/DNS ASN/路由差异迹象、NextTrace 与线路采样结果裁剪）、**64 路全实时矩阵与严格无模拟**（唯一数据源、强制 64 槽、核心/进程排名字段边界、协议清洗 `cpuCoreLoads`、离线快照语义、Studio 完整预设）、`project.json` 结构/本地化/条件/精度/保留键、WE 属性→配置往返（含自定义颜色/槽位/触发器）、无效 JSON 降级、隐私脱敏/黑名单、事件匹配、触发器时序/冷却、音频自动增益与衰减、协议清洗钳制（含网络字段上下限）、模拟器场景、**神经冲动调度**（事件沿 `flowTarget` 级联到核心、强事件双脉冲、静态冻结/恢复、环境自发信号跳过静音槽位、性能档/动效档预算、AI 视觉冲动只走 ambient 池且不增加事件计数、**音乐频段空间映射、音头触发与一次中继、持续音电流、静音消退/静音扇区/static 冻结、音乐不污染事件计数**）、**11 套界面架构**（枚举唯一性、Schema/配置往返、旧配置回退 `orbital`、WE `layout_theme` 独立映射与非法值回退）、AMD Ryzen Master 温度输出解析、媒体控制 helper 白名单 dry-run、Windows 通知 helper 自测（事件形状/文本清理/长度边界）、**Windows 事件日志 helper 自检（ready + security 事件形状）与本机健康阈值监控（持续采样/锁存/冷却/间隙重置/忽略模拟快照）**、**伴侣 local-events 能力与 security 事件转发、托盘启动器 ASCII/脚本语法与 03 启动方式静态检查**、进程控制 helper dry-run（身份匹配/保护名单/不结束目标）、网络探测 helper 回环 Ping 指标、链路质量评分与速率格式、伴侣默认关闭 `process-controls`/`net-probes` 且无 token 时拒绝启用、进程路径脱敏、遥测插值/静态吸附/空传感器处理/轨迹窗口/媒体进度、**AI HUD 客户端**（token 握手、状态清洗与截断、协议外帧忽略、`assistantAvailable`/`assistantActive` 解析、`assistant-command` toggle 发送、暂停断连、恢复重连）、**版本单一来源**（package.json / package-lock / HUD / Studio / 伴侣 / AI 控制台接线守卫）、**12 语言支持目录**（语言/WE/navigator 映射、每语言完整键与数组、占位符一致与真实翻译比例、模拟事件与版本占位符、WE 14 区域块/107 token、支持链接 Markdown/REL 安全）、两份样式表全部 `font-size` 的 12px 下限静态守卫，以及 README/docs 本地 Markdown 链接与截图目标存在性的发布守卫。
+- **单元测试 96 项全部通过**（`npm run test:unit`）：配置校验、JSON Schema（Ajv 2020-12）校验默认配置与全部预设、**SHIPBOARD 舰载终端主题**（三舰系唯一性、对比度阈值、皮肤/配色配置与 WE 往返、旧配置回退、WE 标签、AI 控制台令牌镜像与作用域）、**网络观测站**（结果清洗边界、代理/隧道/hosting/多出口/DNS ASN/路由差异迹象、NextTrace 与线路采样结果裁剪）、**64 路全实时矩阵与严格无模拟**（唯一数据源、强制 64 槽、核心/进程排名字段边界、协议清洗 `cpuCoreLoads`、离线快照语义、Studio 完整预设）、`project.json` 结构/本地化/条件/精度/保留键、WE 属性→配置往返（含自定义颜色/槽位/触发器）、无效 JSON 降级、隐私脱敏/黑名单、事件匹配、触发器时序/冷却、音频自动增益与衰减、协议清洗钳制（含网络字段上下限）、模拟器场景、**神经冲动调度**（事件沿 `flowTarget` 级联到核心、强事件双脉冲、静态冻结/恢复、环境自发信号跳过静音槽位、性能档/动效档预算、AI 视觉冲动只走 ambient 池且不增加事件计数、**音乐频段空间映射、音头触发与一次中继、持续音电流、静音消退/静音扇区/static 冻结、音乐不污染事件计数**）、**11 套界面架构**（枚举唯一性、Schema/配置往返、旧配置回退 `orbital`、WE `layout_theme` 独立映射与非法值回退）、AMD Ryzen Master 温度输出解析、媒体控制 helper 白名单 dry-run、Windows 通知 helper 自测（事件形状/文本清理/长度边界）、**Windows 事件日志 helper 自检（ready + security 事件形状）与本机健康阈值监控（持续采样/锁存/冷却/间隙重置/忽略模拟快照）**、**伴侣 local-events 能力与 security 事件转发、托盘启动器 ASCII/脚本语法与 03 启动方式静态检查**、进程控制 helper dry-run（身份匹配/保护名单/不结束目标）、网络探测 helper 回环 Ping 指标、链路质量评分与速率格式、伴侣默认关闭 `process-controls`/`net-probes` 且无 token 时拒绝启用、进程路径脱敏、遥测插值/静态吸附/空传感器处理/轨迹窗口/媒体进度、**AI HUD 客户端**（token 握手、状态清洗与截断、协议外帧忽略、`assistantAvailable`/`assistantActive` 解析、`assistant-command` toggle 发送、暂停断连、恢复重连）、**版本单一来源**（package.json / package-lock / HUD / Studio / 伴侣 / AI 控制台接线守卫）、**12 语言支持目录**（语言/WE/navigator 映射、每语言完整键与数组、占位符一致与真实翻译比例、模拟事件与版本占位符、WE 14 区域块/113 token、支持链接 Markdown/REL 安全）、四份样式表全部 `font-size` 的 12px 下限静态守卫，以及 README/docs 本地 Markdown 链接与截图目标存在性的发布守卫。
 - **AI Bridge 37 项测试全部通过**（`npm run test:ai`）：用本机 mock 厂商服务器验证 OpenAI-compatible / Anthropic / Gemini / DashScope / Ollama 的列表与 SSE/NDJSON 流式解析；密钥脱敏；控制台/静态资源 CSP；API/WS token 与 Origin；环境变量凭证和 `CLT_AI_DATA_DIR` 隔离；保存密钥触发刷新、失败保留列表并脱敏；选择/自动选择与持久化重启；单流互斥与停止；NDJSON 错误；presence 截断与定时 idle；定时自动刷新；参数校验与请求体上限；**桌面助手**（opt-in 语音能力、认证设置读写/校验/持久化，含 `voice`/`persona`/`sttEngine`/`sttProvider`/`sttModel`/`sttLanguage` 校验与重启持久化；`desktop-voice` 能力与 `assistantAvailable`/`assistantActive` 状态、WS toggle 与热键触发、transcript→`/api/chat` assistant 模式、只读上下文字段白名单及主机名/IP/适配器/账户/硬件标识排除、语音回合记忆上限、语音播报开关、清空会话的 409 忙碌保护、朗读中断与思考中再次热键取消；**云端转写**流：预检未配置厂商时绝不打开麦克风、WAV 以 multipart 发往 `/audio/transcriptions` 且带 Bearer Key/模型/语言、返回文本进入助手回合、上传中再次热键可中止、临时 WAV 在成功、失败与取消路径均被删除、音频字节不进入聊天请求；**v1.11.0 增补**：DeepSeek 官方 `/v1/tools/asr`、当前厂商解析、仅发送 `file` 而不带模型/语言字段、自动语种和临时 WAV 清理；**v1.8.0 增补**：试听接口/回退状态与失败状态、单回合音色/语气/转写厂商快照（录音期间切换当前厂商仍使用触发时厂商）、录音非法 WAV/超大文件拒绝、辅助程序上报路径不可信、临时文件清理与神经朗读冷却/回退）；以及控制台 HUD 同源视觉的本地字体声明、7 个 WOFF2 字体的可访问性/类型/文件头、`font-src 'self'` CSP 与无远程资源检查。测试不访问真实厂商或真实密钥，语音 helper 以 fake 注入，不打开真实麦克风或扬声器；试听 E2E 只检查按钮/默认状态，不点击会发声的入口。
-- **Playwright E2E 20 个步骤全部通过**（`npm run test:e2e`）：静态产物无外部资源、离线 `file://` 首屏、**音乐驱动的神经律动**（浏览器 shim 频谱触发视觉专用 `spawnedAudio`、局部 `audioPeak` 与核心 `audioBreath` 并保存截图 `audio-neural.png`）、**连线几何**（`coreConnections=24`、`basalTrunks=12`、`coreContactGapPx=0`，每条轴突终扣都贴合核心外环）、**神经光丝**（环境自发信号、合成告警事件双脉冲、`notify → im → core` 级联、核心反馈与多回路并发画面）、**界面架构**（11 套主题的 6 面板可见、2560×1440 无内容溢出、核心在屏内、11 个几何签名互不相同、11 张架构截图、`spine` 的 DND 仍可点击、1920×1080 全量适配；**11 纤维光场**额外验证纤维底图/珠链缓存、真实事件触发的径向脉冲、抽屉因果追踪与真实规则命中，以及切回 `orbital` 后纤维渲染与追踪关闭）、**逐帧平滑**（在 1000ms UI 节流下数值/进度条/媒体进度仍连续变化，两个示波器按帧重绘）、悬停+抽屉动作、**进程详情弹窗**（模拟预览下字段完整、结束按钮禁用、复制 PID、Esc 关闭；实时下结束按钮解锁、二次确认/取消、dry-run 结束请求、宿主/进程信息与路径脱敏）、**网络诊断弹窗**（模拟下显示链路信息/评分/连接状态且五个探测按钮禁用；实时下 token 能力解锁、五类探测 dry-run 成功、保留最新 4 条结果且结果区无内层滚动、1366×768 下点击上下翻页按钮可到达全部结果、复制摘要、本地 IPv4/DNS 遮蔽、Esc 关闭）、DND/隐蔽/核心点击/黑名单清除/打码/三档脱敏、全部属性实时生效（36 槽位/自定义色/字体/模块/聚合/JSON 规则告警）、原生 WE API 桩（无 shim、6 监听注册、媒体、暂停零 rAF 冻结 Canvas/时钟、恢复）、FPS 上限/性能档/static（含示波器按需绘制）、1080p/超宽/竖屏/DPR2、**12px 字体下限专项审计**（64 槽位 / 0.8 缩放 / 英文 / 放大缩放侧栏不裁切 / Studio 窄屏与 1:1 预览）、**媒体控制**（无伴侣按钮禁用；伴侣 `controls` 能力解锁；六个动作 dry-run 验证，不触碰真实媒体/音量）、**通知与本地事件通道**（伴侣通告 `notification` 与 `security` 桶；启用真实来源后对应桶的模拟事件被清除；测试通知与测试本地事件进入信号流并显示「宿主」来源、正确的时间戳与严重度；安全事件不重新出现模拟项）、**特权控制安全**（恶意网页 Origin 不获得 `process-controls`/`net-probes` 能力且结束请求被拒绝）、**64 路全实时离线**（先让默认模拟产生事件，再切到 `realtime64`：`slot_count=24` 与 `simulation_fallback=true` 被覆盖，64 槽全部 `--`、`origin=sim` 事件清零、来源为离线，等待后仍无模拟值/事件）、**64 路全实时在线**（新启动的测试伴侣、token 鉴权；64 个通道 id/标签/短标签/数据源唯一；14+16+34；逐核与 34 个进程排名逐项等于最新快照；`source=live`、badge/feedBadge 均为 live；DOM 不出现 SIM；杀掉伴侣后 64 槽全部 `--` 且无模拟事件）、**网络观测站**（Node legacy 的审计/NextTrace 标签如实锁定；Rust dry-run 下出口审计 3 个 provider、DNS 出站、3 目标线路采样、NextTrace 状态与 4 跳渲染，DRY RUN 标记可见）、Studio 全流程（11 张架构卡片与预览切换、拖拽/外观/隐私/规则/备份/导出/导入/刷新持久化/无对话框/无外网）、伴侣 token 鉴权→实时接管→暂停断连→重连→杀进程回退。
+- **Playwright E2E 21 个步骤全部通过**（`npm run test:e2e`）：静态产物无外部资源、离线 `file://` 首屏、**音乐驱动的神经律动**（浏览器 shim 频谱触发视觉专用 `spawnedAudio`、局部 `audioPeak` 与核心 `audioBreath` 并保存截图 `audio-neural.png`）、**连线几何**（`coreConnections=24`、`basalTrunks=12`、`coreContactGapPx=0`，每条轴突终扣都贴合核心外环）、**神经光丝**（环境自发信号、合成告警事件双脉冲、`notify → im → core` 级联、核心反馈与多回路并发画面）、**界面架构**（11 套主题的 6 面板可见、2560×1440 无内容溢出、核心在屏内、11 个几何签名互不相同、11 张架构截图、`spine` 的 DND 仍可点击、1920×1080 全量适配；**11 纤维光场**额外验证纤维底图/珠链缓存、真实事件触发的径向脉冲、抽屉因果追踪与真实规则命中，以及切回 `orbital` 后纤维渲染与追踪关闭）、**逐帧平滑**（在 1000ms UI 节流下数值/进度条/媒体进度仍连续变化，两个示波器按帧重绘）、悬停+抽屉动作、**进程详情弹窗**（模拟预览下字段完整、结束按钮禁用、复制 PID、Esc 关闭；实时下结束按钮解锁、二次确认/取消、dry-run 结束请求、宿主/进程信息与路径脱敏）、**网络诊断弹窗**（模拟下显示链路信息/评分/连接状态且五个探测按钮禁用；实时下 token 能力解锁、五类探测 dry-run 成功、保留最新 4 条结果且结果区无内层滚动、1366×768 下点击上下翻页按钮可到达全部结果、复制摘要、本地 IPv4/DNS 遮蔽、Esc 关闭）、DND/隐蔽/核心点击/黑名单清除/打码/三档脱敏、全部属性实时生效（36 槽位/自定义色/字体/模块/聚合/JSON 规则告警）、原生 WE API 桩（无 shim、6 监听注册、媒体、暂停零 rAF 冻结 Canvas/时钟、恢复）、FPS 上限/性能档/static（含示波器按需绘制）、1080p/超宽/竖屏/DPR2、**12px 字体下限专项审计**（64 槽位 / 0.8 缩放 / 英文 / 放大缩放侧栏不裁切 / Studio 窄屏与 1:1 预览）、**媒体控制**（无伴侣按钮禁用；伴侣 `controls` 能力解锁；六个动作 dry-run 验证，不触碰真实媒体/音量）、**通知与本地事件通道**（伴侣通告 `notification` 与 `security` 桶；启用真实来源后对应桶的模拟事件被清除；测试通知与测试本地事件进入信号流并显示「宿主」来源、正确的时间戳与严重度；安全事件不重新出现模拟项）、**特权控制安全**（恶意网页 Origin 不获得 `process-controls`/`net-probes` 能力且结束请求被拒绝）、**64 路全实时离线**（先让默认模拟产生事件，再切到 `realtime64`：`slot_count=24` 与 `simulation_fallback=true` 被覆盖，64 槽全部 `--`、`origin=sim` 事件清零、来源为离线，等待后仍无模拟值/事件）、**64 路全实时在线**（新启动的测试伴侣、token 鉴权；64 个通道 id/标签/短标签/数据源唯一；14+16+34；逐核与 34 个进程排名逐项等于最新快照；`source=live`、badge/feedBadge 均为 live；DOM 不出现 SIM；杀掉伴侣后 64 槽全部 `--` 且无模拟事件）、**网络观测站**（Node legacy 的审计/NextTrace 标签如实锁定；Rust dry-run 下出口审计 3 个 provider、DNS 出站、3 目标线路采样、NextTrace 状态与 4 跳渲染，DRY RUN 标记可见）、Studio 全流程（11 张架构卡片与预览切换、拖拽/外观/隐私/规则/备份/导出/导入/刷新持久化/无对话框/无外网）、伴侣 token 鉴权→实时接管→暂停断连→重连→杀进程回退。
 - **AI 集成 E2E 2 个步骤全部通过**（`npm run test:e2e:ai`，真实伴侣 + AI Bridge + Chromium + 本机 mock 厂商；Windows 上以 `--assistant` 启动并等待真实语音 helper 就绪）：错误/正确 token、URL 中移除 token、密钥掩码且不回显；保存密钥自动刷新厂商目录、手动刷新发现新模型、不静默切换当前模型、模型选择、流式对话/停止按钮、拒绝把厂商输出当 HTML 执行；本地 Rajdhani / Orbitron / JetBrains Mono 实际加载、1440 宽度无横向溢出、解锁门/空状态/对话后截图；**控制台 DESKTOP VOICE 区**显示真实语音待命、语音播报默认开、只读桌面状态默认关，并通过 UI 实际切换两个开关验证 `/api/assistant` 持久化；**v1.7.0 语音设置**默认神经音色/温暖语气/本机识别，v1.8.0 额外断言试听按钮在 helper 就绪后可用、“最近朗读”初始状态与神经语音依赖探针，展开后通过真实 UI 切换神经音色、回答语气、云端识别、OpenAI 兼容转写厂商、转写模型与语言并逐一验证 `/api/assistant` 回显、保存、持久化（期间不触发麦克风或语音播放），同时验证本地模式下云端字段隐藏、云端模式提示“OpenAI 兼容协议不等于支持转写”、1440×960 无横向溢出并保存 `ai-08-console-voice-settings.png`；v1.11.0 又在同一本机 mock 上先用真实 UI 保存 DeepSeek Base URL/Key，再把转写厂商切换到 DeepSeek，验证预检 ready、语言/模型字段禁用、`/v1/tools/asr` 自动识别提示并保存 `ai-09-console-deepseek-asr.png`（不调用真实 DeepSeek）；**HUD 顶栏 AI 入口**在 helper 就绪时显示且空闲为 OFF，普通控制台对话不会误点亮它；HUD 能力通告与自定义 AI 端口、`thinking → answering → done` 浮层、12px 字号下限、神经视觉冲动增加、HUD 页面不包含密钥/token、`stealth` 隐藏对话、错误状态显示与 idle 自动隐藏。整个流程使用临时 `CLT_AI_DATA_DIR`，不写真实用户配置、不访问真实厂商；E2E 只启动热键 helper 并检查状态，不点击会打开麦克风或播放声音的入口。
 - **WE 本体**：自动化环境无法启动 Wallpaper Engine；真实编辑器导入、音频/媒体、桌面层与暂停占用请按 [docs/03 §9](docs/03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤) 人工确认。E2E 的原生 API 路径用假 WE API 在不加载 shim 的情况下验证了同一套顶层监听/属性/媒体/暂停契约。
 - 当前实测截图来自渲染尺寸：2560×1440、1920×1080、3440×1440、1080×1920；像素画布在 DPR=2 下仍等于 CSS 尺寸。
@@ -340,7 +361,7 @@ companion/      legacy Node 回退（旧 companion + PowerShell helper + 启动�
 ai/             AI Bridge 网页与控制台 + legacy Node 实现（v2.0.0 默认由 Rust 后台提供同一 API/资源）
 tests/          Node 单测/AI 测试与两套浏览器 E2E + Rust 测试与产物
 docs/           架构 / Schema / WE 接入 / 伴侣 / 上架清单 / 坑点 / 验证 / 迁移 / 截图
-wallpaper/      构建产物：纯净 WE Web 壁纸（index.html + project.json + assets/，含 12 套语言包约 1.01 MB）
+wallpaper/      构建产物：纯净 WE Web 壁纸（index.html + project.json + assets/，含 12 套语言包约 1.04 MB）
 studio/         构建产物：Preset Studio 静态站点（不随壁纸发布）
 ```
 

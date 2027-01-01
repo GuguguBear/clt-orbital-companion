@@ -76,8 +76,9 @@ const schema = {
     },
     appearance: {
       type: 'object', additionalProperties: false,
-      required: ['theme', 'architecture', 'colors', 'fonts', 'ring', 'material', 'motion', 'modules'],
+      required: ['skin', 'theme', 'architecture', 'colors', 'fonts', 'ring', 'material', 'motion', 'modules'],
       properties: {
+        skin: stringEnum(['orbital', 'shipboard']),
         theme: stringEnum([...THEME_IDS, 'custom']),
         architecture: stringEnum(ARCHITECTURE_IDS),
         colors: {

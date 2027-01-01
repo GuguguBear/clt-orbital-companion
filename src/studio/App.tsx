@@ -13,6 +13,13 @@ import { DataTab } from './tabs/DataTab';
 import { FULL_PRESETS, type FullPreset } from './presets';
 import type { BackupEntry } from './types';
 import { APP_VERSION } from '../shared/version';
+import {
+  APP_THEME_CHOICES,
+  STUDIO_SKIN_KEY,
+  isAppThemeChoice,
+  studioShipboardStyle,
+  type AppThemeChoice,
+} from '../shared/shipboard';
 
 const WORKSPACE_KEY = 'cltOrbitalStudio.v1.workspace';
 const BACKUPS_KEY = 'cltOrbitalStudio.v1.backups';
@@ -72,6 +79,16 @@ function loadBackups(): BackupEntry[] {
   }
 }
 
+function loadStudioTheme(): AppThemeChoice {
+  try {
+    const raw = localStorage.getItem(STUDIO_SKIN_KEY);
+    if (isAppThemeChoice(raw)) return raw;
+  } catch {
+    /* storage unavailable */
+  }
+  return 'oxide';
+}
+
 function stamp(): string {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, '0');
@@ -91,6 +108,7 @@ export function App() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [importErrors, setImportErrors] = useState<string[]>([]);
   const [activePresetId, setActivePresetId] = useState<string | undefined>('orbital-silver');
+  const [studioTheme, setStudioTheme] = useState<AppThemeChoice>(() => loadStudioTheme());
   const [savedAt, setSavedAt] = useState<number>(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const topFileRef = useRef<HTMLInputElement>(null);
@@ -130,6 +148,14 @@ export function App() {
     }, 160);
     return () => window.clearTimeout(id);
   }, [config, backups]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STUDIO_SKIN_KEY, studioTheme);
+    } catch {
+      /* storage unavailable: keep the chosen skin in memory only */
+    }
+  }, [studioTheme]);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -292,8 +318,15 @@ export function App() {
   const valid = validity.ok;
   const slotCount = config.appearance.ring.slotCount;
 
+  const studioSkin = studioTheme === 'orbital' ? 'orbital' : 'shipboard';
   return (
-    <div class="st-root" data-tab={tab}>
+    <div
+      class="st-root"
+      data-tab={tab}
+      data-skin={studioSkin}
+      data-variant={studioTheme}
+      style={studioTheme === 'orbital' ? undefined : studioShipboardStyle(studioTheme)}
+    >
       <header class="st-top">
         <div class="st-brand">
           <Logo size={34} class="st-logo" />
@@ -310,6 +343,22 @@ export function App() {
           <span><i>03</i>填入 Wallpaper Engine 侧栏</span>
         </div>
         <div class="st-top-actions">
+          <label class="st-theme-picker" title="Preset Studio 自身外观；不会写入导出的 Wallpaper Engine 属性">
+            <span>界面</span>
+            <select
+              data-studio-theme
+              aria-label="Preset Studio 界面主题"
+              value={studioTheme}
+              onChange={(e) => {
+                const value = (e.currentTarget as HTMLSelectElement).value;
+                if (isAppThemeChoice(value)) setStudioTheme(value);
+              }}
+            >
+              {APP_THEME_CHOICES.map((choice) => (
+                <option value={choice.id} key={choice.id}>{choice.code} // {choice.zh}</option>
+              ))}
+            </select>
+          </label>
           <button type="button" class="st-top-btn" onClick={() => topFileRef.current?.click()}><Icon name="upload" size={14} /> 导入</button>
           <button type="button" class="st-top-btn" onClick={() => exportPreset('json')}><Icon name="download" size={14} /> 导出 JSON</button>
           <button type="button" class="st-top-btn" onClick={() => exportPreset('yaml')}><Icon name="download" size={14} /> YAML</button>

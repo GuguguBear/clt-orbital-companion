@@ -3,6 +3,7 @@ import { createT } from '../shared/i18n';
 import { hexToRgb } from '../shared/color';
 import { hudDisplayFontStack, hudMonoFontStack } from '../shared/fonts';
 import { languageToBcp47 } from '../shared/locales';
+import { shipboardCssVars } from '../shared/shipboard';
 import type { HudEngine } from './HudEngine';
 import type { UiState } from './uiState';
 import { TopBar } from './components/TopBar';
@@ -58,13 +59,18 @@ export function App({ engine }: { engine: HudEngine }) {
      visible inside the fixed wallpaper viewport (no scroll wheel in WE). */
   const fontTier = ap.fonts.scale >= 1.19 ? 'xl' : ap.fonts.scale > 1.0 ? 'raised' : 'standard';
 
+  const paletteVars: Record<string, string> = ap.skin === 'shipboard'
+    ? shipboardCssVars(ap.theme, ap.colors)
+    : {
+        '--clt-primary': ap.colors.primary,
+        '--clt-primary-rgb': rgbVar(ap.colors.primary),
+        '--clt-accent': ap.colors.accent,
+        '--clt-accent-rgb': rgbVar(ap.colors.accent),
+        '--clt-alert': ap.colors.alert,
+        '--clt-alert-rgb': rgbVar(ap.colors.alert),
+      };
   const rootStyle = {
-    '--clt-primary': ap.colors.primary,
-    '--clt-primary-rgb': rgbVar(ap.colors.primary),
-    '--clt-accent': ap.colors.accent,
-    '--clt-accent-rgb': rgbVar(ap.colors.accent),
-    '--clt-alert': ap.colors.alert,
-    '--clt-alert-rgb': rgbVar(ap.colors.alert),
+    ...paletteVars,
     '--clt-font-display': hudDisplayFontStack(ui.lang, ap.fonts.display),
     '--clt-font-mono': hudMonoFontStack(ui.lang, ap.fonts.mono),
     '--clt-scanlines': String(ap.material.scanlines),
@@ -84,6 +90,8 @@ export function App({ engine }: { engine: HudEngine }) {
       lang={languageToBcp47(ui.lang)}
       data-font-tier={fontTier}
       data-arch={ap.architecture}
+      data-skin={ap.skin}
+      data-variant={ap.theme}
     >
       <div class="clt-bg" aria-hidden="true">
         <div class="clt-bg-glow" />

@@ -153,6 +153,7 @@ export function mapWeProperties(rawInput: RawWeProperties, lang: Language = 'zh'
     ? (String(raw.theme) as ThemeId)
     : 'silver';
   appearance.theme = theme;
+  appearance.skin = raw.skin === 'shipboard' ? 'shipboard' : 'orbital';
   if (theme === 'custom') {
     appearance.colors = {
       primary: weColorToHex(raw.primary_color, '#edf1f5'),

@@ -1,6 +1,6 @@
 {
   "title": "CLT // ORBITAL — Live HUD",
-  "description": "A silver-on-black sci-fi FUI desktop ring HUD: barcode-matrix slots, inner light filaments, audio-reactive halo and a local-first live system telemetry panel.\n\n银白科幻圆环 · 条形码矩阵槽位 · 内环光丝流转。默认纯前端离线运行：音频频谱 + 媒体信息 + 模拟系统流；可选本地伴侣程序通过 ws://127.0.0.1 推送真实 CPU/GPU/内存/网络/进程遥测。\n\nOptional support, never required: Buy Me a Coffee — https://buymeacoffee.com/gugugubear · Ko-fi — https://ko-fi.com/gugugubear\n\n可选支持作者（完全自愿）：Buy Me a Coffee — https://buymeacoffee.com/gugugubear · Ko-fi — https://ko-fi.com/gugugubear\n\nNo executable is bundled. No data leaves your computer. Companion setup and preset authoring are documented separately and are not required for the wallpaper.",
+  "description": "A silver-on-black sci-fi FUI desktop ring HUD: barcode-matrix slots, inner light filaments, audio-reactive halo and a local-first live system telemetry panel.\n\n银白科幻圆环 · 条形码矩阵槽位 · 内环光丝流转。默认纯前端离线运行：音频频谱 + 媒体信息 + 模拟系统流；可选本地伴侣程序通过 ws://127.0.0.1 推送真实 CPU/GPU/内存/网络/进程遥测。\n\nOptional support, never required: Buy Me a Coffee — https://buymeacoffee.com/gugugubear · Ko-fi — https://ko-fi.com/gugugubear\n\n可选支持作者（完全自愿）：Buy Me a Coffee — https://buymeacoffee.com/gugugubear · Ko-fi — https://ko-fi.com/gugugubear\n\nTwo surface skins: ORBITAL (classic silver ring) and SHIPBOARD (original shipboard operator terminal) with three colour ship series — OXIDE, HARBOUR and DRIFT.\n\n两套界面皮肤：ORBITAL（经典银白圆环）与 SHIPBOARD（原创舰载操作终端），后者提供 OXIDE / HARBOUR / DRIFT 三套舰系配色。\n\nNo executable is bundled. No data leaves your computer. Companion setup and preset authoring are documented separately and are not required for the wallpaper.",
   "type": "web",
   "file": "index.html",
   "tags": [
@@ -47,12 +47,40 @@
           },
           {
             "label": "user_theme_opt_5",
+            "value": "oxide"
+          },
+          {
+            "label": "user_theme_opt_6",
+            "value": "harbour"
+          },
+          {
+            "label": "user_theme_opt_7",
+            "value": "drift"
+          },
+          {
+            "label": "user_theme_opt_8",
             "value": "custom"
           }
         ]
       },
-      "layout_theme": {
+      "skin": {
         "order": 102,
+        "type": "combo",
+        "value": "orbital",
+        "text": "user_skin",
+        "options": [
+          {
+            "label": "user_skin_opt_0",
+            "value": "orbital"
+          },
+          {
+            "label": "user_skin_opt_1",
+            "value": "shipboard"
+          }
+        ]
+      },
+      "layout_theme": {
+        "order": 103,
         "type": "combo",
         "value": "orbital",
         "text": "user_layout_theme",
@@ -104,7 +132,7 @@
         ]
       },
       "slot_count": {
-        "order": 103,
+        "order": 104,
         "type": "slider",
         "value": 24,
         "text": "user_slot_count",
@@ -113,7 +141,7 @@
         "fraction": false
       },
       "rotation_speed": {
-        "order": 104,
+        "order": 105,
         "type": "slider",
         "value": 0.35,
         "text": "user_rotation_speed",
@@ -124,7 +152,7 @@
         "step": 0.01
       },
       "filament_density": {
-        "order": 105,
+        "order": 106,
         "type": "slider",
         "value": 1,
         "text": "user_filament_density",
@@ -135,7 +163,7 @@
         "step": 0.01
       },
       "motion_level": {
-        "order": 106,
+        "order": 107,
         "type": "combo",
         "value": "full",
         "text": "user_motion_level",
@@ -155,34 +183,34 @@
         ]
       },
       "appearance_group": {
-        "order": 107,
+        "order": 108,
         "type": "group",
         "value": "",
         "text": "user_appearance_group"
       },
       "primary_color": {
-        "order": 108,
+        "order": 109,
         "type": "color",
         "value": "0.929 0.945 0.961",
         "text": "user_primary_color",
         "condition": "theme.value == \"custom\""
       },
       "accent_color": {
-        "order": 109,
+        "order": 110,
         "type": "color",
         "value": "0.608 0.812 0.922",
         "text": "user_accent_color",
         "condition": "theme.value == \"custom\""
       },
       "alert_color": {
-        "order": 110,
+        "order": 111,
         "type": "color",
         "value": "1 0.42 0.341",
         "text": "user_alert_color",
         "condition": "theme.value == \"custom\""
       },
       "font_display": {
-        "order": 111,
+        "order": 112,
         "type": "combo",
         "value": "Rajdhani",
         "text": "user_font_display",
@@ -198,7 +226,7 @@
         ]
       },
       "font_mono": {
-        "order": 112,
+        "order": 113,
         "type": "combo",
         "value": "JetBrains Mono",
         "text": "user_font_mono",
@@ -214,7 +242,7 @@
         ]
       },
       "font_scale": {
-        "order": 113,
+        "order": 114,
         "type": "slider",
         "value": 1,
         "text": "user_font_scale",
@@ -225,7 +253,7 @@
         "step": 0.01
       },
       "ring_scale": {
-        "order": 114,
+        "order": 115,
         "type": "slider",
         "value": 1,
         "text": "user_ring_scale",
@@ -236,7 +264,7 @@
         "step": 0.01
       },
       "ring_offset_x": {
-        "order": 115,
+        "order": 116,
         "type": "slider",
         "value": 0,
         "text": "user_ring_offset_x",
@@ -247,7 +275,7 @@
         "step": 0.01
       },
       "ring_offset_y": {
-        "order": 116,
+        "order": 117,
         "type": "slider",
         "value": 0,
         "text": "user_ring_offset_y",
@@ -258,7 +286,7 @@
         "step": 0.01
       },
       "rotation_direction": {
-        "order": 117,
+        "order": 118,
         "type": "combo",
         "value": "ccw",
         "text": "user_rotation_direction",
@@ -274,7 +302,7 @@
         ]
       },
       "matrix_density": {
-        "order": 118,
+        "order": 119,
         "type": "slider",
         "value": 1,
         "text": "user_matrix_density",
@@ -285,13 +313,13 @@
         "step": 0.1
       },
       "show_slot_labels": {
-        "order": 119,
+        "order": 120,
         "type": "bool",
         "value": true,
         "text": "user_show_slot_labels"
       },
       "material_scanlines": {
-        "order": 120,
+        "order": 121,
         "type": "slider",
         "value": 0.16,
         "text": "user_material_scanlines",
@@ -302,7 +330,7 @@
         "step": 0.01
       },
       "material_grain": {
-        "order": 121,
+        "order": 122,
         "type": "slider",
         "value": 0.06,
         "text": "user_material_grain",
@@ -313,7 +341,7 @@
         "step": 0.01
       },
       "material_vignette": {
-        "order": 122,
+        "order": 123,
         "type": "slider",
         "value": 0.65,
         "text": "user_material_vignette",
@@ -324,7 +352,7 @@
         "step": 0.01
       },
       "material_frost": {
-        "order": 123,
+        "order": 124,
         "type": "slider",
         "value": 0.55,
         "text": "user_material_frost",
@@ -335,79 +363,79 @@
         "step": 0.01
       },
       "appearance_group_end": {
-        "order": 124,
+        "order": 125,
         "type": "groupend"
       },
       "modules_group": {
-        "order": 125,
+        "order": 126,
         "type": "group",
         "value": "",
         "text": "user_modules_group"
       },
       "show_left_rail": {
-        "order": 126,
+        "order": 127,
         "type": "bool",
         "value": true,
         "text": "user_show_left_rail"
       },
       "show_processes": {
-        "order": 127,
+        "order": 128,
         "type": "bool",
         "value": true,
         "text": "user_show_processes",
         "condition": "show_left_rail.value == true"
       },
       "show_right_rail": {
-        "order": 128,
+        "order": 129,
         "type": "bool",
         "value": true,
         "text": "user_show_right_rail"
       },
       "show_network": {
-        "order": 129,
+        "order": 130,
         "type": "bool",
         "value": true,
         "text": "user_show_network",
         "condition": "show_right_rail.value == true"
       },
       "show_events": {
-        "order": 130,
+        "order": 131,
         "type": "bool",
         "value": true,
         "text": "user_show_events",
         "condition": "show_right_rail.value == true"
       },
       "show_media": {
-        "order": 131,
+        "order": 132,
         "type": "bool",
         "value": true,
         "text": "user_show_media",
         "condition": "show_right_rail.value == true"
       },
       "show_clock": {
-        "order": 132,
+        "order": 133,
         "type": "bool",
         "value": true,
         "text": "user_show_clock"
       },
       "show_footer": {
-        "order": 133,
+        "order": 134,
         "type": "bool",
         "value": true,
         "text": "user_show_footer"
       },
       "modules_group_end": {
-        "order": 134,
+        "order": 135,
         "type": "groupend"
       },
       "slots_group": {
-        "order": 135,
+        "order": 136,
         "type": "group",
         "value": "",
         "text": "user_slots_group"
       },
       "slot_preset": {
-        "order": 136,
+        "order": 137,
         "type": "combo",
         "value": "telemetry",
         "text": "user_slot_preset",
@@ -431,30 +459,30 @@
         ]
       },
       "slot_preset_note": {
-        "order": 137,
+        "order": 138,
         "type": "text",
         "value": "",
         "text": "user_slot_preset_note",
         "alerttype": "info"
       },
       "slots_json": {
-        "order": 138,
+        "order": 139,
         "type": "textinput",
         "value": "",
         "text": "user_slots_json"
       },
       "slots_group_end": {
-        "order": 139,
+        "order": 140,
         "type": "groupend"
       },
       "motion_group": {
-        "order": 140,
+        "order": 141,
         "type": "group",
         "value": "",
         "text": "user_motion_group"
       },
       "performance_tier": {
-        "order": 141,
+        "order": 142,
         "type": "combo",
         "value": "balanced",
         "text": "user_performance_tier",
@@ -474,7 +502,7 @@
         ]
       },
       "audio_reactivity": {
-        "order": 142,
+        "order": 143,
         "type": "slider",
         "value": 1,
         "text": "user_audio_reactivity",
@@ -485,7 +513,7 @@
         "step": 0.01
       },
       "event_window": {
-        "order": 143,
+        "order": 144,
         "type": "slider",
         "value": 5,
         "text": "user_event_window",
@@ -494,7 +522,7 @@
         "fraction": false
       },
       "ui_throttle_ms": {
-        "order": 144,
+        "order": 145,
         "type": "slider",
         "value": 250,
         "text": "user_ui_throttle_ms",
@@ -503,7 +531,7 @@
         "fraction": false
       },
       "ring_buffer_size": {
-        "order": 145,
+        "order": 146,
         "type": "slider",
         "value": 96,
         "text": "user_ring_buffer_size",
@@ -512,24 +540,24 @@
         "fraction": false
       },
       "motion_note": {
-        "order": 146,
+        "order": 147,
         "type": "text",
         "value": "",
         "text": "user_motion_note",
         "alerttype": "info"
       },
       "motion_group_end": {
-        "order": 147,
+        "order": 148,
         "type": "groupend"
       },
       "privacy_group": {
-        "order": 148,
+        "order": 149,
         "type": "group",
         "value": "",
         "text": "user_privacy_group"
       },
       "mask_notifications": {
-        "order": 149,
+        "order": 150,
         "type": "combo",
         "value": "partial",
         "text": "user_mask_notifications",
@@ -549,60 +577,60 @@
         ]
       },
       "mask_clipboard": {
-        "order": 150,
+        "order": 151,
         "type": "bool",
         "value": true,
         "text": "user_mask_clipboard"
       },
       "mask_account": {
-        "order": 151,
+        "order": 152,
         "type": "bool",
         "value": true,
         "text": "user_mask_account"
       },
       "blur_sensitive": {
-        "order": 152,
+        "order": 153,
         "type": "bool",
         "value": true,
         "text": "user_blur_sensitive"
       },
       "blacklist_apps": {
-        "order": 153,
+        "order": 154,
         "type": "textinput",
         "value": "1Password, KeePassXC, Bitwarden",
         "text": "user_blacklist_apps"
       },
       "redact_keywords": {
-        "order": 154,
+        "order": 155,
         "type": "textinput",
         "value": "",
         "text": "user_redact_keywords"
       },
       "privacy_note": {
-        "order": 155,
+        "order": 156,
         "type": "text",
         "value": "",
         "text": "user_privacy_note",
         "alerttype": "info"
       },
       "privacy_group_end": {
-        "order": 156,
+        "order": 157,
         "type": "groupend"
       },
       "rules_group": {
-        "order": 157,
+        "order": 158,
         "type": "group",
         "value": "",
         "text": "user_rules_group"
       },
       "rule_cpu_enabled": {
-        "order": 158,
+        "order": 159,
         "type": "bool",
         "value": true,
         "text": "user_rule_cpu_enabled"
       },
       "rule_cpu_threshold": {
-        "order": 159,
+        "order": 160,
         "type": "slider",
         "value": 85,
         "text": "user_rule_cpu_threshold",
@@ -612,13 +640,13 @@
         "condition": "rule_cpu_enabled.value == true"
       },
       "rule_gpu_enabled": {
-        "order": 160,
+        "order": 161,
         "type": "bool",
         "value": true,
         "text": "user_rule_gpu_enabled"
       },
       "rule_gpu_threshold": {
-        "order": 161,
+        "order": 162,
         "type": "slider",
         "value": 90,
         "text": "user_rule_gpu_threshold",
@@ -628,13 +656,13 @@
         "condition": "rule_gpu_enabled.value == true"
       },
       "rule_latency_enabled": {
-        "order": 162,
+        "order": 163,
         "type": "bool",
         "value": true,
         "text": "user_rule_latency_enabled"
       },
       "rule_latency_threshold": {
-        "order": 163,
+        "order": 164,
         "type": "slider",
         "value": 150,
         "text": "user_rule_latency_threshold",
@@ -644,89 +672,89 @@
         "condition": "rule_latency_enabled.value == true"
       },
       "rule_keywords": {
-        "order": 164,
+        "order": 165,
         "type": "textinput",
         "value": "宕机, 紧急, 失败, Critical, Outage",
         "text": "user_rule_keywords"
       },
       "rules_json": {
-        "order": 165,
+        "order": 166,
         "type": "textinput",
         "value": "",
         "text": "user_rules_json"
       },
       "quiet_hours_enabled": {
-        "order": 166,
+        "order": 167,
         "type": "bool",
         "value": false,
         "text": "user_quiet_hours_enabled"
       },
       "quiet_hours_start": {
-        "order": 167,
+        "order": 168,
         "type": "textinput",
         "value": "23:00",
         "text": "user_quiet_hours_start",
         "condition": "quiet_hours_enabled.value == true"
       },
       "quiet_hours_end": {
-        "order": 168,
+        "order": 169,
         "type": "textinput",
         "value": "07:00",
         "text": "user_quiet_hours_end",
         "condition": "quiet_hours_enabled.value == true"
       },
       "rules_note": {
-        "order": 169,
+        "order": 170,
         "type": "text",
         "value": "",
         "text": "user_rules_note",
         "alerttype": "info"
       },
       "rules_group_end": {
-        "order": 170,
+        "order": 171,
         "type": "groupend"
       },
       "data_group": {
-        "order": 171,
+        "order": 172,
         "type": "group",
         "value": "",
         "text": "user_data_group"
       },
       "companion_enabled": {
-        "order": 172,
+        "order": 173,
         "type": "bool",
         "value": false,
         "text": "user_companion_enabled"
       },
       "companion_port": {
-        "order": 173,
+        "order": 174,
         "type": "textinput",
         "value": "17890",
         "text": "user_companion_port",
         "condition": "companion_enabled.value == true"
       },
       "companion_token": {
-        "order": 174,
+        "order": 175,
         "type": "textinput",
         "value": "",
         "text": "user_companion_token",
         "condition": "companion_enabled.value == true"
       },
       "simulation_fallback": {
-        "order": 175,
+        "order": 176,
         "type": "bool",
         "value": true,
         "text": "user_simulation_fallback"
       },
       "companion_note": {
-        "order": 176,
+        "order": 177,
         "type": "text",
         "value": "",
         "text": "user_companion_note",
         "alerttype": "info"
       },
       "data_group_end": {
-        "order": 177,
+        "order": 178,
         "type": "groupend"
       }
     },
@@ -739,7 +767,13 @@
         "user_theme_opt_2": "Solar gold",
         "user_theme_opt_3": "Ember",
         "user_theme_opt_4": "Stellar violet",
-        "user_theme_opt_5": "Custom colours…",
+        "user_theme_opt_5": "OXIDE · CORVETTE",
+        "user_theme_opt_6": "HARBOUR · FLAGSHIP",
+        "user_theme_opt_7": "DRIFT · HAULER",
+        "user_theme_opt_8": "Custom colours…",
+        "user_skin": "Interface skin",
+        "user_skin_opt_0": "ORBITAL · classic silver",
+        "user_skin_opt_1": "SHIPBOARD · operator terminal",
         "user_layout_theme": "Layout architecture",
         "user_layout_theme_opt_0": "01 · ORBITAL CORE",
         "user_layout_theme_opt_1": "02 · COMMAND DECK",
@@ -848,7 +882,13 @@
         "user_theme_opt_2": "曜金",
         "user_theme_opt_3": "余烬",
         "user_theme_opt_4": "星紫",
-        "user_theme_opt_5": "自定义配色…",
+        "user_theme_opt_5": "OXIDE · 绛红舰系",
+        "user_theme_opt_6": "HARBOUR · 冷蓝旗舰",
+        "user_theme_opt_7": "DRIFT · 橙棕货船",
+        "user_theme_opt_8": "自定义配色…",
+        "user_skin": "界面皮肤",
+        "user_skin_opt_0": "ORBITAL · 经典银白",
+        "user_skin_opt_1": "SHIPBOARD · 舰载终端",
         "user_layout_theme": "界面架构主题",
         "user_layout_theme_opt_0": "01 · 轨道中枢",
         "user_layout_theme_opt_1": "02 · 舰桥指挥",
@@ -957,7 +997,13 @@
         "user_theme_opt_2": "Солнечное золото",
         "user_theme_opt_3": "Угли",
         "user_theme_opt_4": "Звёздный фиолетовый",
-        "user_theme_opt_5": "Свои цвета…",
+        "user_theme_opt_5": "OXIDE · корвет",
+        "user_theme_opt_6": "HARBOUR · флагман",
+        "user_theme_opt_7": "DRIFT · грузовик",
+        "user_theme_opt_8": "Свои цвета…",
+        "user_skin": "Оформление интерфейса",
+        "user_skin_opt_0": "ORBITAL · классическое серебряное кольцо",
+        "user_skin_opt_1": "SHIPBOARD · пульт оператора",
         "user_layout_theme": "Архитектура компоновки",
         "user_layout_theme_opt_0": "01 · Орбитальное ядро",
         "user_layout_theme_opt_1": "02 · Командный мостик",
@@ -1066,7 +1112,13 @@
         "user_theme_opt_2": "Dorado solar",
         "user_theme_opt_3": "Brasa",
         "user_theme_opt_4": "Violeta estelar",
-        "user_theme_opt_5": "Colores personalizados…",
+        "user_theme_opt_5": "OXIDE · corbeta",
+        "user_theme_opt_6": "HARBOUR · buque insignia",
+        "user_theme_opt_7": "DRIFT · carguero",
+        "user_theme_opt_8": "Colores personalizados…",
+        "user_skin": "Máscara de interfaz",
+        "user_skin_opt_0": "ORBITAL · anillo plateado clásico",
+        "user_skin_opt_1": "SHIPBOARD · terminal de operador",
         "user_layout_theme": "Arquitectura de diseño",
         "user_layout_theme_opt_0": "01 · Núcleo orbital",
         "user_layout_theme_opt_1": "02 · Puente de mando",
@@ -1175,7 +1227,13 @@
         "user_theme_opt_2": "Dorado solar",
         "user_theme_opt_3": "Brasa",
         "user_theme_opt_4": "Violeta estelar",
-        "user_theme_opt_5": "Colores personalizados…",
+        "user_theme_opt_5": "OXIDE · corbeta",
+        "user_theme_opt_6": "HARBOUR · buque insignia",
+        "user_theme_opt_7": "DRIFT · carguero",
+        "user_theme_opt_8": "Colores personalizados…",
+        "user_skin": "Máscara de interfaz",
+        "user_skin_opt_0": "ORBITAL · anillo plateado clásico",
+        "user_skin_opt_1": "SHIPBOARD · terminal de operador",
         "user_layout_theme": "Arquitectura de diseño",
         "user_layout_theme_opt_0": "01 · Núcleo orbital",
         "user_layout_theme_opt_1": "02 · Puente de mando",
@@ -1284,7 +1342,13 @@
         "user_theme_opt_2": "Dourado solar",
         "user_theme_opt_3": "Brasa",
         "user_theme_opt_4": "Violeta estelar",
-        "user_theme_opt_5": "Cores personalizadas…",
+        "user_theme_opt_5": "OXIDE · corveta",
+        "user_theme_opt_6": "HARBOUR · navio-almirante",
+        "user_theme_opt_7": "DRIFT · cargueiro",
+        "user_theme_opt_8": "Cores personalizadas…",
+        "user_skin": "Tema da interface",
+        "user_skin_opt_0": "ORBITAL · anel prateado clássico",
+        "user_skin_opt_1": "SHIPBOARD · terminal do operador",
         "user_layout_theme": "Arquitetura do layout",
         "user_layout_theme_opt_0": "01 · Núcleo orbital",
         "user_layout_theme_opt_1": "02 · Ponte de comando",
@@ -1393,7 +1457,13 @@
         "user_theme_opt_2": "Dourado solar",
         "user_theme_opt_3": "Brasa",
         "user_theme_opt_4": "Violeta estelar",
-        "user_theme_opt_5": "Cores personalizadas…",
+        "user_theme_opt_5": "OXIDE · corveta",
+        "user_theme_opt_6": "HARBOUR · navio-almirante",
+        "user_theme_opt_7": "DRIFT · cargueiro",
+        "user_theme_opt_8": "Cores personalizadas…",
+        "user_skin": "Tema da interface",
+        "user_skin_opt_0": "ORBITAL · anel prateado clássico",
+        "user_skin_opt_1": "SHIPBOARD · terminal do operador",
         "user_layout_theme": "Arquitetura do layout",
         "user_layout_theme_opt_0": "01 · Núcleo orbital",
         "user_layout_theme_opt_1": "02 · Ponte de comando",
@@ -1502,7 +1572,13 @@
         "user_theme_opt_2": "Solargold",
         "user_theme_opt_3": "Glut",
         "user_theme_opt_4": "Sternenviolett",
-        "user_theme_opt_5": "Eigene Farben…",
+        "user_theme_opt_5": "OXIDE · Korvette",
+        "user_theme_opt_6": "HARBOUR · Flaggschiff",
+        "user_theme_opt_7": "DRIFT · Frachter",
+        "user_theme_opt_8": "Eigene Farben…",
+        "user_skin": "Oberflächen-Skin",
+        "user_skin_opt_0": "ORBITAL · klassischer Silberring",
+        "user_skin_opt_1": "SHIPBOARD · Bedienterminal",
         "user_layout_theme": "Layout-Architektur",
         "user_layout_theme_opt_0": "01 · ORBITALKERN",
         "user_layout_theme_opt_1": "02 · KOMMANDODECK",
@@ -1611,7 +1687,13 @@
         "user_theme_opt_2": "ソーラー ゴールド",
         "user_theme_opt_3": "エンバー",
         "user_theme_opt_4": "ステラー バイオレット",
-        "user_theme_opt_5": "カスタム カラー…",
+        "user_theme_opt_5": "OXIDE · コルベット",
+        "user_theme_opt_6": "HARBOUR · 旗艦",
+        "user_theme_opt_7": "DRIFT · 貨物船",
+        "user_theme_opt_8": "カスタム カラー…",
+        "user_skin": "インターフェーススキン",
+        "user_skin_opt_0": "ORBITAL · クラシック銀白",
+        "user_skin_opt_1": "SHIPBOARD · オペレータ端末",
         "user_layout_theme": "レイアウト アーキテクチャ",
         "user_layout_theme_opt_0": "01 · オービタル コア",
         "user_layout_theme_opt_1": "02 · コマンド デッキ",
@@ -1720,7 +1802,13 @@
         "user_theme_opt_2": "Or solaire",
         "user_theme_opt_3": "Braise",
         "user_theme_opt_4": "Violet stellaire",
-        "user_theme_opt_5": "Couleurs personnalisées…",
+        "user_theme_opt_5": "OXIDE · corvette",
+        "user_theme_opt_6": "HARBOUR · vaisseau amiral",
+        "user_theme_opt_7": "DRIFT · cargo",
+        "user_theme_opt_8": "Couleurs personnalisées…",
+        "user_skin": "Habillage de l’interface",
+        "user_skin_opt_0": "ORBITAL · anneau argenté classique",
+        "user_skin_opt_1": "SHIPBOARD · terminal opérateur",
         "user_layout_theme": "Architecture de mise en page",
         "user_layout_theme_opt_0": "01 · Cœur orbital",
         "user_layout_theme_opt_1": "02 · Pont de commandement",
@@ -1829,7 +1917,13 @@
         "user_theme_opt_2": "Złoto słoneczne",
         "user_theme_opt_3": "Żar",
         "user_theme_opt_4": "Gwiezdny fiolet",
-        "user_theme_opt_5": "Własne kolory…",
+        "user_theme_opt_5": "OXIDE · korweta",
+        "user_theme_opt_6": "HARBOUR · okręt flagowy",
+        "user_theme_opt_7": "DRIFT · frachtowiec",
+        "user_theme_opt_8": "Własne kolory…",
+        "user_skin": "Skórka interfejsu",
+        "user_skin_opt_0": "ORBITAL · klasyczny srebrny pierścień",
+        "user_skin_opt_1": "SHIPBOARD · terminal operatora",
         "user_layout_theme": "Architektura układu",
         "user_layout_theme_opt_0": "01 · Rdzeń orbitalny",
         "user_layout_theme_opt_1": "02 · Pokład dowodzenia",
@@ -1938,7 +2032,13 @@
         "user_theme_opt_2": "솔라 골드",
         "user_theme_opt_3": "엠버",
         "user_theme_opt_4": "스텔라 바이올렛",
-        "user_theme_opt_5": "사용자 지정 색상…",
+        "user_theme_opt_5": "OXIDE · 코르벳",
+        "user_theme_opt_6": "HARBOUR · 기함",
+        "user_theme_opt_7": "DRIFT · 화물선",
+        "user_theme_opt_8": "사용자 지정 색상…",
+        "user_skin": "인터페이스 스킨",
+        "user_skin_opt_0": "ORBITAL · 클래식 실버 링",
+        "user_skin_opt_1": "SHIPBOARD · 오퍼레이터 터미널",
         "user_layout_theme": "레이아웃 아키텍처",
         "user_layout_theme_opt_0": "01 · 오비탈 코어",
         "user_layout_theme_opt_1": "02 · 커맨드 데크",
@@ -2047,7 +2147,13 @@
         "user_theme_opt_2": "Güneş altını",
         "user_theme_opt_3": "Kor",
         "user_theme_opt_4": "Yıldız menekşesi",
-        "user_theme_opt_5": "Özel renkler…",
+        "user_theme_opt_5": "OXIDE · korvet",
+        "user_theme_opt_6": "HARBOUR · amiral gemisi",
+        "user_theme_opt_7": "DRIFT · yük gemisi",
+        "user_theme_opt_8": "Özel renkler…",
+        "user_skin": "Arayüz kabuğu",
+        "user_skin_opt_0": "ORBITAL · klasik gümüş halka",
+        "user_skin_opt_1": "SHIPBOARD · operatör terminali",
         "user_layout_theme": "Yerleşim mimarisi",
         "user_layout_theme_opt_0": "01 · Orbital Çekirdek",
         "user_layout_theme_opt_1": "02 · Komuta Güvertesi",
@@ -2156,7 +2262,13 @@
         "user_theme_opt_2": "曜金",
         "user_theme_opt_3": "餘燼",
         "user_theme_opt_4": "星紫",
-        "user_theme_opt_5": "自訂色彩…",
+        "user_theme_opt_5": "OXIDE · 絳紅艦系",
+        "user_theme_opt_6": "HARBOUR · 冷藍旗艦",
+        "user_theme_opt_7": "DRIFT · 橙棕貨船",
+        "user_theme_opt_8": "自訂色彩…",
+        "user_skin": "介面外觀",
+        "user_skin_opt_0": "ORBITAL · 經典銀白",
+        "user_skin_opt_1": "SHIPBOARD · 艦載操作終端",
         "user_layout_theme": "版面架構",
         "user_layout_theme_opt_0": "01 · 軌道核心",
         "user_layout_theme_opt_1": "02 · 指揮甲板",

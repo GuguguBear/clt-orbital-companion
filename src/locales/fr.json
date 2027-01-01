@@ -581,7 +581,7 @@
     "user_theme_opt_2": "Or solaire",
     "user_theme_opt_3": "Braise",
     "user_theme_opt_4": "Violet stellaire",
-    "user_theme_opt_5": "Couleurs personnalisées…",
+    "user_theme_opt_5": "OXIDE · corvette",
     "user_layout_theme": "Architecture de mise en page",
     "user_layout_theme_opt_0": "01 · Cœur orbital",
     "user_layout_theme_opt_1": "02 · Pont de commandement",
@@ -680,7 +680,13 @@
     "user_companion_port": "Port du compagnon sur 127.0.0.1 (1024–65535)",
     "user_companion_token": "Jeton partagé facultatif",
     "user_simulation_fallback": "Simulation de secours lorsque le compagnon est hors ligne",
-    "user_companion_note": "Aucun exécutable n’est fourni dans le fond d’écran. Sans compagnon, il affiche **spectre audio + médias + simulation clairement identifiée**. Activez le compagnon local pour diffuser les données réelles CPU/GPU/mémoire/réseau/processus uniquement via ws://127.0.0.1."
+    "user_companion_note": "Aucun exécutable n’est fourni dans le fond d’écran. Sans compagnon, il affiche **spectre audio + médias + simulation clairement identifiée**. Activez le compagnon local pour diffuser les données réelles CPU/GPU/mémoire/réseau/processus uniquement via ws://127.0.0.1.",
+    "user_theme_opt_6": "HARBOUR · vaisseau amiral",
+    "user_theme_opt_7": "DRIFT · cargo",
+    "user_theme_opt_8": "Couleurs personnalisées…",
+    "user_skin": "Habillage de l’interface",
+    "user_skin_opt_0": "ORBITAL · anneau argenté classique",
+    "user_skin_opt_1": "SHIPBOARD · terminal opérateur"
   },
   "sim": {
     "notification.0": [

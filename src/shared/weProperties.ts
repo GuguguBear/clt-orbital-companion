@@ -7,6 +7,7 @@
 import { ARCHITECTURES } from './architecture';
 import { SUPPORT_LINKS } from './support';
 import { WE_LOCALE_VARIANTS, getTranslatedPack } from './locales';
+import { SHIPBOARD_THEMES, SHIP_THEME_IDS } from './shipboard';
 
 const SUPPORT_LINK_LINE = SUPPORT_LINKS.map((link) => `[${link.label}](${link.url})`).join(' · ');
 
@@ -69,7 +70,18 @@ export const WE_PROPERTY_SPECS: WePropertySpec[] = [
       { value: 'gold', label: { en: 'Solar gold', zh: '曜金' } },
       { value: 'ember', label: { en: 'Ember', zh: '余烬' } },
       { value: 'violet', label: { en: 'Stellar violet', zh: '星紫' } },
+      ...SHIP_THEME_IDS.map((id) => {
+        const spec = SHIPBOARD_THEMES[id];
+        return { value: id, label: { en: `${spec.code} · ${spec.en}`, zh: `${spec.code} · ${spec.zh}` } };
+      }),
       { value: 'custom', label: { en: 'Custom colours…', zh: '自定义配色…' } },
+    ],
+  },
+  {
+    key: 'skin', type: 'combo', value: 'orbital', label: { en: 'Interface skin', zh: '界面皮肤' },
+    options: [
+      { value: 'orbital', label: { en: 'ORBITAL · classic silver', zh: 'ORBITAL · 经典银白' } },
+      { value: 'shipboard', label: { en: 'SHIPBOARD · operator terminal', zh: 'SHIPBOARD · 舰载终端' } },
     ],
   },
   {
@@ -337,6 +349,8 @@ export const PROJECT_DESCRIPTION = [
   '银白科幻圆环 · 条形码矩阵槽位 · 内环光丝流转。默认纯前端离线运行：音频频谱 + 媒体信息 + 模拟系统流；可选本地伴侣程序通过 ws://127.0.0.1 推送真实 CPU/GPU/内存/网络/进程遥测。',
   'Optional support, never required: Buy Me a Coffee — https://buymeacoffee.com/gugugubear · Ko-fi — https://ko-fi.com/gugugubear',
   '可选支持作者（完全自愿）：Buy Me a Coffee — https://buymeacoffee.com/gugugubear · Ko-fi — https://ko-fi.com/gugugubear',
+  'Two surface skins: ORBITAL (classic silver ring) and SHIPBOARD (original shipboard operator terminal) with three colour ship series — OXIDE, HARBOUR and DRIFT.',
+  '两套界面皮肤：ORBITAL（经典银白圆环）与 SHIPBOARD（原创舰载操作终端），后者提供 OXIDE / HARBOUR / DRIFT 三套舰系配色。',
   'No executable is bundled. No data leaves your computer. Companion setup and preset authoring are documented separately and are not required for the wallpaper.',
 ].join('\n\n');
 

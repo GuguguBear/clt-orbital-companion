@@ -7,7 +7,7 @@ const root = process.cwd();
 
 test('every stylesheet font-size has a 12px floor or is a fixed size >= 12px', () => {
   let checked = 0;
-  for (const file of ['src/styles/runtime.css', 'src/studio/studio.css']) {
+  for (const file of ['src/styles/runtime.css', 'src/styles/shipboard.css', 'src/studio/studio.css', 'src/studio/shipboard.css']) {
     const css = readFileSync(resolve(root, file), 'utf8');
     for (const match of css.matchAll(/font-size:\s*([^;}{]+?);/g)) {
       const value = match[1].trim();

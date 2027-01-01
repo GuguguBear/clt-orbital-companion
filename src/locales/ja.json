@@ -581,7 +581,7 @@
     "user_theme_opt_2": "ソーラー ゴールド",
     "user_theme_opt_3": "エンバー",
     "user_theme_opt_4": "ステラー バイオレット",
-    "user_theme_opt_5": "カスタム カラー…",
+    "user_theme_opt_5": "OXIDE · コルベット",
     "user_layout_theme": "レイアウト アーキテクチャ",
     "user_layout_theme_opt_0": "01 · オービタル コア",
     "user_layout_theme_opt_1": "02 · コマンド デッキ",
@@ -680,7 +680,13 @@
     "user_companion_port": "127.0.0.1 のコンパニオン ポート（1024–65535）",
     "user_companion_token": "任意の共有トークン",
     "user_simulation_fallback": "コンパニオン オフライン時にシミュレーションへフォールバック",
-    "user_companion_note": "壁紙には実行ファイルは同梱されていません。コンパニオンなしでは **オーディオ スペクトル + メディア + 明確に表示されたシミュレーション** を表示します。ローカル コンパニオンを有効にすると、実際の CPU/GPU/メモリ/ネットワーク/プロセスのデータを ws://127.0.0.1 経由でのみストリーミングします。"
+    "user_companion_note": "壁紙には実行ファイルは同梱されていません。コンパニオンなしでは **オーディオ スペクトル + メディア + 明確に表示されたシミュレーション** を表示します。ローカル コンパニオンを有効にすると、実際の CPU/GPU/メモリ/ネットワーク/プロセスのデータを ws://127.0.0.1 経由でのみストリーミングします。",
+    "user_theme_opt_6": "HARBOUR · 旗艦",
+    "user_theme_opt_7": "DRIFT · 貨物船",
+    "user_theme_opt_8": "カスタム カラー…",
+    "user_skin": "インターフェーススキン",
+    "user_skin_opt_0": "ORBITAL · クラシック銀白",
+    "user_skin_opt_1": "SHIPBOARD · オペレータ端末"
   },
   "sim": {
     "notification.0": [

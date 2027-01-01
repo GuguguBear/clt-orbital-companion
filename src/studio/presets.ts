@@ -130,6 +130,66 @@ export const FULL_PRESETS: FullPreset[] = [
       return c;
     },
   },
+  {
+    id: 'shipboard-oxide',
+    name: '舰载终端 · OXIDE',
+    en: 'SHIPBOARD OXIDE',
+    desc: '原创舰载操作终端 · 绛红舰系 · 深蓝黑 MFD 面板 · 青色仪表 · 实心面板低磨砂 · 24 路遥测',
+    build: () => {
+      const c = createDefaultConfig();
+      c.meta.name = 'SHIPBOARD OXIDE // 舰载终端';
+      c.meta.description = '原创舰载终端皮肤：绛红舰系、指挥舱标题带、青色仪表与真实状态灯；深色实心 MFD 面板，24 路遥测优先。';
+      c.appearance.skin = 'shipboard';
+      c.appearance.theme = 'oxide';
+      c.appearance.colors = { ...PALETTES.oxide };
+      c.appearance.fonts = { display: 'Rajdhani', mono: 'JetBrains Mono', scale: 1 };
+      c.appearance.ring.rotationSpeed = 0.22;
+      c.appearance.ring.matrixDensity = 1.15;
+      c.appearance.material = { scanlines: 0.1, grain: 0.035, vignette: 0.7, frost: 0.38 };
+      return c;
+    },
+  },
+  {
+    id: 'shipboard-harbour',
+    name: '舰载终端 · HARBOUR',
+    en: 'SHIPBOARD HARBOUR',
+    desc: '原创舰载操作终端 · 冷蓝旗舰 · 蓝色识别带 · 琥珀警示 · 略大读数 · 24 路遥测',
+    build: () => {
+      const c = createDefaultConfig();
+      c.meta.name = 'SHIPBOARD HARBOUR // 舰载终端';
+      c.meta.description = '原创舰载终端皮肤：冷蓝旗舰舰系、蓝色识别带、琥珀警示与略大读数；强调可读性的 24 路遥测布局。';
+      c.appearance.skin = 'shipboard';
+      c.appearance.theme = 'harbour';
+      c.appearance.colors = { ...PALETTES.harbour };
+      c.appearance.fonts = { display: 'Rajdhani', mono: 'JetBrains Mono', scale: 1.03 };
+      c.appearance.ring.rotationSpeed = 0.18;
+      c.appearance.ring.matrixDensity = 1.05;
+      c.appearance.ring.filamentDensity = 0.9;
+      c.appearance.material = { scanlines: 0.08, grain: 0.03, vignette: 0.68, frost: 0.42 };
+      return c;
+    },
+  },
+  {
+    id: 'shipboard-drift',
+    name: '舰载终端 · DRIFT',
+    en: 'SHIPBOARD DRIFT',
+    desc: '原创舰载操作终端 · 橙棕货船 · 煤黑底 · Atari 橙识别 · CRT 绿状态 · 更明显的旧设备质感',
+    build: () => {
+      const c = createDefaultConfig();
+      c.meta.name = 'SHIPBOARD DRIFT // 舰载终端';
+      c.meta.description = '原创舰载终端皮肤：橙棕货船舰系、煤黑底与 Atari 橙识别、CRT 绿状态、Share Tech Mono 等宽字与更明显的旧设备质感。';
+      c.appearance.skin = 'shipboard';
+      c.appearance.theme = 'drift';
+      c.appearance.colors = { ...PALETTES.drift };
+      c.appearance.fonts = { display: 'Rajdhani', mono: 'Share Tech Mono', scale: 0.98 };
+      c.appearance.ring.rotationSpeed = 0.28;
+      c.appearance.ring.matrixDensity = 1.28;
+      c.appearance.ring.filamentDensity = 0.85;
+      c.appearance.material = { scanlines: 0.18, grain: 0.085, vignette: 0.74, frost: 0.3 };
+      c.appearance.motion = { level: 'calm', performanceTier: 'balanced', audioReactivity: 0.9 };
+      return c;
+    },
+  },
 ];
 
 export function findPresetByTheme(theme: string): FullPreset {

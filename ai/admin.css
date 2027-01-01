@@ -1652,3 +1652,379 @@ h3 em { font-family: var(--mono); font-style: normal; font-size: 9.5px; color: v
     scroll-behavior: auto !important;
   }
 }
+
+/* ==========================================================================
+   SHIPBOARD console themes (original design, v2.3.0)
+
+   Mirrors src/shared/shipboard.ts. The console chrome can switch between the
+   original ORBITAL silver look and the three SHIPBOARD ship series. The skin
+   is stored locally (clt.ai.skin) and never changes any HUD/companion data.
+   ========================================================================== */
+.theme-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 31px;
+  padding: 0 5px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: rgba(6, 9, 12, 0.72);
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.theme-picker select {
+  width: auto;
+  height: 100%;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+.theme-picker select option { background: #070b0e; color: #e9eff5; }
+.theme-picker:hover,
+.theme-picker:focus-within { border-color: rgba(var(--accent-rgb), 0.55); }
+
+html[data-skin="shipboard"] {
+  --radius: 0px;
+  color-scheme: dark;
+}
+html[data-skin="shipboard"][data-variant="oxide"] {
+  --bg: #05090f;
+  --field: rgba(5, 9, 15, 0.66);
+  --primary: #e8eff4;
+  --primary-rgb: 232, 239, 244;
+  --text: var(--primary);
+  --muted: #9caeb9;
+  --dim: #7b8d99;
+  --accent: #77d3e1;
+  --accent-strong: #b7eef5;
+  --accent-rgb: 119, 211, 225;
+  --warn: #f0bf57;
+  --warn-rgb: 240, 191, 87;
+  --danger: #ff6259;
+  --danger-rgb: 255, 98, 89;
+  --line: rgba(232, 239, 244, 0.12);
+  --field-line: rgba(232, 239, 244, 0.2);
+  --ship-ink: #e8eff4;
+  --ship-ink-rgb: 232, 239, 244;
+  --ship-muted: #9caeb9;
+  --ship-dim: #7b8d99;
+  --ship-bg: #05090f;
+  --ship-bg-rgb: 5, 9, 15;
+  --ship-panel: #08141d;
+  --ship-panel-rgb: 8, 20, 29;
+  --ship-panel-2: #0d1d28;
+  --ship-panel-2-rgb: 13, 29, 40;
+  --ship-identity: #7a2832;
+  --ship-identity-rgb: 122, 40, 50;
+  --ship-identity-bright: #d65a63;
+  --ship-identity-bright-rgb: 214, 90, 99;
+  --ship-instrument: #77d3e1;
+  --ship-instrument-rgb: 119, 211, 225;
+  --ship-ok: #6adfa9;
+  --ship-ok-rgb: 106, 223, 169;
+  --ship-warn: #f0bf57;
+  --ship-warn-rgb: 240, 191, 87;
+  --ship-critical: #ff6259;
+  --ship-critical-rgb: 255, 98, 89;
+  --ship-line: #1c3943;
+  --ship-line-strong: #2c5966;
+}
+html[data-skin="shipboard"][data-variant="harbour"] {
+  --bg: #030b14;
+  --field: rgba(3, 11, 20, 0.66);
+  --primary: #e4f1fb;
+  --primary-rgb: 228, 241, 251;
+  --text: var(--primary);
+  --muted: #93a9ba;
+  --dim: #738796;
+  --accent: #8fd3ff;
+  --accent-strong: #c6e8ff;
+  --accent-rgb: 143, 211, 255;
+  --warn: #ffb65a;
+  --warn-rgb: 255, 182, 90;
+  --danger: #ff6b5c;
+  --danger-rgb: 255, 107, 92;
+  --line: rgba(228, 241, 251, 0.12);
+  --field-line: rgba(228, 241, 251, 0.2);
+  --ship-ink: #e4f1fb;
+  --ship-ink-rgb: 228, 241, 251;
+  --ship-muted: #93a9ba;
+  --ship-dim: #738796;
+  --ship-bg: #030b14;
+  --ship-bg-rgb: 3, 11, 20;
+  --ship-panel: #06131f;
+  --ship-panel-rgb: 6, 19, 31;
+  --ship-panel-2: #0a1c2b;
+  --ship-panel-2-rgb: 10, 28, 43;
+  --ship-identity: #1d4e75;
+  --ship-identity-rgb: 29, 78, 117;
+  --ship-identity-bright: #6fbbff;
+  --ship-identity-bright-rgb: 111, 187, 255;
+  --ship-instrument: #8fd3ff;
+  --ship-instrument-rgb: 143, 211, 255;
+  --ship-ok: #7adbb1;
+  --ship-ok-rgb: 122, 219, 177;
+  --ship-warn: #ffb65a;
+  --ship-warn-rgb: 255, 182, 90;
+  --ship-critical: #ff6b5c;
+  --ship-critical-rgb: 255, 107, 92;
+  --ship-line: #173645;
+  --ship-line-strong: #28566c;
+}
+html[data-skin="shipboard"][data-variant="drift"] {
+  --bg: #0b0907;
+  --field: rgba(11, 9, 7, 0.66);
+  --primary: #f0e5d3;
+  --primary-rgb: 240, 229, 211;
+  --text: var(--primary);
+  --muted: #b7a58f;
+  --dim: #88786a;
+  --accent: #d8b36c;
+  --accent-strong: #f6dca4;
+  --accent-rgb: 216, 179, 108;
+  --warn: #f2c14e;
+  --warn-rgb: 242, 193, 78;
+  --danger: #ff6650;
+  --danger-rgb: 255, 102, 80;
+  --line: rgba(240, 229, 211, 0.12);
+  --field-line: rgba(240, 229, 211, 0.2);
+  --ship-ink: #f0e5d3;
+  --ship-ink-rgb: 240, 229, 211;
+  --ship-muted: #b7a58f;
+  --ship-dim: #88786a;
+  --ship-bg: #0b0907;
+  --ship-bg-rgb: 11, 9, 7;
+  --ship-panel: #15100b;
+  --ship-panel-rgb: 21, 16, 11;
+  --ship-panel-2: #1e1710;
+  --ship-panel-2-rgb: 30, 23, 16;
+  --ship-identity: #8a4f1e;
+  --ship-identity-rgb: 138, 79, 30;
+  --ship-identity-bright: #f08a2e;
+  --ship-identity-bright-rgb: 240, 138, 46;
+  --ship-instrument: #d8b36c;
+  --ship-instrument-rgb: 216, 179, 108;
+  --ship-ok: #8fe3b0;
+  --ship-ok-rgb: 143, 227, 176;
+  --ship-warn: #f2c14e;
+  --ship-warn-rgb: 242, 193, 78;
+  --ship-critical: #ff6650;
+  --ship-critical-rgb: 255, 102, 80;
+  --ship-line: #3b2d20;
+  --ship-line-strong: #59452f;
+}
+
+html[data-skin="shipboard"] .topbar {
+  border-bottom: 1px solid rgba(var(--ship-instrument-rgb), 0.32);
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.32), rgba(0, 0, 0, 0.24) 50%, transparent 80%),
+    linear-gradient(90deg, var(--ship-identity) 0%, rgba(var(--ship-identity-rgb), 0.58) 46%, rgba(var(--ship-identity-rgb), 0.1) 80%, transparent 100%),
+    linear-gradient(180deg, var(--ship-panel-2), var(--ship-panel));
+  box-shadow: inset 0 2px 0 var(--ship-identity-bright);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-skin="shipboard"] .topbar::before {
+  background: linear-gradient(90deg, var(--ship-instrument) 0, rgba(var(--ship-instrument-rgb), 0.28) 34%, rgba(var(--ship-identity-bright-rgb), 0.55) 60%, transparent 100%);
+}
+html[data-skin="shipboard"] .topbar::after {
+  background: repeating-linear-gradient(90deg, rgba(var(--ship-instrument-rgb), 0.42) 0 1px, transparent 1px 9px);
+  opacity: 0.5;
+}
+html[data-skin="shipboard"] .brand-mark { color: var(--ship-instrument); }
+html[data-skin="shipboard"] .brand-kicker { color: var(--ship-instrument); }
+html[data-skin="shipboard"] .brand-kicker::after { background: linear-gradient(90deg, rgba(var(--ship-instrument-rgb), 0.5), transparent); }
+html[data-skin="shipboard"] .brand h1 { letter-spacing: 0.14em; }
+html[data-skin="shipboard"] .brand h1 span,
+html[data-skin="shipboard"] .brand h1 .brand-version { border-left-color: rgba(var(--ship-ink-rgb), 0.18); }
+html[data-skin="shipboard"] .brand h1 span { color: rgba(var(--ship-ink-rgb), 0.62); }
+html[data-skin="shipboard"] .brand h1 .brand-version { color: var(--ship-instrument); }
+html[data-skin="shipboard"] .loopback-tag { color: rgba(var(--ship-ink-rgb), 0.64); }
+html[data-skin="shipboard"] .theme-picker {
+  border-color: rgba(var(--ship-ink-rgb), 0.2);
+  background: rgba(var(--ship-bg-rgb), 0.56);
+  color: rgba(var(--ship-ink-rgb), 0.62);
+}
+html[data-skin="shipboard"] .theme-picker select { color: var(--ship-ink); }
+html[data-skin="shipboard"] .theme-picker select option { background: var(--ship-panel); color: var(--ship-ink); }
+html[data-skin="shipboard"] .theme-picker:hover,
+html[data-skin="shipboard"] .theme-picker:focus-within { border-color: rgba(var(--ship-instrument-rgb), 0.62); }
+html[data-skin="shipboard"] .status-pill {
+  border-color: rgba(var(--ship-ink-rgb), 0.16);
+  background: rgba(var(--ship-bg-rgb), 0.58);
+  box-shadow: inset 2px 0 0 var(--ship-identity-bright);
+  color: rgba(var(--ship-ink-rgb), 0.78);
+}
+html[data-skin="shipboard"] .status-pill i { border-radius: 0; }
+html[data-skin="shipboard"] .status-pill.phase-idle i,
+html[data-skin="shipboard"] .status-pill.phase-done i { background: var(--ship-ok); box-shadow: 0 0 8px rgba(var(--ship-ok-rgb), 0.45); }
+html[data-skin="shipboard"] .status-pill.phase-listening i,
+html[data-skin="shipboard"] .status-pill.phase-thinking i,
+html[data-skin="shipboard"] .status-pill.phase-answering i { background: var(--ship-instrument); box-shadow: 0 0 8px rgba(var(--ship-instrument-rgb), 0.5); }
+html[data-skin="shipboard"] .status-pill.phase-speaking i { background: var(--ship-warn); box-shadow: 0 0 8px rgba(var(--ship-warn-rgb), 0.5); }
+html[data-skin="shipboard"] .status-pill.phase-error i { background: var(--ship-critical); box-shadow: 0 0 8px rgba(var(--ship-critical-rgb), 0.5); }
+
+html[data-skin="shipboard"] .panel,
+html[data-skin="shipboard"] .gate-panel {
+  border: 1px solid var(--ship-line);
+  background:
+    linear-gradient(180deg, rgba(var(--ship-panel-2-rgb), 0.95) 0%, rgba(var(--ship-panel-rgb), 0.96) 38%, rgba(var(--ship-bg-rgb), 0.97) 100%);
+  box-shadow: inset 0 1px 0 rgba(var(--ship-ink-rgb), 0.055), 0 12px 30px rgba(0, 0, 0, 0.3);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-skin="shipboard"] .panel::before {
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--ship-identity-bright), rgba(var(--ship-identity-bright-rgb), 0.16) 46%, transparent);
+}
+html[data-skin="shipboard"] .panel::after {
+  background:
+    linear-gradient(var(--ship-instrument), var(--ship-instrument)) 0 0 / 14px 1px no-repeat,
+    linear-gradient(var(--ship-instrument), var(--ship-instrument)) 0 0 / 1px 14px no-repeat,
+    linear-gradient(var(--ship-identity-bright), var(--ship-identity-bright)) 100% 100% / 14px 1px no-repeat,
+    linear-gradient(var(--ship-identity-bright), var(--ship-identity-bright)) 100% 100% / 1px 14px no-repeat;
+  opacity: 0.85;
+}
+html[data-skin="shipboard"] .panel-head,
+html[data-skin="shipboard"] .provider-heading {
+  border-bottom: 1px solid rgba(var(--ship-ink-rgb), 0.13);
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.26) 56%, transparent 100%),
+    linear-gradient(90deg, var(--ship-identity) 0%, rgba(var(--ship-identity-rgb), 0.64) 56%, rgba(var(--ship-identity-rgb), 0.12) 100%);
+  box-shadow: inset 2px 0 0 var(--ship-identity-bright);
+}
+html[data-skin="shipboard"] .panel-head h2,
+html[data-skin="shipboard"] .provider-heading h2 { color: var(--ship-ink); letter-spacing: 0.07em; }
+html[data-skin="shipboard"] .eyebrow { color: var(--ship-instrument); }
+html[data-skin="shipboard"] .eyebrow span { color: rgba(var(--ship-ink-rgb), 0.55); }
+html[data-skin="shipboard"] .gate-panel {
+  border-color: rgba(var(--ship-instrument-rgb), 0.42);
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.2) 58%, transparent),
+    linear-gradient(90deg, rgba(var(--ship-identity-rgb), 0.7) 0%, rgba(var(--ship-identity-rgb), 0.22) 58%, transparent 100%),
+    linear-gradient(180deg, var(--ship-panel-2), var(--ship-bg));
+}
+html[data-skin="shipboard"] .gate-panel::before {
+  left: 0; right: 0; top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--ship-identity-bright), rgba(var(--ship-instrument-rgb), 0.4) 55%, transparent);
+}
+html[data-skin="shipboard"] .gate-panel::after {
+  background:
+    linear-gradient(var(--ship-instrument), var(--ship-instrument)) 0 0 / 15px 1px no-repeat,
+    linear-gradient(var(--ship-instrument), var(--ship-instrument)) 0 0 / 1px 15px no-repeat,
+    linear-gradient(var(--ship-identity-bright), var(--ship-identity-bright)) 100% 100% / 15px 1px no-repeat,
+    linear-gradient(var(--ship-identity-bright), var(--ship-identity-bright)) 100% 100% / 1px 15px no-repeat;
+  opacity: 0.8;
+}
+html[data-skin="shipboard"] .gate-lead,
+html[data-skin="shipboard"] .gate-notes span,
+html[data-skin="shipboard"] .side-note,
+html[data-skin="shipboard"] .provider-note { color: rgba(var(--ship-ink-rgb), 0.66); }
+html[data-skin="shipboard"] .gate-notes b { color: var(--ship-ink); }
+
+html[data-skin="shipboard"] .btn {
+  border-color: rgba(var(--ship-ink-rgb), 0.19);
+  background: linear-gradient(180deg, rgba(var(--ship-ink-rgb), 0.05), rgba(var(--ship-ink-rgb), 0.02));
+  color: var(--ship-ink);
+}
+html[data-skin="shipboard"] .btn:hover:not(:disabled) {
+  border-color: rgba(var(--ship-instrument-rgb), 0.68);
+  background: rgba(var(--ship-instrument-rgb), 0.09);
+  color: var(--ship-ink);
+}
+html[data-skin="shipboard"] .btn.primary {
+  color: #17120a;
+  border-color: var(--ship-warn);
+  background: linear-gradient(180deg, var(--ship-warn) 0%, rgba(var(--ship-warn-rgb), 0.78) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(0, 0, 0, 0.24);
+  font-weight: 700;
+}
+html[data-skin="shipboard"] .btn.primary:hover:not(:disabled) {
+  color: #0f0c06;
+  border-color: #fff2d6;
+  background: linear-gradient(180deg, var(--ship-warn) 0%, var(--ship-warn) 100%);
+}
+html[data-skin="shipboard"] .btn.primary.is-busy::after { border-color: rgba(5, 8, 11, 0.24); border-top-color: #05080b; }
+html[data-skin="shipboard"] .btn.ghost { border-color: rgba(var(--ship-ink-rgb), 0.15); color: rgba(var(--ship-ink-rgb), 0.72); background: transparent; }
+html[data-skin="shipboard"] .btn.ghost:hover:not(:disabled) { border-color: rgba(var(--ship-instrument-rgb), 0.52); background: rgba(var(--ship-instrument-rgb), 0.07); color: var(--ship-ink); }
+html[data-skin="shipboard"] .btn.danger { border-color: rgba(var(--ship-critical-rgb), 0.55); background: rgba(var(--ship-critical-rgb), 0.08); color: #ffd2cb; }
+html[data-skin="shipboard"] .btn.danger-text { color: #ffb0a6; }
+html[data-skin="shipboard"] input[type="text"],
+html[data-skin="shipboard"] input[type="password"],
+html[data-skin="shipboard"] input[type="url"],
+html[data-skin="shipboard"] input[type="search"],
+html[data-skin="shipboard"] textarea,
+html[data-skin="shipboard"] select {
+  border-color: rgba(var(--ship-ink-rgb), 0.2);
+  background: rgba(var(--ship-bg-rgb), 0.56);
+  color: var(--ship-ink);
+}
+html[data-skin="shipboard"] input:focus,
+html[data-skin="shipboard"] textarea:focus,
+html[data-skin="shipboard"] select:focus { border-color: rgba(var(--ship-instrument-rgb), 0.68); box-shadow: inset 0 0 0 1px rgba(var(--ship-instrument-rgb), 0.18); }
+html[data-skin="shipboard"] ::selection { background: rgba(var(--ship-identity-bright-rgb), 0.34); color: #fff; }
+
+html[data-skin="shipboard"] .provider-item { border-bottom-color: rgba(var(--ship-ink-rgb), 0.07); color: var(--ship-ink); }
+html[data-skin="shipboard"] .provider-item:hover { background: rgba(var(--ship-instrument-rgb), 0.05); border-color: rgba(var(--ship-instrument-rgb), 0.18); }
+html[data-skin="shipboard"] .provider-item.selected {
+  background: linear-gradient(90deg, rgba(var(--ship-identity-bright-rgb), 0.16), rgba(var(--ship-identity-bright-rgb), 0.03) 58%, transparent);
+  border-color: rgba(var(--ship-identity-bright-rgb), 0.28);
+}
+html[data-skin="shipboard"] .provider-item.selected::before { background: var(--ship-identity-bright); box-shadow: none; width: 3px; }
+html[data-skin="shipboard"] .provider-dot { border-radius: 0; }
+html[data-skin="shipboard"] .vertex-summary {
+  border-color: rgba(var(--ship-ink-rgb), 0.12);
+  background: rgba(var(--ship-bg-rgb), 0.5);
+  box-shadow: inset 2px 0 0 var(--ship-instrument);
+}
+html[data-skin="shipboard"] .provider-heading { padding-top: 14px; }
+html[data-skin="shipboard"] .config-block { border-color: rgba(var(--ship-ink-rgb), 0.1); background: rgba(var(--ship-bg-rgb), 0.38); }
+html[data-skin="shipboard"] .active-strip,
+html[data-skin="shipboard"] .assistant-bar { border-color: rgba(var(--ship-ink-rgb), 0.12); background: rgba(var(--ship-bg-rgb), 0.4); }
+
+html[data-skin="shipboard"] .msg-head { color: rgba(var(--ship-ink-rgb), 0.5); }
+html[data-skin="shipboard"] .msg-user .msg-role { color: var(--ship-identity-bright); }
+html[data-skin="shipboard"] .msg-body {
+  border: 1px solid rgba(var(--ship-ink-rgb), 0.13);
+  background: linear-gradient(180deg, rgba(var(--ship-panel-2-rgb), 0.9), rgba(var(--ship-bg-rgb), 0.92));
+  color: var(--ship-ink);
+}
+html[data-skin="shipboard"] .msg-user .msg-body {
+  border-color: rgba(var(--ship-identity-bright-rgb), 0.55);
+  background: linear-gradient(180deg, rgba(var(--ship-identity-rgb), 0.38), rgba(var(--ship-bg-rgb), 0.9));
+  box-shadow: inset -3px 0 0 var(--ship-identity-bright);
+}
+html[data-skin="shipboard"] .msg-assistant .msg-body {
+  border-left: 2px solid var(--ship-instrument);
+  box-shadow: inset 3px 0 0 rgba(var(--ship-instrument-rgb), 0.08);
+}
+html[data-skin="shipboard"] .composer {
+  border-color: rgba(var(--ship-instrument-rgb), 0.38);
+  background: rgba(var(--ship-bg-rgb), 0.6);
+  box-shadow: inset 2px 0 0 var(--ship-instrument);
+}
+html[data-skin="shipboard"] .composer:focus-within { border-color: var(--ship-instrument); box-shadow: inset 2px 0 0 var(--ship-identity-bright); }
+html[data-skin="shipboard"] .prompt-chip {
+  border-color: rgba(var(--ship-ink-rgb), 0.16);
+  background: rgba(var(--ship-ink-rgb), 0.025);
+  color: rgba(var(--ship-ink-rgb), 0.72);
+}
+html[data-skin="shipboard"] .prompt-chip:hover { border-color: rgba(var(--ship-instrument-rgb), 0.55); background: rgba(var(--ship-instrument-rgb), 0.07); color: var(--ship-ink); }
+html[data-skin="shipboard"] .chat-empty::before { border-color: rgba(var(--ship-instrument-rgb), 0.12); box-shadow: 0 0 0 36px rgba(var(--ship-instrument-rgb), 0.02), 0 0 0 98px rgba(var(--ship-instrument-rgb), 0.014); }
+html[data-skin="shipboard"] .chat-orb i { background: radial-gradient(circle at 40% 35%, #fff 0 10%, var(--ship-identity-bright) 32% 55%, var(--ship-identity) 100%); box-shadow: 0 0 18px rgba(var(--ship-identity-bright-rgb), 0.5), 0 0 0 4px rgba(var(--ship-identity-bright-rgb), 0.08); }
+html[data-skin="shipboard"] .toast { border-color: var(--ship-identity-bright); background: var(--ship-panel-2); color: var(--ship-ink); }
+
+@media (max-width: 760px) {
+  .theme-picker { display: none; }
+}

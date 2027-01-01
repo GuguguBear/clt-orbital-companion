@@ -4,6 +4,8 @@
 >
 > **v2.2.0 说明：** 网络观测站通过 `clt-hud` control 通道提供，不新增 WE 属性、Schema 字段或持久化 HudConfig 字段；NextTrace 为可选外挂，详情见 [10](10-network-observatory.md)。
 
+> **v2.3.0 说明：** `appearance` 新增 `skin: "orbital" | "shipboard"`（缺省回退 `orbital`）；`theme` 枚举新增 `oxide` / `harbour` / `drift`，对应 SHIPBOARD 三套舰系。WE 新增 `skin` 组合框并扩展 `theme` 选项；Schema、默认值、映射与三端皮肤说明见 [11](11-shipboard-theme.md)。旧配置没有 `skin` 时继续按 ORBITAL 处理。
+
 机器可读 Schema：[`schema/hud-config.schema.json`](../schema/hud-config.schema.json)（JSON Schema 2020-12，由 `scripts/generate-schema.ts` 生成，`npm run schema` 可重新生成）。
 运行时校验器：[`src/shared/config.ts`](../src/shared/config.ts)；默认值/预设：[`src/shared/defaults.ts`](../src/shared/defaults.ts)；Studio 预设：[`src/studio/presets.ts`](../src/studio/presets.ts)。
 
@@ -299,5 +301,5 @@ WE 没有“粘贴全部属性”的接口：请把建议值作为参考逐项�
 
 ## 9. 校验与测试
 
-- 91 项单元测试覆盖：范围/类型/唯一性/流向回退、JSON/YAML 往返、全部预设符合 JSON Schema（Ajv 2020-12）、**64 路全实时矩阵（64 个唯一信号源、14+16+34 组成、Schema 的 coreIndex/processRank 边界、强制 64 槽/关闭模拟、协议清洗 `cpuCoreLoads`、Studio 完整预设）**、属性列表与本地化 token（107 个）、颜色往返 0–1↔Hex、WE 属性建议值往返、无效 JSON 降级、脱敏/黑名单（含进程路径账号段）、事件匹配、触发器时序/冷却、AudioAnalyzer 自动增益与衰减、**音乐→神经耦合（空间频段映射/音头触发/一次中继/持续电流/静音消退/静音扇区与 static 冻结/音频与事件计数隔离）**、协议清洗钳制（含进程路径/启动时间与网络字段上下限）、Simulator 场景、神经冲动调度（级联/核心命中/双脉冲/静态清空与恢复/自发信号静音过滤/分级预算/AI 视觉冲动不污染事件计数）、11 套界面架构枚举/Schema/配置往返与 WE `layout_theme` 映射、AMD Ryzen Master 温度输出解析、媒体控制 helper 白名单 dry-run、Windows 通知 helper 自测（仅通知桶、文本清理与长度边界）、Windows 事件日志 helper 自测（security 桶与合成事件）、真实遥测健康阈值监控（持续采样/锁存/冷却/间隙重置/忽略模拟快照）、伴侣 local-events 能力与 security 事件转发、托盘启动器 ASCII/语法与 03 启动方式静态检查、进程控制 helper 的 PID/名称/保护校验 dry-run、网络探测 helper 回环 Ping 指标、链路质量评分与速率格式、伴侣默认不启用 `process-controls`/`net-probes` 且无 token 时拒绝启用、遥测平滑完整性/帧率无关/静态吸附/空传感器/进程与端口归属、轨迹预热窗口、媒体进度、AiClient 握手/状态清洗/暂停断连/重连、版本单一来源/锁文件同步/显示接线、**12 语言映射/键完整/占位符一致/翻译比例/模拟事件/WE 14 区域块与支持链接**，以及全部样式表 `font-size` 的 12px 下限。AI 适配器/Bridge 的 37 项独立测试见 [08](08-ai-bridge.md)。
+- 96 项单元测试覆盖：范围/类型/唯一性/流向回退、JSON/YAML 往返、全部预设符合 JSON Schema（Ajv 2020-12）、**64 路全实时矩阵（64 个唯一信号源、14+16+34 组成、Schema 的 coreIndex/processRank 边界、强制 64 槽/关闭模拟、协议清洗 `cpuCoreLoads`、Studio 完整预设）**、属性列表与本地化 token（107 个）、颜色往返 0–1↔Hex、WE 属性建议值往返、无效 JSON 降级、脱敏/黑名单（含进程路径账号段）、事件匹配、触发器时序/冷却、AudioAnalyzer 自动增益与衰减、**音乐→神经耦合（空间频段映射/音头触发/一次中继/持续电流/静音消退/静音扇区与 static 冻结/音频与事件计数隔离）**、协议清洗钳制（含进程路径/启动时间与网络字段上下限）、Simulator 场景、神经冲动调度（级联/核心命中/双脉冲/静态清空与恢复/自发信号静音过滤/分级预算/AI 视觉冲动不污染事件计数）、11 套界面架构枚举/Schema/配置往返与 WE `layout_theme` 映射、AMD Ryzen Master 温度输出解析、媒体控制 helper 白名单 dry-run、Windows 通知 helper 自测（仅通知桶、文本清理与长度边界）、Windows 事件日志 helper 自测（security 桶与合成事件）、真实遥测健康阈值监控（持续采样/锁存/冷却/间隙重置/忽略模拟快照）、伴侣 local-events 能力与 security 事件转发、托盘启动器 ASCII/语法与 03 启动方式静态检查、进程控制 helper 的 PID/名称/保护校验 dry-run、网络探测 helper 回环 Ping 指标、链路质量评分与速率格式、伴侣默认不启用 `process-controls`/`net-probes` 且无 token 时拒绝启用、遥测平滑完整性/帧率无关/静态吸附/空传感器/进程与端口归属、轨迹预热窗口、媒体进度、AiClient 握手/状态清洗/暂停断连/重连、版本单一来源/锁文件同步/显示接线、**12 语言映射/键完整/占位符一致/翻译比例/模拟事件/WE 14 区域块与支持链接**，以及全部样式表 `font-size` 的 12px 下限。AI 适配器/Bridge 的 37 项独立测试见 [08](08-ai-bridge.md)。
 - E2E 额外验证了每个属性组实时生效、无效 `slots_json`/`rules_json` 的安全降级与 toast（不弹原生对话框）、原生 WE API 路径（无 shim）的监听注册/暂停零 rAF；`fiber` 还验证了玻璃面板样式、渲染缓存数量、真实事件脉冲计数、抽屉追踪、规则条件匹配高亮，以及切回 `orbital` 后追踪/纤维分支关闭。它不覆盖真实 WE 编辑器中的最终像素观感或长时帧率。

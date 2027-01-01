@@ -581,7 +581,7 @@
     "user_theme_opt_2": "Dorado solar",
     "user_theme_opt_3": "Brasa",
     "user_theme_opt_4": "Violeta estelar",
-    "user_theme_opt_5": "Colores personalizados…",
+    "user_theme_opt_5": "OXIDE · corbeta",
     "user_layout_theme": "Arquitectura de diseño",
     "user_layout_theme_opt_0": "01 · Núcleo orbital",
     "user_layout_theme_opt_1": "02 · Puente de mando",
@@ -680,7 +680,13 @@
     "user_companion_port": "Puerto del compañero en 127.0.0.1 (1024–65535)",
     "user_companion_token": "Token compartido opcional",
     "user_simulation_fallback": "Respaldo simulado cuando el compañero está desconectado",
-    "user_companion_note": "El fondo de pantalla no incluye ningún ejecutable. Sin un compañero, muestra **espectro de audio + multimedia + simulación claramente etiquetada**. Activa el compañero local para transmitir datos reales de CPU/GPU/memoria/red/procesos solo a través de ws://127.0.0.1."
+    "user_companion_note": "El fondo de pantalla no incluye ningún ejecutable. Sin un compañero, muestra **espectro de audio + multimedia + simulación claramente etiquetada**. Activa el compañero local para transmitir datos reales de CPU/GPU/memoria/red/procesos solo a través de ws://127.0.0.1.",
+    "user_theme_opt_6": "HARBOUR · buque insignia",
+    "user_theme_opt_7": "DRIFT · carguero",
+    "user_theme_opt_8": "Colores personalizados…",
+    "user_skin": "Máscara de interfaz",
+    "user_skin_opt_0": "ORBITAL · anillo plateado clásico",
+    "user_skin_opt_1": "SHIPBOARD · terminal de operador"
   },
   "sim": {
     "notification.0": [

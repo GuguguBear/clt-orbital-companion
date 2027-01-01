@@ -581,7 +581,7 @@
     "user_theme_opt_2": "솔라 골드",
     "user_theme_opt_3": "엠버",
     "user_theme_opt_4": "스텔라 바이올렛",
-    "user_theme_opt_5": "사용자 지정 색상…",
+    "user_theme_opt_5": "OXIDE · 코르벳",
     "user_layout_theme": "레이아웃 아키텍처",
     "user_layout_theme_opt_0": "01 · 오비탈 코어",
     "user_layout_theme_opt_1": "02 · 커맨드 데크",
@@ -680,7 +680,13 @@
     "user_companion_port": "127.0.0.1의 컴패니언 포트(1024–65535)",
     "user_companion_token": "선택적 공유 토큰",
     "user_simulation_fallback": "컴패니언 오프라인 시 시뮬레이션 대체",
-    "user_companion_note": "월페이퍼에는 실행 파일이 포함되지 않습니다. 컴패니언이 없으면 **오디오 스펙트럼 + 미디어 + 명확히 표시된 시뮬레이션**을 표시합니다. 로컬 컴패니언을 켜면 실제 CPU/GPU/메모리/네트워크/프로세스 데이터를 ws://127.0.0.1을 통해서만 스트리밍합니다."
+    "user_companion_note": "월페이퍼에는 실행 파일이 포함되지 않습니다. 컴패니언이 없으면 **오디오 스펙트럼 + 미디어 + 명확히 표시된 시뮬레이션**을 표시합니다. 로컬 컴패니언을 켜면 실제 CPU/GPU/메모리/네트워크/프로세스 데이터를 ws://127.0.0.1을 통해서만 스트리밍합니다.",
+    "user_theme_opt_6": "HARBOUR · 기함",
+    "user_theme_opt_7": "DRIFT · 화물선",
+    "user_theme_opt_8": "사용자 지정 색상…",
+    "user_skin": "인터페이스 스킨",
+    "user_skin_opt_0": "ORBITAL · 클래식 실버 링",
+    "user_skin_opt_1": "SHIPBOARD · 오퍼레이터 터미널"
   },
   "sim": {
     "notification.0": [

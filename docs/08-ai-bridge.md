@@ -2,6 +2,8 @@
 
 > **v2.0.0 默认实现更新：** 本文描述的 AI 控制台网页、HTTP API、`clt-ai` WS、24 家厂商、配置/缓存格式与助手字段继续有效；默认 03 已改用原生 Rust AI Bridge（`rust/clt-backend` 内），Node `ai/bridge.mjs` 与 PowerShell 语音 helper 仅作为手动回退/对照保留。原生实现的模块、测试与已知差异见 [09](09-rust-backend-migration.md) 与 [rust/README.md](../rust/README.md)。
 
+> **v2.3.0 主题更新：** AI 控制台新增原创 SHIPBOARD 舰载终端外观：默认 **OXIDE**，顶栏「界面」选择器可切换 OXIDE / HARBOUR / DRIFT / 经典 ORBITAL，选择保存在本地 `clt.ai.skin`（≤760px 自动收起）。主题仅是控制台展示层，不修改 provider、密钥、模型、聊天记录或 `/api/*` / WS 协议；镜像令牌与共享源的一致性由 `tests/unit/shipboard.test.ts` 校验。设计与令牌见 [11](11-shipboard-theme.md)。
+
 > 面向：想通过桌面 HUD 使用多个 AI 厂商、同时不希望把 API Key、遥测或通知正文交给壁纸页面或创意工坊内容的用户与开发者。
 >
 > 对应代码：[`ai/`](../ai/)（[providers.mjs](../ai/providers.mjs)、[bridge.mjs](../ai/bridge.mjs)、[assistant.mjs](../ai/assistant.mjs)、[assistantVoice.mjs](../ai/assistantVoice.mjs)、[assistant-voice.ps1](../ai/assistant-voice.ps1)、[vendored msedge-tts](../ai/vendor/msedge-tts/)、[standalone.mjs](../ai/standalone.mjs)、[admin.html](../ai/admin.html)、[admin.css](../ai/admin.css)、[admin.js](../ai/admin.js)）；壁纸侧：[`src/runtime/aiClient.ts`](../src/runtime/aiClient.ts)、[`src/runtime/HudEngine.ts`](../src/runtime/HudEngine.ts)、[`src/runtime/components/TopBar.tsx`](../src/runtime/components/TopBar.tsx)、[`src/runtime/components/HudStage.tsx`](../src/runtime/components/HudStage.tsx)、[`src/renderer/HudRenderer.ts`](../src/renderer/HudRenderer.ts)、[`src/renderer/neural.ts`](../src/renderer/neural.ts)。
@@ -156,7 +158,7 @@ npm run ai -- --token "use-a-long-random-token"
 
 ## 6. 控制台使用
 
-- 顶栏标题旁显示当前版本号（唯一来源为本项目 [package.json](../package.json)，与 `/api/status`、WS `hello` 中的 `version` 一致；本版为 `v2.2.0`）。每次用户可见更新都会递增版本，便于确认是否已刷新到新版本。
+- 顶栏标题旁显示当前版本号（唯一来源为本项目 [package.json](../package.json)，与 `/api/status`、WS `hello` 中的 `version` 一致；本版为 `v2.3.0`）。每次用户可见更新都会递增版本，便于确认是否已刷新到新版本。
 - **与 HUD 同源的视觉系统**：控制台现在与动态桌面使用同一套语法——近黑底（`#030506` 与面板深色渐变）、银白主墨（`#edf1f5`）、冰蓝强调（`#9bcfeb`）、琥珀提示（`#e6c07a`）和珊瑚告警（`#ff6b57`）；面板使用 1px 细线、方角、左上/右下角标与顶部发丝高光，而不再是圆角蓝色玻璃卡片。背景由同心轨道环、重复锥形刻度、机械条码弧、极慢旋转扫描弧、细网格、扫描线与暗角组成，统一放在可读内容之后；`prefers-reduced-motion` 下停止所有旋转与脉冲。
 - **本地字体**：Rajdhani（界面与正文）、Orbitron（版本号、序号等机械标记）、JetBrains Mono（状态、模型 ID、时间与输入）均来自 [ai/assets/fonts/](../ai/assets/fonts/)，随 Bridge 同源提供并附 SIL OFL 许可证文件。字体不进入壁纸包，也不从 CDN/在线字体加载；所有 `@font-face` 都指向 `/assets/fonts/*.woff2`，由严格 CSP 的 `font-src 'self'` 约束。
 - **排版与控件**：标题、厂商/模型列表、消息卡、输入框与操作按钮统一为细边、方角、紧凑大写索引与等宽状态读数；银色主按钮、描边次按钮、珊瑚危险按钮和高对比冰蓝聚焦边框构成固定层级。解锁门与侧栏底部继续提供两个自愿支持链接；对话气泡仍把厂商文本作为纯文本渲染，不引入 HTML/Markdown 执行面。
@@ -245,7 +247,7 @@ npm run ai -- --token "use-a-long-random-token"
 握手只接受路径 `/ws`、允许来源及 token。连接后服务端依次发送：
 
 ```json
-{"protocol":"clt-ai","v":1,"type":"hello","ts":0,"data":{"server":"clt-ai-bridge","version":"2.2.0","capabilities":["chat","models","voice-browser","desktop-voice"],"activeProvider":"openai","activeModel":"gpt-...","providerName":"OpenAI"}}
+{"protocol":"clt-ai","v":1,"type":"hello","ts":0,"data":{"server":"clt-ai-bridge","version":"2.3.0","capabilities":["chat","models","voice-browser","desktop-voice"],"activeProvider":"openai","activeModel":"gpt-...","providerName":"OpenAI"}}
 {"protocol":"clt-ai","v":1,"type":"state","ts":0,"data":{"phase":"idle","provider":"openai","model":"gpt-...","userText":"","assistantText":"","error":"","assistantAvailable":true,"assistantActive":false}}
 ```
 
@@ -286,9 +288,9 @@ npm run ai -- --token "use-a-long-random-token"
 
 ```powershell
 npm run build        # 生成 wallpaper/ 与 studio/
-npm run test:unit    # 91 项：既有单测 + AiClient + AI neural injection + 音乐→神经耦合 + 本机事件/托盘守卫 + 版本/多语言/文档链接守卫
+npm run test:unit    # 96 项：既有单测 + AiClient + AI neural injection + 音乐→神经耦合 + 本机事件/托盘守卫 + 版本/多语言/文档链接守卫
 npm run test:ai      # 37 项：厂商适配器 + Bridge + 桌面助手（fake voice）+ 云端转写 mock + 运行时依赖/临时清理/冷却测试 + 本地字体/CSP（无真实 Key/麦克风/外网）
-npm run test:e2e     # 20 步主 E2E
+npm run test:e2e     # 21 步主 E2E
 npm run test:e2e:ai  # 2 步 AI 集成 E2E（临时 CLT_AI_DATA_DIR）
 npm run verify       # 以上全部
 ```

@@ -6,6 +6,8 @@
 
 > **v2.2.0 更新：** 网络诊断弹窗新增 `EXIT AUDIT` / `ROUTE` 标签（出口审计、线路质量、可选 NextTrace）。不新增 WE 属性、下拉选项或本地化 token（仍 79 properties/14 localization/107 token/11 layout options），无需重新合并 WE `project.json`；仅同步 `wallpaper/index.html` 与 `assets/`。新标签仅在 Rust v2.2+ 后台能力下开放。
 
+> **v2.3.0 更新：** 新增 SHIPBOARD 皮肤（`skin`）与 OXIDE / HARBOUR / DRIFT 三套舰系。生成源现为 **79 个属性条目 / 59 个可调输入 / 10 个 combo**（19 slider、3 color、18 bool、9 textinput、7 group、7 groupend、6 text）；WE 主题选项顺序为 `silver, frost, gold, ember, violet, oxide, harbour, drift, custom`；`skin` 选项 `orbital / shipboard`。合并进 WE 编辑器生成的项目后，连同 WE 自管的 `schemecolor` 共 80 个属性；本地化仍为 14 个语言区域块，token 增至 **113**。必须重新合并 `project.json` 才能在 WE 侧栏看到 `skin` 与新主题选项；只同步 `wallpaper/index.html` + `assets/` 不足以显示新属性。详见 [11](11-shipboard-theme.md)。
+
 参考规范（官方文档，2026-12 版）：
 
 - AI 参考总览：<https://docs.wallpaperengine.io/web/ai-reference.md>
@@ -21,13 +23,13 @@
 ### 1.1 交付到 Wallpaper Engine 的项目目录（`wallpaper/`）
 
 ```text
-wallpaper/                          ← 唯一需要导入/发布的文件夹（纯静态，含 12 套语言包约 1.01 MB）
+wallpaper/                          ← 唯一需要导入/发布的文件夹（纯静态，含 12 套语言包约 1.04 MB）
 ├─ index.html                       ← 入口：经典 <script src="./assets/app.js">（非 ES module，规避 CEF file:// 潜在限制）
 ├─ project.json                     ← 完整项目定义：type=web、file=index.html、title/description/tags/rating、
 │                                      general.supportsaudioprocessing=true、general.properties、general.localization
 └─ assets/
-├─ app.js                        ← 运行时业务 + 渲染 + 平滑显示层 + Preact DOM（669,685 B，约 654 KiB，已压缩，无 sourcemap）
-   ├─ app.css                       ← 全部样式（112,689 B，约 110 KiB）
+├─ app.js                        ← 运行时业务 + 渲染 + 平滑显示层 + Preact DOM（676,269 B，约 660 KiB，已压缩，无 sourcemap）
+   ├─ app.css                       ← 全部样式（132,999 B，约 130 KiB）
    ├─ noise.png                     ← 96×96 静态颗粒纹理
    └─ fonts/
       ├─ Rajdhani-Regular/SemiBold/Bold.woff2
@@ -81,8 +83,8 @@ wallpaper/                          ← 唯一需要导入/发布的文件夹（
   - **分类**：`Sci-Fi`（唯一 genre）。**年龄分级**：`Everyone`，无性/暴力内容。
   - 未写入 `preview`、`version`、`workshopid`、`workshopurl` —— 这些由 Wallpaper Engine 在发布/更新时自行写入。
 - `general.supportsaudioprocessing: true`（运行时确实在顶层注册了音频监听；保存项目时编辑器会再次确认该标记）。
-- `general.properties`：78 项，其中 **58 个可调输入属性**、7 个 `group` / 7 个 `groupend`、6 条 `text` 说明（含顶部自愿支持说明）；19 个 slider、9 个 combo、3 个 color、18 个 bool、9 个 textinput。顺序从 100 连续编排。
-- `general.localization`：14 个 WE 语言区域块（`en-us`、`zh-chs`、`ru-ru`、`es-es`、`es-419`、`pt-br`、`pt-pt`、`de-de`、`ja-jp`、`fr-fr`、`pl-pl`、`ko-kr`、`tr-tr`、`zh-cht`），覆盖 107 个 `user_*` 标签/选项 token；所有可见标题/说明/下拉选项都使用 `user_*` token，未使用未文档化的 `ui_*`。
+- `general.properties`：79 项，其中 **59 个可调输入属性**、7 个 `group` / 7 个 `groupend`、6 条 `text` 说明（含顶部自愿支持说明）；19 个 slider、10 个 combo、3 个 color、18 个 bool、9 个 textinput。顺序从 100 连续编排。
+- `general.localization`：14 个 WE 语言区域块（`en-us`、`zh-chs`、`ru-ru`、`es-es`、`es-419`、`pt-br`、`pt-pt`、`de-de`、`ja-jp`、`fr-fr`、`pl-pl`、`ko-kr`、`tr-tr`、`zh-cht`），覆盖 113 个 `user_*` 标签/选项 token；所有可见标题/说明/下拉选项都使用 `user_*` token，未使用未文档化的 `ui_*`。
 
 ### 2.1 属性分组（右侧栏）
 
@@ -121,7 +123,7 @@ wallpaper/                          ← 唯一需要导入/发布的文件夹（
 1. 确认 `wallpaper/` 只包含 `index.html`、`project.json` 与 `assets/`，并放在一个独立空文件夹中（导入时编辑器会复制旁边所有文件）。
 2. 打开 Wallpaper Engine 编辑器 → 点击 **Create Wallpaper** → 选择 `wallpaper/index.html`（或把 HTML 文件拖入）。在 **New Web Wallpaper** 对话框里核对导入文件列表仅包含上述文件，再点 OK。
 3. 在编辑器中 **File → Quit** 完全关闭编辑器（编辑器持有 `project.json` 副本，运行中手改会被覆盖）。
-4. 运行合并脚本，把 58 个输入属性、支持说明、全部 12 语言 WE 标签与 `supportsaudioprocessing=true` 写入编辑器生成的 `project.json`；脚本自动备份，并保留编辑器写入的 `schemecolor`、翻转、版本、`workshopid` 等键：
+4. 运行合并脚本，把 59 个输入属性、支持说明、全部 12 语言 WE 标签与 `supportsaudioprocessing=true` 写入编辑器生成的 `project.json`；脚本自动备份，并保留编辑器写入的 `schemecolor`、翻转、版本、`workshopid` 等键：
 
    ```powershell
    node scripts/merge-we-project.mjs "C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine\projects\myprojects\<项目名>\project.json"
@@ -328,7 +330,7 @@ WE Web 壁纸输入能力有限：**无键盘、无右键/中键、无滚轮、�
 
 完成 §2.2 导入后，建议按顺序验收：
 
-1. **回归**：`npm install` → `npm run verify`（自动生成 project.json / schema、构建与原有 Node/legacy 91 项单测、37 项 AI Bridge 测试、20 步主 E2E 与 2 步 AI 集成 E2E，再运行 Rust check、136 项 Rust 自动化测试、release 构建/安装与两套 Rust 浏览器 E2E（2/2 与 20/20），并输出截图）。注：首次运行 Playwright 需要本机有 Chromium/Chrome；脚本会优先使用 `CHROMIUM_PATH` 或 Playwright 缓存。确认 HUD 顶栏/底栏显示当前 `package.json` 版本（本轮为 `v2.0.0`）；每次更新前按 [README 版本与更新](../README.md#版本与更新) 递增版本。
+1. **回归**：`npm install` → `npm run verify`（自动生成 project.json / schema、构建与原有 Node/legacy 96 项单测、37 项 AI Bridge 测试、21 步主 E2E 与 2 步 AI 集成 E2E，再运行 Rust check、136 项 Rust 自动化测试、release 构建/安装与两套 Rust 浏览器 E2E（2/2 与 21/21），并输出截图）。注：首次运行 Playwright 需要本机有 Chromium/Chrome；脚本会优先使用 `CHROMIUM_PATH` 或 Playwright 缓存。确认 HUD 顶栏/底栏显示当前 `package.json` 版本（本轮为 `v2.3.0`）；每次更新前按 [README 版本与更新](../README.md#版本与更新) 递增版本。
 2. **编辑器预览**：确认首次 `applyUserProperties` 立即生效（切主题/槽位数量/字体/模块开关），右侧栏显示完整属性；在 WE 设置切换 12 种语言，确认侧栏标签和 HUD 文本同步切换，未支持的语言回退英文；DevTools Console 无错误。点击侧栏顶部支持说明里的 **Buy Me a Coffee** 与 **Ko-fi**：应各自先出现 WE 确认，再打开默认浏览器且不加载壁纸内任何外链。
 3. **音频与神经律动**：播放鼓点清晰的系统音乐或视频 → 编辑器预览观察内环感受膜/纤毛随频段起伏、对应角度扇区与相邻神经元的局部点亮、音头触发的柔和光点沿光丝向核心传播；切到只有铺底/长音的段落时应仍有缓慢的神经电流和核心呼吸，而非静默。切换 `audio_reactivity` 0/1/2 与 `static`/`calm`/`eco` 应分别表现为停止、增强、冻结和降低节奏密度；音乐高亮不应出现事件专属的告警色冲击环或使信号流计数增加。在编辑器中 **File → Save**（让编辑器写入/保留 `supportsaudioprocessing: true`），再应用到桌面播放确认；若桌面无音频反应，先应用壁纸再于编辑器 Save 后重新应用。
 4. **媒体**：打开支持 Windows 媒体叠加的播放器（Spotify 等）→ 右侧「媒体链路」显示标题/艺术家/专辑/封面取色/播放进度；无媒体时显示占位。需 Windows 10 1809+ 且 WE 设置启用 Media integration support。

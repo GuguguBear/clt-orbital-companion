@@ -581,7 +581,7 @@
     "user_theme_opt_2": "曜金",
     "user_theme_opt_3": "餘燼",
     "user_theme_opt_4": "星紫",
-    "user_theme_opt_5": "自訂色彩…",
+    "user_theme_opt_5": "OXIDE · 絳紅艦系",
     "user_layout_theme": "版面架構",
     "user_layout_theme_opt_0": "01 · 軌道核心",
     "user_layout_theme_opt_1": "02 · 指揮甲板",
@@ -680,7 +680,13 @@
     "user_companion_port": "127.0.0.1 上的本機夥伴連接埠（1024–65535）",
     "user_companion_token": "選用的共用權杖",
     "user_simulation_fallback": "本機夥伴離線時改用模擬資料",
-    "user_companion_note": "壁紙本身不包含任何執行檔。沒有本機夥伴時，會顯示 **音訊頻譜 + 媒體 + 清楚標示的模擬內容**。開啟本機夥伴後，即可僅透過 ws://127.0.0.1 串流真實的 CPU/GPU/記憶體/網路/處理程序資料。"
+    "user_companion_note": "壁紙本身不包含任何執行檔。沒有本機夥伴時，會顯示 **音訊頻譜 + 媒體 + 清楚標示的模擬內容**。開啟本機夥伴後，即可僅透過 ws://127.0.0.1 串流真實的 CPU/GPU/記憶體/網路/處理程序資料。",
+    "user_theme_opt_6": "HARBOUR · 冷藍旗艦",
+    "user_theme_opt_7": "DRIFT · 橙棕貨船",
+    "user_theme_opt_8": "自訂色彩…",
+    "user_skin": "介面外觀",
+    "user_skin_opt_0": "ORBITAL · 經典銀白",
+    "user_skin_opt_1": "SHIPBOARD · 艦載操作終端"
   },
   "sim": {
     "notification.0": [

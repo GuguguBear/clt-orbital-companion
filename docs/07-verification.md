@@ -1,11 +1,50 @@
 # 07 · 验证报告
 
-日期：2026-12-31（Asia/Shanghai；v2.2.0 最终运行与机器可读结果为 UTC 2026-12-31T13:52Z，v2.1.0 历史记录为 13:07Z，v2.0.0 历史记录为 12:2xZ，v1.11.0 历史记录为 10:xxZ）  
+日期：2027-01-01（Asia/Shanghai；v2.3.0 最终运行与机器可读结果为 UTC 2027-01-01T02:32Z，v2.2.0 历史记录为 2026-12-31T13:52Z，v2.1.0 历史记录为 13:07Z，v2.0.0 历史记录为 12:2xZ，v1.11.0 历史记录为 10:xxZ）  
 环境：Windows 11 Pro 10.0.26300 · Node v26.15.1 · npm 11.21.3 · Chromium（Playwright 缓存 1228，headless）· 2560×1440、1920×1080、3440×1440、1080×1920、1280×720 视口；Studio 额外检查 1366×768、1200×800；AI 控制台自动化视口为 1440×960，另用同一 Chromium 探针检查 1180、1080、760、390 宽度的三栏/两栏/单列布局。
 
-> **最新版本为 v2.2.0：** 新增网络观测站（出口 IP / 系统代理 / DNS 出站审计、10 次真实线路质量采样，以及可选用户自装 NextTrace 的只读 JSON 路径追踪；不随项目分发或自动下载）。下面的「v2.2.0 验证结果」是最新结果；v2.1.0 的 64 路全实时矩阵、v2.0.0 的 Rust 后台及更早记录保留为历史基线。功能与边界见 [10](10-network-observatory.md)，迁移说明见 [09](09-rust-backend-migration.md)。
+> **最新版本为 v2.3.0：** 新增原创 **SHIPBOARD 舰载终端主题**：两套皮肤（ORBITAL / SHIPBOARD）与 OXIDE / HARBOUR / DRIFT 三套舰系，覆盖 HUD/网络观测站、Preset Studio、AI 控制台；经典银白默认保持不变。下面的「v2.3.0 验证结果」是最新结果；v2.2.0 的网络观测站以及更早记录保留为历史基线。主题设计、令牌与边界见 [11](11-shipboard-theme.md)，迁移说明见 [09](09-rust-backend-migration.md)。
 
-## v2.2.0 验证结果（最新）
+## v2.3.0 验证结果（最新）
+
+最终完整验收命令：
+
+```powershell
+npm run verify
+```
+
+`npm run verify` 在 **2027-01-01** 一次完整运行、退出码 **0**；等价链为 `build → test:unit → test:ai → test:e2e → test:e2e:ai → rust:verify`，其中 `rust:verify = rust:check → rust:test → rust:build → rust:install → rust:e2e`。完整日志：[`verify-v2.3.0.log`](../tests/e2e/artifacts/verify-v2.3.0.log)（**73,892 bytes**）。
+
+| 验证项 | 结果 | 本机实测 |
+|---|---|---|
+| Node/legacy 单元测试 `test:unit` | **96/96 通过** | 新增 `tests/unit/shipboard.test.ts` 5 项：三舰系与色板唯一性、对比度阈值、`skin`/舰系配置与 WE 往返及旧配置回退、WE 标签与全部翻译、HUD/Studio 作用域与 AI 控制台令牌镜像；`typography.test.ts` 同时检查 4 份样式表 |
+| Node/legacy AI 测试 `test:ai` | **37/37 通过** | 控制台后端与 provider 测试未受主题影响 |
+| Node/legacy 主 E2E `test:e2e` | **21/21 通过** | 02:26:06–02:28:42 UTC；新增 `Shipboard themes…` 步骤 11.861 s；Node legacy 下观测站审计按钮如实锁定 |
+| Node/legacy AI E2E `test:e2e:ai` | **2/2 通过** | 02:29:00–02:29:14 UTC；新增 AI 控制台默认 OXIDE、三舰系切换与 localStorage 持久化断言 |
+| Rust 测试 `rust:test` | **单元 132 通过 / 0 失败 / 15 ignored；集成 1 + 3 通过** | 主题为前端展示层，Rust 主体回归通过 |
+| Rust 发布构建/安装 `rust:build` / `rust:install` | **通过** | 安装 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`，**6,405,120 bytes**，`--version` 报告 **`clt-backend 2.3.0`** |
+| **Rust 浏览器 E2E `rust:e2e`** | **AI/HUD 2/2；WE/Studio 21/21** | 已安装的 v2.3.0 release：AI 02:29:40–02:29:53 UTC；主 E2E 02:29:54–02:32:17 UTC；`Shipboard themes…` 步骤 8.739 s，三舰系 HUD/观测站/Studio 全部通过 |
+| 全链 `npm run verify` | **退出码 0** | Node/legacy 与已安装 Rust release 全绿 |
+
+机器可读结果（最终写入 Rust 运行结果）：
+
+- [`docs/e2e-results.json`](e2e-results.json)：根记录时间 `2027-01-01T02:32:17.892Z`，Rust 主 E2E 21 步全部 `ok:true`。
+- [`docs/ai-e2e-results.json`](ai-e2e-results.json)：根记录时间 `2027-01-01T02:29:54.409Z`，Rust AI/HUD 2 步全部 `ok:true`。
+- Node/legacy 的 21/21 与 2/2 保留在 `verify-v2.3.0.log` 的 **L237 / L247**；Rust 主 E2E 21/21 在 L489。
+
+### v2.3.0 验证细节
+
+- **HUD 三舰系**：E2E 分别设置 `skin=shipboard` 与 `theme=oxide/harbour/drift`，断言 `data-skin`/`data-variant`、`--clt-accent` 仪表色（`#77d3e1` / `#8fd3ff` / `#d8b36c`）、`--clt-sb-identity` 识别色（`#7a2832` / `#1d4e75` / `#8a4f1e`）、面板标题带渐变与至少 6 块面板仍渲染；随后切回 `silver + orbital` 验证经典银白未回归。截图 `33-shipboard-oxide.png`、`34-shipboard-harbour.png`、`35-shipboard-drift.png`。
+- **网络观测站**：在 OXIDE 皮肤下验证 3 个标签页与舰系卡片弹层；Rust dry-run 返回 3 个 provider 与 3 条质量采样并显示 `DRY RUN: 测试数据`；Node legacy 的审计按钮保持禁用。截图 `36-shipboard-network.png`。
+- **Studio**：默认 chrome 为 OXIDE；顶栏选择器切换 HARBOUR（`#8fd3ff`）、DRIFT（`#d8b36c`）、ORBITAL（`#9bcfeb`）后再回 OXIDE，断言 `data-skin`/`data-variant`/localStorage；外观页点击 SHIPBOARD 皮肤卡与 OXIDE 舰系卡后，live preview iframe 的 `.clt-root` 变为 `data-skin=shipboard`/`data-variant=oxide`；截图 `37-studio-shipboard.png`。9 张主题卡与 2 张皮肤卡渲染，11 张架构卡与旧测试继续通过。
+- **AI 控制台**：Node 与 Rust 两个后端各运行一次 AI E2E；断言初始 `data-skin=shipboard`/`data-variant=oxide`/`--bg:#05090f`、HARBOUR `#030b14`、DRIFT `#0b0907`、ORBITAL `#030506`，localStorage `clt.ai.skin` 同步，1440px 无横向溢出；截图 `ai-10-console-harbour.png`、`ai-11-console-drift.png`。
+- **测试稳定性加固（非产品行为）**：进程检查 E2E 改为优先选择在 live + display 快照中都存在且启动最久/常用（explorer.exe / Wallpaper Engine.exe / node.exe）的稳定进程作为 dry-run 目标，避免选中的瞬时 top-CPU 进程退出时取消按钮合法消失；产品逻辑未改，最终 Node 与 Rust 两轮均通过。
+- **本机包体**：`wallpaper/` 14 个文件，合计 **1,094,803 bytes（约 1.04 MiB）**；`assets/app.js` **676,269 B**（约 660 KiB）；`assets/app.css` **132,999 B**（约 130 KiB，含 SHIPBOARD 皮肤）；`project.json` **140,557 B**；Studio `assets/app.js` 587,670 B、`assets/app.css` 66,435 B。
+- **截图**：**55 张归档截图已刷新为 v2.3.0**：53 张从本轮最终 E2E 产物复制（新增 `shipboard-oxide/harbour/drift.png`、`shipboard-network.png`、`studio-shipboard.png`、`ai-console-harbour.png`、`ai-console-drift.png`），`architecture-gallery.png` 与 `neural-core-closeup.png` 由本轮原图重新合成。此前 46 张继续按原映射刷新。
+- **WE 项目合并与同步（v2.3.0）**：用 `scripts/merge-we-project.mjs` 把新版 `project.json` 合入本机 WE 项目并保留旧文件备份；合并后 **80 properties（含 WE 自管 schemecolor）**、14 个本地化区域块、**113 个 `user_*` token**、`theme` 9 个选项（含 oxide/harbour/drift）、`skin` 2 个选项、11 个 layout options、`slot_preset` 4 项、`workshopid=3865674915`、`preview.jpg` 保留，默认仍 `theme=silver`、`skin=orbital`。`wallpaper/index.html` 与 `assets/` 共 **13/13 SHA-256 一致**（app.js 含 2.3.0 与 `--clt-sb-*`，app.css 含 `data-skin=shipboard` 规则）；未重启 Wallpaper Engine 或旧伴侣。
+- **启用方式**：HUD 默认仍是经典 ORBITAL + silver；在 WE 侧栏选择「界面皮肤 = SHIPBOARD」与「配色主题 = OXIDE/HARBOUR/DRIFT」（或在 Studio 外观页点舰系卡片）即可。Studio 与 AI 控制台默认已为 OXIDE，可分别从顶栏「界面」下拉切换或回到 ORBITAL。
+
+## v2.2.0 验证结果（历史基线）
 
 最终完整验收命令：
 

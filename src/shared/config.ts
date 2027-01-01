@@ -334,6 +334,9 @@ export function validateConfig(input: unknown): ValidationResult<HudConfig> {
   const themeOk = typeof ap.theme === 'string' && ([...THEME_IDS, 'custom'] as string[]).includes(ap.theme);
   if (!themeOk) errors.push('appearance.theme 无效');
   appearance.theme = themeOk ? (ap.theme as ThemeId) : 'silver';
+  const skinOk = ap.skin === 'orbital' || ap.skin === 'shipboard';
+  if (!skinOk) errors.push('appearance.skin 无效');
+  appearance.skin = ap.skin === 'shipboard' ? 'shipboard' : 'orbital';
   const inApp = isObject(input.appearance) ? input.appearance : {};
   const basePalette = appearance.theme === 'custom' ? defaults.appearance.colors : PALETTES[appearance.theme];
   if (!isObject(inApp.colors) && appearance.theme !== 'custom') {

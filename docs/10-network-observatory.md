@@ -1,6 +1,6 @@
 # 10 · 网络观测站（v2.2.0）
 
-适用版本：**v2.2.0**（唯一版本来源：[package.json](../package.json)）  
+适用版本：**v2.2.0**（唯一版本来源：[package.json](../package.json)）；**v2.3.0 起**支持 SHIPBOARD 舰载终端皮肤展示（数据、权限与 DRY RUN 边界不变），见 [11](11-shipboard-theme.md)  
 关联文档：[验证报告](07-verification.md) · [伴侣协议](04-companion-daemon.md) · [Rust 后台迁移](09-rust-backend-migration.md) · [Schema](02-config-schema.md)
 
 ## 1. 定位
@@ -137,6 +137,8 @@ clt-backend.exe --port 17890 --token <test-token> --dry-run-controls
 - 前端单元（`tests/unit/netAudit.test.ts`）：结果清洗边界、proxy/tunnel/hosting/多出口/DNS ASN/路由差异等迹象、错误码映射、NextTrace/质量结果尺寸与字段裁剪。
 - 浏览器 E2E（`tests/e2e/run.mjs`）：Node legacy 路径断言新标签锁定且不伪造；Rust 路径用 `--dry-run-controls` 验证审计 3 个 provider、DNS、quality 3 个目标、NextTrace 状态与 4 个 hop 的可视化，DRY RUN 标记可见。真实网络手工 live 诊断记录见 [07 验证报告](07-verification.md)。
 - 没有自动化真实外网请求；真实出口/NextTrace 数据需要用户本机点击并在有网络的环境验证。
+
+> **v2.3.0 说明：** 网络观测站的 EXIT AUDIT / ROUTE 界面现在随 `appearance.skin = shipboard` 采用舰系标题带、切角 MFD 卡片与状态灯；`LINK / EXIT AUDIT / ROUTE`、所有探测按钮、数据清洗、权限校验、DRY RUN 标记和“不是 VPN 最终判定”的说明不变。舰系下的观测站截图（DRY RUN 夹具）见 [11](11-shipboard-theme.md)。当前完整 `npm run verify` 统计（96 单元、21 步 E2E、AI 37、Rust 132+4）见 [07](07-verification.md) 的 v2.3.0 节。
 
 ## 7. v2.2.0 本机实测摘要
 

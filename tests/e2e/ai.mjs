@@ -481,6 +481,46 @@ try {
 
     await adminPage.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 7000 });
     await adminPage.screenshot({ path: join(artifacts, 'ai-00-console-provider.png') });
+    // SHIPBOARD console chrome: default OXIDE plus independent HARBOUR / DRIFT /
+    // classic selection, persisted locally without touching bridge data.
+    const themeState = () => adminPage.evaluate(() => {
+      const root = document.documentElement;
+      const cs = getComputedStyle(root);
+      return {
+        skin: root.dataset.skin,
+        variant: root.dataset.variant,
+        bg: cs.getPropertyValue('--bg').trim(),
+        select: document.getElementById('aiThemeSelect')?.value,
+        stored: localStorage.getItem('clt.ai.skin'),
+        overflow: root.scrollWidth - window.innerWidth,
+      };
+    });
+    let ship = await themeState();
+    assert.equal(ship.skin, 'shipboard', 'AI console boots into the SHIPBOARD skin');
+    assert.equal(ship.variant, 'oxide', 'default ship series is OXIDE');
+    assert.equal(ship.select, 'oxide');
+    assert.equal(ship.bg, '#05090f');
+    assert.ok(ship.overflow <= 0, 'AI console theme keeps the 1440px layout free of horizontal overflow');
+    await adminPage.locator('#aiThemeSelect').selectOption('harbour');
+    await adminPage.waitForFunction(() => document.documentElement.dataset.variant === 'harbour');
+    ship = await themeState();
+    assert.equal(ship.skin, 'shipboard');
+    assert.equal(ship.bg, '#030b14');
+    assert.equal(ship.stored, 'harbour');
+    await adminPage.screenshot({ path: join(artifacts, 'ai-10-console-harbour.png') });
+    await adminPage.locator('#aiThemeSelect').selectOption('drift');
+    await adminPage.waitForFunction(() => document.documentElement.dataset.variant === 'drift');
+    ship = await themeState();
+    assert.equal(ship.bg, '#0b0907');
+    assert.equal(ship.select, 'drift');
+    await adminPage.screenshot({ path: join(artifacts, 'ai-11-console-drift.png') });
+    await adminPage.locator('#aiThemeSelect').selectOption('orbital');
+    await adminPage.waitForFunction(() => document.documentElement.dataset.skin === 'orbital');
+    ship = await themeState();
+    assert.equal(ship.bg, '#030506');
+    assert.equal(ship.stored, 'orbital');
+    await adminPage.locator('#aiThemeSelect').selectOption('oxide');
+    await adminPage.waitForFunction(() => document.documentElement.dataset.variant === 'oxide');
     assert.deepEqual(errors, [], `admin page errors: ${errors.join('\n')}`);
     console.log(`        model refresh calls: ${mockState.modelCalls}; messages: ${mockState.chatBodies.length}`);
   });

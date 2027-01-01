@@ -1,16 +1,16 @@
 {
-  "when": "2026-12-31T13:50:13.013Z",
+  "when": "2027-01-01T02:29:54.409Z",
   "browser": "Chromium (Playwright; local path omitted)",
   "results": [
     {
       "name": "AI console: local token gate, provider credentials, live model refresh, streaming chat and safe rendering",
       "ok": true,
-      "ms": 16626
+      "ms": 16629
     },
     {
       "name": "HUD integration: capability + advertised AI port, live phase overlay, neural feedback, stealth privacy and error/idle recovery",
       "ok": true,
-      "ms": 13748
+      "ms": 13361
     }
   ]
 }

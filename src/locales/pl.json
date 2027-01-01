@@ -581,7 +581,7 @@
     "user_theme_opt_2": "Złoto słoneczne",
     "user_theme_opt_3": "Żar",
     "user_theme_opt_4": "Gwiezdny fiolet",
-    "user_theme_opt_5": "Własne kolory…",
+    "user_theme_opt_5": "OXIDE · korweta",
     "user_layout_theme": "Architektura układu",
     "user_layout_theme_opt_0": "01 · Rdzeń orbitalny",
     "user_layout_theme_opt_1": "02 · Pokład dowodzenia",
@@ -680,7 +680,13 @@
     "user_companion_port": "Port pomocnika na 127.0.0.1 (1024–65535)",
     "user_companion_token": "Opcjonalny wspólny token",
     "user_simulation_fallback": "Symulacja zastępcza, gdy pomocnik jest offline",
-    "user_companion_note": "Wewnątrz tapety nie ma żadnego pliku wykonywalnego. Bez pomocnika wyświetla **widmo dźwięku + multimedia + wyraźnie oznaczoną symulację**. Włącz lokalnego pomocnika, aby przesyłać prawdziwe dane CPU/GPU/pamięci/sieci/procesów wyłącznie przez ws://127.0.0.1."
+    "user_companion_note": "Wewnątrz tapety nie ma żadnego pliku wykonywalnego. Bez pomocnika wyświetla **widmo dźwięku + multimedia + wyraźnie oznaczoną symulację**. Włącz lokalnego pomocnika, aby przesyłać prawdziwe dane CPU/GPU/pamięci/sieci/procesów wyłącznie przez ws://127.0.0.1.",
+    "user_theme_opt_6": "HARBOUR · okręt flagowy",
+    "user_theme_opt_7": "DRIFT · frachtowiec",
+    "user_theme_opt_8": "Własne kolory…",
+    "user_skin": "Skórka interfejsu",
+    "user_skin_opt_0": "ORBITAL · klasyczny srebrny pierścień",
+    "user_skin_opt_1": "SHIPBOARD · terminal operatora"
   },
   "sim": {
     "notification.0": [

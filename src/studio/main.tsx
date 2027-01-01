@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import '../styles/fonts.css';
 import './studio.css';
+import './shipboard.css';
 import { App } from './App';
 
 const root = document.getElementById('app');

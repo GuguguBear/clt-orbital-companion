@@ -2002,12 +2002,32 @@ await step('Companion daemon: auth, live telemetry takeover, live event channel,
     assert.equal(originProbe.result.data.ok, false);
     assert.equal(originProbe.result.data.reason, 'forbidden-origin', 'hostile web origins cannot terminate processes');
     if (!rustBackend) assert.match(companionLogs, /process controls: enabled \(dry-run\)/);
-    // Re-read the row right before clicking: CPU order may legitimately update.
-    const liveProc = await p.locator('.proc-row').first().evaluate((el) => ({
-      pid: Number(el.getAttribute('data-proc-pid')),
-      name: el.getAttribute('data-proc-name') ?? '',
-    }));
-    await p.locator('.proc-row').first().click();
+    // Re-read the rows right before clicking: CPU order may legitimately update.
+    // Prefer a long-lived, present-in-both-snapshots process (shell / pilot node)
+    // so the cancel-kill button can't legitimately disappear mid-click when a
+    // transient top-CPU process exits; the exact PID still drives the modal.
+    const liveProc = await p.evaluate(() => {
+      const h = window.__CLT_HUD__;
+      const u = h.getUi();
+      const rows = [...document.querySelectorAll('.proc-row')].map((el) => ({
+        pid: Number(el.getAttribute('data-proc-pid')),
+        name: el.getAttribute('data-proc-name') ?? '',
+      }));
+      const key = (r) => `${r.pid}:${r.name}`;
+      const liveMap = new Map(u.snapshot.processes.map((proc) => [`${proc.pid}:${proc.name}`, proc]));
+      const displayMap = new Map(u.displaySnapshot.processes.map((proc) => [`${proc.pid}:${proc.name}`, proc]));
+      const stable = rows.filter((r) => liveMap.has(key(r)) && displayMap.has(key(r)));
+      const candidates = stable.length ? stable : rows;
+      const preferred = ['explorer.exe', 'Wallpaper Engine.exe', 'node.exe'];
+      const byAge = [...candidates].sort((a, b) => {
+        const sa = liveMap.get(key(a))?.startedAt ?? Number.MAX_SAFE_INTEGER;
+        const sb = liveMap.get(key(b))?.startedAt ?? Number.MAX_SAFE_INTEGER;
+        return sa - sb;
+      });
+      const chosen = candidates.find((r) => preferred.includes(r.name)) ?? byAge[0] ?? rows[0];
+      return { pid: chosen.pid, name: chosen.name };
+    });
+    await p.locator(`.proc-row[data-proc-pid="${liveProc.pid}"]`).click();
     await p.locator('.proc-dialog').waitFor({ state: 'visible', timeout: 2500 });
     const liveModal = await p.evaluate(({ pid, name }) => {
       const dialog = document.querySelector('.proc-dialog');
@@ -2745,6 +2765,196 @@ await step('Network observatory: exit audit, DNS/proxy signals and optional Next
   } finally {
     await obs.context.close();
     try { toolCompanion.kill(); } catch { /* ignore */ }
+  }
+});
+
+await step('Shipboard themes: OXIDE / HARBOUR / DRIFT on HUD, observatory and Studio', async () => {
+  const variants = [
+    { id: 'oxide', accent: '#77d3e1', identity: '#7a2832', shot: '33-shipboard-oxide.png' },
+    { id: 'harbour', accent: '#8fd3ff', identity: '#1d4e75', shot: '34-shipboard-harbour.png' },
+    { id: 'drift', accent: '#d8b36c', identity: '#8a4f1e', shot: '35-shipboard-drift.png' },
+  ];
+  await sleep(250);
+  const toolCompanion = startCompanion();
+  const themePage = await newPage({ viewport: { width: 2560, height: 1440 }, locale: 'zh-CN' });
+  const p = themePage.page;
+  try {
+    await p.goto(runtimeUrl);
+    await waitRuntime(p);
+    for (const v of variants) {
+      await p.evaluate((theme) => window.__CLT_WE__.setProps({
+        skin: 'shipboard', theme,
+      }), v.id);
+      await p.waitForFunction((theme) => document.querySelector('.clt-root')?.getAttribute('data-variant') === theme, v.id);
+      await p.waitForTimeout(380);
+      const look = await p.evaluate(() => {
+        const root = document.querySelector('.clt-root');
+        const cs = getComputedStyle(root);
+        const head = getComputedStyle(document.querySelector('.clt-panel .panel-head'));
+        const appearance = window.__CLT_HUD__.getUi().config.appearance;
+        const swatch = getComputedStyle(document.querySelector('.el-legend, .net-kpi, .panel-badge, .clt-panel .meter') || root);
+        return {
+          skin: root.getAttribute('data-skin'),
+          variant: root.getAttribute('data-variant'),
+          accent: cs.getPropertyValue('--clt-accent').trim(),
+          identity: cs.getPropertyValue('--clt-sb-identity').trim(),
+          primary: cs.getPropertyValue('--clt-primary').trim(),
+          panelHeadBg: head.backgroundImage,
+          cssSkin: appearance.skin,
+          cssTheme: appearance.theme,
+          panelCount: document.querySelectorAll('.clt-panel').length,
+          swatchBg: swatch.backgroundColor,
+        };
+      });
+      assert.equal(look.skin, 'shipboard', `${v.id} sets the SHIPBOARD skin`);
+      assert.equal(look.variant, v.id);
+      assert.equal(look.accent, v.accent, `${v.id} uses its instrument colour`);
+      assert.equal(look.identity, v.identity, `${v.id} uses its identity-colour title band`);
+      assert.equal(look.cssSkin, 'shipboard');
+      assert.equal(look.cssTheme, v.id);
+      assert.match(look.panelHeadBg, /gradient/, `${v.id} paints the MFD title strip`);
+      assert.ok(look.panelCount >= 6, 'all rail panels keep rendering under the shipboard skin');
+      await screenshot(p, v.shot);
+    }
+    // The original silver skin must remain one property away and unchanged.
+    await p.evaluate(() => window.__CLT_WE__.setProps({ skin: 'orbital', theme: 'silver', show_media: false }));
+    await p.waitForFunction(() => document.querySelector('.clt-root')?.getAttribute('data-skin') === 'orbital');
+    assert.equal(
+      await p.evaluate(() => getComputedStyle(document.querySelector('.clt-root')).getPropertyValue('--clt-accent').trim()),
+      '#9bcfeb',
+      'classic ORBITAL silver is preserved',
+    );
+
+    // Observatory hero: OXIDE + dry-run Rust audit (Node legacy keeps its honest lock).
+    await p.evaluate((cfg) => window.__CLT_WE__.setProps({
+      companion_enabled: true,
+      companion_port: String(cfg.port),
+      companion_token: cfg.token,
+      show_media: false,
+      skin: 'shipboard',
+      theme: 'oxide',
+    }), { port: companionPort, token: companionToken });
+    await p.waitForFunction(() => {
+      const h = window.__CLT_HUD__;
+      return h.diagnostics().liveMode === true && h.getUi().snapshot.source === 'live';
+    }, null, { timeout: 22000 });
+    await p.evaluate(() => window.__CLT_HUD__.openNetwork());
+    await p.locator('.net-dialog').waitFor({ state: 'visible', timeout: 2500 });
+    await p.locator('[data-net-tab="audit"]').click();
+    const available = await p.evaluate(() => window.__CLT_HUD__.getUi().networkAuditAvailable);
+    if (available) {
+      await p.locator('[data-net-action="audit-run"]').click();
+      await p.waitForFunction(() => {
+        const u = window.__CLT_HUD__.getUi();
+        return u.networkAudit !== null && u.networkAuditPending === false;
+      }, null, { timeout: 15000 });
+      await p.locator('[data-net-quality-target]').fill('1.1.1.1');
+      await p.locator('[data-net-action="quality-run"]').click();
+      await p.waitForFunction(() => {
+        const u = window.__CLT_HUD__.getUi();
+        return u.networkQuality !== null && u.networkQualityPending === false;
+      }, null, { timeout: 12000 });
+      assert.equal(await p.locator('[data-net-exit-provider]').count(), 3);
+    } else {
+      assert.equal(await p.locator('[data-net-action="audit-run"]').isDisabled(), true, 'Node legacy audit stays locked');
+    }
+    const obsLook = await p.evaluate(() => {
+      const root = document.querySelector('.clt-root');
+      const dialog = document.querySelector('.net-dialog');
+      return {
+        variant: root?.getAttribute('data-variant'),
+        tabs: document.querySelectorAll('.net-tab').length,
+        dialogBg: dialog ? getComputedStyle(dialog).backgroundImage : '',
+        auditText: document.querySelector('[data-net-audit]')?.textContent ?? '',
+      };
+    });
+    assert.equal(obsLook.variant, 'oxide');
+    assert.ok(obsLook.tabs >= 3, 'LINK / EXIT AUDIT / ROUTE tabs render in the shipboard skin');
+    assert.match(obsLook.dialogBg, /gradient/);
+    if (available) assert.match(obsLook.auditText, /DRY RUN/);
+    await screenshot(p, '36-shipboard-network.png');
+    assert.equal(themePage.errors.length, 0, themePage.errors.join('\n'));
+  } finally {
+    await themePage.context.close();
+    try { toolCompanion.kill(); } catch { /* ignore */ }
+  }
+
+  // Preset Studio chrome mirrors the same three ship series independently of
+  // the HUD slot being authored; the ship theme cards also update the preview.
+  await sleep(300);
+  const sc = await newPage({ viewport: { width: 1920, height: 1080 }, locale: 'zh-CN' });
+  const sp = sc.page;
+  try {
+    await sp.goto(studioUrl(serverPort));
+    await sp.locator('.st-root').waitFor();
+    await sp.waitForTimeout(900);
+    const st = await sp.evaluate(() => {
+      const root = document.querySelector('.st-root');
+      const cs = getComputedStyle(root);
+      return {
+        skin: root.getAttribute('data-skin'),
+        variant: root.getAttribute('data-variant'),
+        select: document.querySelector('[data-studio-theme]')?.value,
+        identity: cs.getPropertyValue('--st-sb-identity').trim(),
+        accent: cs.getPropertyValue('--st-accent').trim(),
+        stored: localStorage.getItem('cltOrbitalStudio.v1.skin'),
+        themeCards: document.querySelectorAll('.theme-card').length,
+        skinCards: document.querySelectorAll('.skin-card').length,
+      };
+    });
+    assert.equal(st.skin, 'shipboard', 'Studio chrome boots into the SHIPBOARD skin');
+    assert.equal(st.variant, 'oxide');
+    assert.equal(st.select, 'oxide');
+    assert.equal(st.identity, '#7a2832');
+    assert.equal(st.accent, '#77d3e1');
+    assert.equal(st.stored, 'oxide');
+    assert.equal(st.skinCards, 2, 'two surface-skin cards are offered');
+    assert.ok(st.themeCards >= 9, 'classic + three ship palettes + custom cards render');
+
+    const switchStudio = async (id, expectedSkin, expectedVariant, expectedAccent) => {
+      await sp.locator('[data-studio-theme]').selectOption(id);
+      await sp.waitForFunction((value) => document.querySelector('.st-root')?.getAttribute('data-variant') === value, expectedVariant);
+      await sp.waitForTimeout(180);
+      const info = await sp.evaluate(() => {
+        const root = document.querySelector('.st-root');
+        const cs = getComputedStyle(root);
+        return {
+          skin: root.getAttribute('data-skin'),
+          variant: root.getAttribute('data-variant'),
+          accent: cs.getPropertyValue('--st-accent').trim(),
+          select: document.querySelector('[data-studio-theme]')?.value,
+          stored: localStorage.getItem('cltOrbitalStudio.v1.skin'),
+        };
+      });
+      assert.equal(info.skin, expectedSkin, `Studio ${id} skin`);
+      assert.equal(info.accent, expectedAccent, `Studio ${id} accent`);
+      assert.equal(info.select, id);
+      assert.equal(info.stored, id, 'Studio chrome choice persists locally');
+    };
+    await switchStudio('harbour', 'shipboard', 'harbour', '#8fd3ff');
+    await switchStudio('drift', 'shipboard', 'drift', '#d8b36c');
+    await switchStudio('orbital', 'orbital', 'orbital', '#9bcfeb');
+    await switchStudio('oxide', 'shipboard', 'oxide', '#77d3e1');
+
+    // Author a HUD preset through the real UI: SHIPBOARD card + OXIDE palette.
+    await sp.locator('[data-skin-choice="shipboard"]').click();
+    await sp.waitForTimeout(180);
+    assert.equal(await sp.locator('[data-skin-choice="shipboard"]').getAttribute('aria-pressed'), 'true');
+    await sp.locator('.theme-card').filter({ hasText: 'OXIDE' }).click();
+    await sp.waitForTimeout(220);
+    assert.equal(await sp.locator('.theme-card.is-active').filter({ hasText: 'OXIDE' }).count(), 1);
+    const preview = sp.frameLocator('.pv-iframe').locator('.clt-root');
+    await preview.waitFor({ state: 'attached', timeout: 10000 });
+    await sp.waitForFunction(() => {
+      const iframe = document.querySelector('.pv-iframe');
+      const doc = iframe && iframe.contentDocument;
+      return doc?.querySelector('.clt-root')?.getAttribute('data-skin') === 'shipboard';
+    }, null, { timeout: 10000 });
+    assert.equal(await preview.getAttribute('data-variant'), 'oxide', 'the Studio ship theme updates the live HUD preview');
+    await screenshot(sp, '37-studio-shipboard.png');
+    assert.equal(sc.errors.length, 0, sc.errors.join('\n'));
+  } finally {
+    await sc.context.close();
   }
 });
 

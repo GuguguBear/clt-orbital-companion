@@ -81,7 +81,9 @@ export interface SlotBinding {
   colorOverride: ColorRole;
 }
 
-export type ThemeId = 'silver' | 'frost' | 'gold' | 'ember' | 'violet' | 'custom';
+export type ThemeId = 'silver' | 'frost' | 'gold' | 'ember' | 'violet' | 'oxide' | 'harbour' | 'drift' | 'custom';
+/** Surface treatment: the original silver ring or the SHIPBOARD terminal skin. */
+export type SkinId = 'orbital' | 'shipboard';
 /** Structural UI architecture — deliberately independent from the colour palette. */
 export type ArchitectureId =
   | 'orbital'
@@ -107,6 +109,7 @@ export interface Palette {
 }
 
 export interface AppearanceConfig {
+  skin: SkinId;
   theme: ThemeId;
   architecture: ArchitectureId;
   colors: Palette;

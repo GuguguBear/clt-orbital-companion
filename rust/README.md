@@ -1,6 +1,6 @@
 # CLT // ORBITAL — 原生 Rust 后台
 
-`clt-backend` 是 v2.0.0 起的**默认本地后台**，当前版本 **v2.2.0**。它用单一可执行文件替换原来的 Node companion、Node AI Bridge、PowerShell 启动器与语音 helper；Wallpaper Engine 前端、Preset Studio、AI 控制台网页、`clt-hud`/`clt-ai` 协议与本地配置格式保持兼容。v2.1.0 为 64 路全实时矩阵新增 `metrics.cpuCoreLoads`（逐逻辑处理器负载）并把 Top 进程从 28 行扩到 40 行；v2.2.0 新增点击触发的出口/代理/DNS 审计、线路质量采样与可选用户自装 NextTrace 的 JSON 路径追踪（不下载、不捆绑、仅 ICMP）。
+`clt-backend` 是 v2.0.0 起的**默认本地后台**，当前版本 **v2.3.0**。它用单一可执行文件替换原来的 Node companion、Node AI Bridge、PowerShell 启动器与语音 helper；Wallpaper Engine 前端、Preset Studio、AI 控制台网页、`clt-hud`/`clt-ai` 协议与本地配置格式保持兼容。v2.1.0 为 64 路全实时矩阵新增 `metrics.cpuCoreLoads`（逐逻辑处理器负载）并把 Top 进程从 28 行扩到 40 行；v2.2.0 新增点击触发的出口/代理/DNS 审计、线路质量采样与可选用户自装 NextTrace 的 JSON 路径追踪（不下载、不捆绑、仅 ICMP）；v2.3.0 为 Web 前端新增原创 SHIPBOARD 舰载终端主题（OXIDE/HARBOUR/DRIFT 三舰系，HUD/Studio/AI 控制台），Rust 主体无行为变化，但需以 2.3.0 的 release 与新的 `project.json`/静态资源匹配。
 
 运行时不需要 Node.js、PowerShell、WinForms、Python 或外部语音子进程。Node/PowerShell 源仍保留在仓库中，可手动启动作为回退或对照。
 
@@ -71,7 +71,7 @@ npm run rust:e2e        # 现有 AI 控制台/HUD 与 WE/Studio 两套浏览器 
 npm run rust:verify     # 以上全部
 ```
 
-`rust:e2e` 调用 `tests/e2e/ai.mjs` 与 `tests/e2e/run.mjs`，通过 `CLT_RUST_E2E_BIN` 选择原生后台；测试只在动态端口、临时 AI 数据目录与 mock 厂商上运行，不接触真实 Key、默认 17890/17891 或用户配置。最终 v2.2.0 的测试数量（Rust 132 单元 + wire 1 + native 3；浏览器 AI 2/2、WE/Studio 20/20）、live Windows 诊断与未自动化项记录在 [docs/07-verification.md](../docs/07-verification.md) 与 [docs/09-rust-backend-migration.md](../docs/09-rust-backend-migration.md)。
+`rust:e2e` 调用 `tests/e2e/ai.mjs` 与 `tests/e2e/run.mjs`，通过 `CLT_RUST_E2E_BIN` 选择原生后台；测试只在动态端口、临时 AI 数据目录与 mock 厂商上运行，不接触真实 Key、默认 17890/17891 或用户配置。最终 v2.3.0 的测试数量（Rust 132 单元 + wire 1 + native 3；浏览器 AI 2/2、WE/Studio 21/21）、live Windows 诊断与未自动化项记录在 [docs/07-verification.md](../docs/07-verification.md) 与 [docs/09-rust-backend-migration.md](../docs/09-rust-backend-migration.md)。
 
 ## 已知限制与迁移说明
 

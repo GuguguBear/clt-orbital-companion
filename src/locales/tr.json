@@ -581,7 +581,7 @@
     "user_theme_opt_2": "Güneş altını",
     "user_theme_opt_3": "Kor",
     "user_theme_opt_4": "Yıldız menekşesi",
-    "user_theme_opt_5": "Özel renkler…",
+    "user_theme_opt_5": "OXIDE · korvet",
     "user_layout_theme": "Yerleşim mimarisi",
     "user_layout_theme_opt_0": "01 · Orbital Çekirdek",
     "user_layout_theme_opt_1": "02 · Komuta Güvertesi",
@@ -680,7 +680,13 @@
     "user_companion_port": "127.0.0.1 üzerinde yardımcı uygulama portu (1024–65535)",
     "user_companion_token": "İsteğe bağlı paylaşılan jeton",
     "user_simulation_fallback": "Yardımcı uygulama çevrim dışıyken simüle yedek",
-    "user_companion_note": "Duvar kağıdının içinde çalıştırılabilir dosya yoktur. Yardımcı uygulama olmadan **ses spektrumu + medya + açıkça etiketlenmiş simülasyon** gösterir. Gerçek CPU/GPU/bellek/ağ/süreç verilerini yalnızca ws://127.0.0.1 üzerinden akıtmak için yerel yardımcı uygulamayı açın."
+    "user_companion_note": "Duvar kağıdının içinde çalıştırılabilir dosya yoktur. Yardımcı uygulama olmadan **ses spektrumu + medya + açıkça etiketlenmiş simülasyon** gösterir. Gerçek CPU/GPU/bellek/ağ/süreç verilerini yalnızca ws://127.0.0.1 üzerinden akıtmak için yerel yardımcı uygulamayı açın.",
+    "user_theme_opt_6": "HARBOUR · amiral gemisi",
+    "user_theme_opt_7": "DRIFT · yük gemisi",
+    "user_theme_opt_8": "Özel renkler…",
+    "user_skin": "Arayüz kabuğu",
+    "user_skin_opt_0": "ORBITAL · klasik gümüş halka",
+    "user_skin_opt_1": "SHIPBOARD · operatör terminali"
   },
   "sim": {
     "notification.0": [

@@ -6,6 +6,8 @@
 
 > **v2.2.0 说明：** 新增网络观测站（EXIT AUDIT / ROUTE），不改变 WE 发布素材、属性条目、布局选项或 107 个 token；仅同步 `wallpaper/index.html` 与 `assets/`。发布前复验请以 [07 · 验证报告](07-verification.md) 的 v2.2.0 数据为准。
 
+> **v2.3.0 说明：** 新增 SHIPBOARD 皮肤（`skin`、2 个选项）与 OXIDE / HARBOUR / DRIFT 三套舰系。生成源为 79 个属性条目、59 个可调输入、10 个 combo、113 个 `user_*` token、14 个 WE 语言区域块；合并到 WE 编辑器项目后连同 `schemecolor` 共 80 个属性。发布前需重新合并 `project.json`，并同步 `wallpaper/index.html` 与 `assets/`。主题为原创设计，不含影视作品标识/素材；发布前复验请以 [07 · 验证报告](07-verification.md) 的 v2.3.0 数据为准。
+
 > 发布入口只有一个：Wallpaper Engine 编辑器 → **Workshop → Share Wallpaper on Workshop**。不要用 steamcmd、Steamworks SDK、Steam Web API 或任何脚本/自动化上传；官方明确说明此类方式会导致 Steam 账号封禁。本仓库不包含也不会生成任何上传工具。
 
 ## 1. 发布材料与项目文件
@@ -14,9 +16,9 @@
 - [ ] **project.json 结构**：`type:"web"`、`file:"index.html"`、`tags:["Sci-Fi"]`（单一 genre）、`contentrating:"Everyone"`、`ratingsex:"none"`、`ratingviolence:"none"`；未混入第二个 genre/分辨率/自定义标签。分类选择理由：银白科幻 FUI 与系统遥测主题最贴合 `Sci-Fi`；内容仅为抽象界面与系统信息，适合全年龄 `Everyone`。
 - [ ] **WE 管理的字段未被手改**：`preview`、`version`、`workshopid`、`workshopurl` 由编辑器写入；若你采用 `merge-we-project.mjs`，它只改 `general.properties`、`general.localization`、`general.supportsaudioprocessing`，不改上述字段，且在做任何 project.json 修改前已在编辑器中 **File → Quit**。脚本会保留编辑器生成的非空 `tags`/`title`/`rating*`；若导入后 `tags` 不是 `["Sci-Fi"]` 或分级不是 `Everyone/none/none`，请在编辑器中改正（不要直接上传错误的分类/分级）。
 - [ ] **音频标记**：`general.supportsaudioprocessing` 为 `true`，且编辑器预览/保存后仍存在（编辑器中 File → Save 会按预览是否注册音频监听器来确认该标记）。
-- [ ] **属性完整**：右侧栏出现全部主要分组与 58 个输入项（含顶层的 10 选 1「界面架构主题」`layout_theme`），以及顶部的自愿支持说明；12 种语言下标题、说明和下拉选项均无缺失。`schema/hud-config.schema.json` 与 `project.json` 由同一事实来源生成，可运行 `npm run test:unit` 复核。
+- [ ] **属性完整**：右侧栏出现全部主要分组与 59 个输入项（含顶层的「界面皮肤」`skin`、9 选 1「配色主题」`theme` 与 11 选 1「界面架构主题」`layout_theme`），以及顶部的自愿支持说明；12 种语言下标题、说明和下拉选项均无缺失。`schema/hud-config.schema.json` 与 `project.json` 由同一事实来源生成，可运行 `npm run test:unit` 复核。
 - [ ] **属性键不再改名**：首次上传后，既有 key（`theme`、`slot_count`、`slots_json` 等）永不重命名或删除；以后只新增属性键，以保留用户设置与预设。
-- [ ] **总体积**：`wallpaper/` 约 1.01 MB（14 个文件，含 12 套语言包），远低于 1,024 MB 上限；无隐藏文件/无用资源。
+- [ ] **总体积**：`wallpaper/` 约 1.04 MB（14 个文件，含 12 套语言包），远低于 1,024 MB 上限；无隐藏文件/无用资源。
 
 ### 1.1 缩略图 / 预览图
 
@@ -161,7 +163,7 @@ NOTE: Message events are simulated by default. With the optional companion and i
 
 ## 5. 发布操作顺序
 
-1. 在编辑器关闭状态下运行 `npm run verify`；确认全部测试通过（当前 v2.2.0 基线：Node/legacy 91 单元测试、37 项 AI 测试、20 步主 E2E、2 步 AI E2E；Rust 132 项单元 + 4 项集成测试通过，15 项 live 诊断 ignored；Rust 浏览器 E2E 2/2 与 20/20）。确认 HUD 顶栏/底栏和 Studio 顶栏显示当前 `v2.0.0`；每次更新须递增版本号。
+1. 在编辑器关闭状态下运行 `npm run verify`；确认全部测试通过（当前 v2.3.0 基线：Node/legacy 96 单元测试、37 项 AI 测试、21 步主 E2E、2 步 AI E2E；Rust 132 项单元 + 4 项集成测试通过，15 项 live 诊断 ignored；Rust 浏览器 E2E 2/2 与 21/21）。确认 HUD 顶栏/底栏和 Studio 顶栏显示当前 `v2.0.0`；每次更新须递增版本号。
 2. 在 Wallpaper Engine 中按 [03 §2.2](03-wallpaper-engine-integration.md#22-如何导入-wallpaper-engine) 导入/合并属性并打开项目；确认属性侧栏可编辑。
 3. 播放音乐/打开媒体播放器，按 [03 §9](03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤) 逐项验收；在编辑器预览中 **File → Save**。
 4. 发布表单：Title = `CLT // ORBITAL — Live HUD`（或你的本地化标题），Description 使用 §4.1/§4.2 文案（可按需补充你的 Companion 获取方式；不要写必填的个人账号）。Genre = `Sci-Fi`（发布前确认编辑器中显示的值；如编辑器允许再选，保持唯一）。Age rating = `Everyone`。Visibility 按需选择 Public / Friends only / Private。
@@ -173,8 +175,8 @@ NOTE: Message events are simulated by default. With the optional companion and i
 ## 6. 一页纸最终勾选
 
 - [ ] `npm run verify` 全部通过，无 console 错误。
-- [ ] `wallpaper/` 纯净、约 1.01 MB、固定文件名、无外部资源请求/隐藏文件。
-- [ ] `project.json` 只含允许键；`tags:["Sci-Fi"]`；`Everyone/none/none`；58 个输入属性、支持说明、107 个 `user_*` token 与 14 个语言区域块完整；`supportsaudioprocessing:true`。
+- [ ] `wallpaper/` 纯净、约 1.04 MB、固定文件名、无外部资源请求/隐藏文件。
+- [ ] `project.json` 只含允许键；`tags:["Sci-Fi"]`；`Everyone/none/none`；59 个输入属性、支持说明、113 个 `user_*` token 与 14 个语言区域块完整；`supportsaudioprocessing:true`。
 - [ ] v1.10.0 纤维光场（可选，人工）：按 [03 §9 第18步](03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤) 验证默认仍为 `01 轨道中枢`、`11 纤维光场` 的放大圆环/玻璃仪舱/纤维束与珠链、warning/critical 事件径向脉冲、悬停纤维透镜和抽屉 `TRACE`；切回旧主题后布局、经典绘制与抽屉均恢复。自动 E2E 只证明结构、缓存/脉冲诊断计数与规则匹配，不代替真实 WE 的最终观感与长时帧率判断。
 - [ ] 编辑器预览中所有右侧栏属性实时生效；保存项目成功。
 - [ ] 真实 Wallpaper Engine 桌面：音频、媒体、鼠标交互、FPS 上限、暂停零占用、多屏/缩放通过。

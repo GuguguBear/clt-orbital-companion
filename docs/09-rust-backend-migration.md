@@ -1,7 +1,7 @@
-# 09 · Rust 原生后台迁移（v2.0.0 默认入口；v2.2.0 网络观测站/遥测增补）
+# 09 · Rust 原生后台迁移（v2.0.0 默认入口；v2.3.0 主题与 Web 前端增补）
 
-日期：2026-12-31  
-适用版本：**v2.2.0**（唯一版本来源：[package.json](../package.json)）；v2.0.0 的迁移基线保留在下文  
+日期：2027-01-01  
+适用版本：**v2.3.0**（唯一版本来源：[package.json](../package.json)）；v2.0.0 的迁移基线保留在下文  
 关联文档：[验证报告](07-verification.md) · [Rust 开发与运行说明](../rust/README.md) · [AI Bridge](08-ai-bridge.md) · [伴侣协议](04-companion-daemon.md) · [安装与验收](03-wallpaper-engine-integration.md)
 
 ## 1. 结果摘要
@@ -35,9 +35,10 @@ npm run rust:install
 ```
 
 - `rust:build` 生成 `rust/target/release/clt-backend.exe`。
-- `rust:install` 将它复制到 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe` 并检查能报告当前版本（v2.2.0 为 `clt-backend 2.2.0`）。
+- `rust:install` 将它复制到 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe` 并检查能报告当前版本（v2.3.0 为 `clt-backend 2.3.0`）。
 - 安装位置有意放在用户目录，不放在项目工作区：如果工作区/下载目录带有 **Low Mandatory Level** 完整性标签，由该目录启动的可执行文件可能以 Low Integrity 运行，Windows 会以 `ERROR_ACCESS_DENIED (5)` 拒绝 `Shell_NotifyIcon`，并影响部分桌面交互。复制到未标记的用户目录后进程可为 Medium/High Integrity，托盘与 UIPI 行为正常。`rust:install` 会在目标仍带 Low 标签时报警。
 - **从旧版升级**：先从旧 `CLT Companion` 托盘菜单退出 Node/PowerShell 后台，再运行新版 03。两种启动器共用 `Local\CLT-ORBITAL-CompanionTray` 单实例互斥量；旧托盘存在时新 03 直接退出，不热替换、不自动终止旧进程。若旧 companion 未使用托盘启动器而占用 17890/17891，Rust 启动器会在 UAC 后识别经确认的旧 CLT 进程并询问是否停止，非 CLT 进程不会被结束。
+- **v2.3.0 SHIPBOARD 主题**：Rust 可执行文件的主体未改，仅版本升至 2.3.0；主题是 Web 前端层（HUD 的 `appearance.skin`/新 `theme` 选项、Preset Studio、AI 控制台静态资源），需要重新构建/安装 release 以匹配版本、重新生成 `project.json` 并把新静态资源同步到 WE。AI 控制台主题由 `ai/admin.{html,css,js}` 提供，仍由 Rust/Node 的静态服务器同源读取；不会改变任何 control action、能力通告或数据面。详见 [11](11-shipboard-theme.md)。
 - **v2.2.0 网络观测站**：新增 `net_audit.rs`、`nexttrace.rs`、`win_net` 的 WinINET/环境变量代理读取、全量 `GetAdaptersAddresses` 适配器枚举与路由源；`server.rs` 新增 `net-audit`/`net-quality`/`nexttrace-status`/`nexttrace-trace` control action 与 `net-audit`/`nexttrace` 能力。NextTrace 只调用用户自行安装的可执行文件（`--nexttrace-bin`/PATH 检测），不下载/不捆绑，不自动安装 WinDivert；默认关闭 GeoIP。详见 [10 · 网络观测站](10-network-observatory.md)。
 - **v2.1.0 遥测新增**：`telemetry.rs` 的 `Metrics` 新增 `cpu_core_loads: Vec<f64>`（`#[serde(default)]`，按逻辑处理器顺序、最多 64 项；`sysinfo` 每核 `usage()`，`snapshot()` 填入 `metrics.cpuCoreLoads`），Top 进程截断从 28 行增加到 40 行（`processes.truncate(40)`，协议与 HUD 上限一致）。前端 `core`/`cpuRank` 槽位与 `realtime64` 预置使用这些字段；离线严格模式显示 `--`。Rust 测试数量仍为 122 单元 + 4 集成（wire 1、native 3），其中 `assistant.rs` 的旧快照 fixture 依赖 `#[serde(default)]` 兼容缺失字段。
 - token、AI 配置与模型缓存无需迁移：启动器继续读取项目根目录 `.clt-process-token`，后台读取 `%APPDATA%\CLT-ORBITAL\ai-config.json` / `ai-models.json`（存在时保留原有厂商、Key、Base URL、当前模型与语音设置）。
@@ -82,8 +83,8 @@ npm run rust:install
 
 最终 v2.0.0 的 `npm run verify` 结果与本轮测试数量见 [docs/07-verification.md](07-verification.md)；机器可读结果见 [e2e-results.json](e2e-results.json) 与 [ai-e2e-results.json](ai-e2e-results.json)。验证包括：
 
-- `npm run rust:check`、`npm run rust:test`：Rust 单元测试（v2.2.0 为 132 通过 / 15 ignored）与真实二进制 wire 测试（`tests/companion_wire.rs`，1 项）以及运行时测试（`tests/native_runtime.rs`，3 项，含 `--once`、父进程看门狗、tray 与服务参数互斥）。
-- `npm run rust:e2e`：将**现有** `tests/e2e/ai.mjs`（2 步）与 `tests/e2e/run.mjs`（20 步，v2.1.0 起含 64 路全实时在线/离线两步，v2.2.0 起含网络观测站 dry-run/Node 锁定一步）原样切到已安装的 Rust 后台运行并通过；AI 控制台/HUD、24 家厂商目录、模型刷新、流式聊天、密钥脱敏、语音设置、README/WE 前端交互均复用原测试断言。
+- `npm run rust:check`、`npm run rust:test`：Rust 单元测试（v2.3.0 为 132 通过 / 15 ignored）与真实二进制 wire 测试（`tests/companion_wire.rs`，1 项）以及运行时测试（`tests/native_runtime.rs`，3 项，含 `--once`、父进程看门狗、tray 与服务参数互斥）。
+- `npm run rust:e2e`：将**现有** `tests/e2e/ai.mjs`（2 步）与 `tests/e2e/run.mjs`（21 步，v2.1.0 起含 64 路全实时在线/离线两步，v2.2.0 起含网络观测站 dry-run/Node 锁定一步，v2.3.0 起含 SHIPBOARD 三舰系/Studio 一步）原样切到已安装的 Rust 后台运行并通过；AI 控制台/HUD、24 家厂商目录、模型刷新、流式聊天、密钥脱敏、语音设置、README/WE 前端交互均复用原测试断言。
 - 浏览器 E2E 使用动态端口、本机 mock 厂商、临时 AI 数据目录和测试 token；不调用真实厂商、不使用或打印用户真实的 `.clt-process-token`/AI 配置/Key、不触碰默认 17890/17891。
 - 手工/本机 Windows 诊断（迁移期间已执行，见 07 的努力与限制）：原生事件日志真实查询两个通道并完成格式化（System/Application 各 16/16）；安装后的 Medium Integrity 进程托盘图标登记与启动器拉起子进程成功、单实例与父看门狗退出正常；SAPI 本机语音识别/合成与 Edge 神经合成/播放有独立 live 诊断记录；AMD CLI 的 Authenticode+AMD 签发者验证通过。
 

@@ -9,6 +9,7 @@ import type {
   ThemeId,
   Trigger,
 } from './types';
+import { SHIPBOARD_PALETTES, SHIP_THEME_IDS } from './shipboard';
 
 export const PALETTES: Record<Exclude<ThemeId, 'custom'>, Palette> = {
   silver: { primary: '#edf1f5', accent: '#9bcfeb', alert: '#ff6b57' },
@@ -16,9 +17,12 @@ export const PALETTES: Record<Exclude<ThemeId, 'custom'>, Palette> = {
   gold: { primary: '#f4ead2', accent: '#e5bd70', alert: '#ff7c58' },
   ember: { primary: '#f3ede8', accent: '#ff9964', alert: '#ff4d4d' },
   violet: { primary: '#efeaff', accent: '#b49cff', alert: '#ff6d9b' },
+  oxide: { ...SHIPBOARD_PALETTES.oxide },
+  harbour: { ...SHIPBOARD_PALETTES.harbour },
+  drift: { ...SHIPBOARD_PALETTES.drift },
 };
 
-export const THEME_IDS: Exclude<ThemeId, 'custom'>[] = ['silver', 'frost', 'gold', 'ember', 'violet'];
+export const THEME_IDS: Exclude<ThemeId, 'custom'>[] = ['silver', 'frost', 'gold', 'ember', 'violet', ...SHIP_THEME_IDS];
 
 export const SLOT_PRESET_IDS = ['telemetry', 'signal', 'minimal', 'realtime64'] as const;
 export type SlotPresetId = (typeof SLOT_PRESET_IDS)[number];
@@ -262,6 +266,7 @@ export function defaultTriggers(): Trigger[] {
 
 export function defaultAppearance(): AppearanceConfig {
   return {
+    skin: 'orbital',
     theme: 'silver',
     architecture: 'orbital',
     colors: { ...PALETTES.silver },
