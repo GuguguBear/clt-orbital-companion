@@ -14,6 +14,7 @@ use axum::Router;
 use serde_json::Value;
 use tokio::sync::{broadcast, watch, Mutex};
 use tokio::time::MissedTickBehavior;
+use tokio_util::sync::CancellationToken;
 
 use crate::media::MediaController;
 use crate::net_audit;
@@ -116,6 +117,7 @@ pub struct CompanionState {
     pub notifications_ready: AtomicBool,
     pub event_log_ready: AtomicBool,
     pub hello_generation: watch::Sender<u64>,
+    pub stop: CancellationToken,
 }
 
 impl CompanionState {
@@ -233,6 +235,15 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<CompanionState>, provid
             }
             _ = heartbeat.tick() => {
                 if socket.send(Message::Ping(Default::default())).await.is_err() { break; }
+            }
+            _ = state.stop.cancelled() => {
+                let _ = socket
+                    .send(Message::Close(Some(CloseFrame {
+                        code: 1001,
+                        reason: Utf8Bytes::from_static("companion restarting"),
+                    })))
+                    .await;
+                break;
             }
         }
     }
@@ -563,7 +574,12 @@ impl OrFallback for String {
     }
 }
 
-pub fn spawn_telemetry(state: Arc<CompanionState>, interval_ms: u64, latency_host: String) {
+pub fn spawn_telemetry(
+    state: Arc<CompanionState>,
+    interval_ms: u64,
+    latency_host: String,
+    stop: CancellationToken,
+) -> std::thread::JoinHandle<()> {
     std::thread::Builder::new()
         .name("clt-telemetry".to_owned())
         .spawn(move || {
@@ -572,8 +588,13 @@ pub fn spawn_telemetry(state: Arc<CompanionState>, interval_ms: u64, latency_hos
                 .flags
                 .local_events_live
                 .then(|| crate::local_events::HealthEventMonitor::new(crate::local_events::system_prefers_zh(), 60_000));
-            std::thread::sleep(Duration::from_millis(350));
+            if crate::service::wait_for_stop(&stop, Duration::from_millis(350)) {
+                return;
+            }
             loop {
+                if stop.is_cancelled() {
+                    break;
+                }
                 let snapshot = collector.sample();
                 if let Some(monitor) = health.as_mut() {
                     let events = monitor.ingest(&snapshot, snapshot.ts);
@@ -583,28 +604,42 @@ pub fn spawn_telemetry(state: Arc<CompanionState>, interval_ms: u64, latency_hos
                 }
                 let envelope = protocol::envelope("snapshot", &snapshot);
                 state.latest.send_replace(Some(envelope));
-                std::thread::sleep(Duration::from_millis(interval_ms));
+                if crate::service::wait_for_stop(&stop, Duration::from_millis(interval_ms)) {
+                    break;
+                }
             }
         })
-        .expect("spawn telemetry thread");
+        .expect("spawn telemetry thread")
 }
 
-pub async fn run(port: u16, state: Arc<CompanionState>, interval_ms: u64, latency_host: String) -> anyhow::Result<()> {
-    spawn_telemetry(state.clone(), interval_ms, latency_host);
+pub async fn run(
+    port: u16,
+    state: Arc<CompanionState>,
+    stop: CancellationToken,
+    ready: Option<crate::service::ServiceReady>,
+) -> anyhow::Result<()> {
     let app = build_router(state);
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
-    let listener = tokio::net::TcpListener::bind(address).await.map_err(|err| {
-        if err.kind() == std::io::ErrorKind::AddrInUse {
-            anyhow::anyhow!("port {port} is already in use. Choose another --port and set companion_port accordingly.")
-        } else {
-            anyhow::anyhow!("failed to bind companion server on {address}: {err}")
+    let listener = match tokio::net::TcpListener::bind(address).await {
+        Ok(listener) => listener,
+        Err(err) => {
+            let message = if err.kind() == std::io::ErrorKind::AddrInUse {
+                format!("port {port} is already in use. Choose another --port and set companion_port accordingly.")
+            } else {
+                format!("failed to bind companion server on {address}: {err}")
+            };
+            if let Some(ready) = ready {
+                let _ = ready.send(Err(message.clone()));
+            }
+            return Err(anyhow::anyhow!(message));
         }
-    })?;
+    };
+    if let Some(ready) = ready {
+        let _ = ready.send(Ok(()));
+    }
     tracing::info!(%address, "companion WebSocket listening on loopback");
     axum::serve(listener, app)
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        })
+        .with_graceful_shutdown(stop.cancelled_owned())
         .await?;
     Ok(())
 }

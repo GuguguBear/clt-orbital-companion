@@ -1523,6 +1523,13 @@ pub trait VoiceRuntime: Send + Sync {
     /// Begin hotkey/tray startup. Readiness is reported later via
     /// `VoiceEvent::Ready` (or `VoiceEvent::VoiceError`).
     fn start(&self) {}
+    /// Begin startup for a companion that already owns a tray icon. The
+    /// native implementation keeps the global hotkey window but does not
+    /// register a second notification-area icon. The default forwards to
+    /// `start` for fake/test runtimes.
+    fn start_embedded(&self) {
+        self.start();
+    }
     /// Start one capture. Return `false` when capture could not start (the
     /// bridge then reports `voice-not-ready` and clears its pending turn).
     fn start_listening(&self, _options: ListenOptions) -> bool {

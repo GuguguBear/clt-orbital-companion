@@ -672,12 +672,23 @@ impl VoiceRuntime {
         }
     }
 
-    /// Bring up the dedicated hotkey + tray thread. `parent_pid` (when set)
-    /// is watched every 2.5 s and exits the helper when the process is gone;
-    /// pass `None` to disable the watchdog. Returns false if already started
-    /// or closing. Readiness is reported asynchronously via
-    /// [`VoiceEvent::Ready`].
+    /// Bring up the dedicated hotkey + standalone tray thread. Used by the
+    /// low-level live diagnostic/standalone voice runtime. The companion uses
+    /// [`Self::start_embedded`] so there is only one notification-area icon.
+    /// `parent_pid` (when set) is watched every 2.5 s and exits the helper
+    /// when the process is gone; pass `None` to disable the watchdog.
     pub fn start(&self, parent_pid: Option<u32>) -> bool {
+        self.start_mode(parent_pid, true)
+    }
+
+    /// Start the hotkey window for a companion that already owns the single
+    /// tray icon. No second assistant tray icon is registered; global
+    /// Ctrl+Alt+Space, the HUD AI button and the AI console remain usable.
+    pub fn start_embedded(&self) -> bool {
+        self.start_mode(None, false)
+    }
+
+    fn start_mode(&self, parent_pid: Option<u32>, show_tray: bool) -> bool {
         if self.inner.closing.load(Ordering::SeqCst)
             || self.inner.started.swap(true, Ordering::SeqCst)
         {
@@ -693,7 +704,7 @@ impl VoiceRuntime {
         let pid = parent_pid.unwrap_or(0);
         match thread::Builder::new()
             .name("clt-voice-tray".to_owned())
-            .spawn(move || tray::run(inner, pid))
+            .spawn(move || tray::run(inner, pid, show_tray))
         {
             Ok(handle) => {
                 *lock(&self.tray_thread) = Some(handle);

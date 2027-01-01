@@ -99,6 +99,10 @@ impl BridgeVoiceRuntime for NativeVoice {
         let _ = self.runtime.start(None);
     }
 
+    fn start_embedded(&self) {
+        let _ = self.runtime.start_embedded();
+    }
+
     fn start_listening(&self, options: ListenOptions) -> bool {
         let engine = if options.engine == "cloud" {
             ListenEngine::Cloud

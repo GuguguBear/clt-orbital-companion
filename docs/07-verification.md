@@ -1,11 +1,56 @@
 # 07 · 验证报告
 
-日期：2027-01-01（Asia/Shanghai；v2.4.0 最终运行与机器可读结果为 UTC 2027-01-01T03:14Z，v2.3.0 历史记录为 2027-01-01T02:32Z，v2.2.0 历史记录为 2026-12-31T13:52Z，v2.1.0 历史记录为 13:07Z，v2.0.0 历史记录为 12:2xZ，v1.11.0 历史记录为 10:xxZ）
+日期：2027-01-01（Asia/Shanghai；v2.5.0 最终运行与机器可读结果为 UTC 2027-01-01T04:43Z，v2.4.0 历史记录为 03:14Z，v2.3.0 历史记录为 02:32Z，v2.2.0 历史记录为 2026-12-31T13:52Z，v2.1.0 历史记录为 13:07Z，v2.0.0 历史记录为 12:2xZ，v1.11.0 历史记录为 10:xxZ）
 环境：Windows 11 Pro 10.0.26300 · Node v26.15.1 · npm 11.21.3 · Chromium（Playwright 缓存 1228，headless）· 2560×1440、1920×1080、3440×1440、1080×1920、1280×720 视口；Studio 额外检查 1366×768、1200×800；AI 控制台自动化视口为 1440×960，另用同一 Chromium 探针检查 1180、1080、760、390 宽度的三栏/两栏/单列布局。
 
-> **最新版本为 v2.4.0：** 为 Rust 桌面伴侣新增原创**品牌图标**、`--tray` 控制台隐藏与原生 **Companion Center**（Win32/GDI 自绘：服务状态/PID/端口、双进程解释、本地权限边界，以及打开 AI 控制台、复制共享令牌、打开日志、重启服务、退出伴侣）。通过 `03` 启动会自动显示窗口，关闭仅隐藏，托盘单击/双击或右键 `Open Companion Center` 可再次打开。本版不改变 WE 属性、HUD、AI 数据面或采集能力。下面的「v2.4.0 验证结果」是最新结果；v2.3.0 的 SHIPBOARD 主题、v2.2.0 的网络观测站以及更早记录保留为历史基线。界面、图标与限制见 [12](12-companion-ui.md)，迁移说明见 [09](09-rust-backend-migration.md)。
+> **最新版本为 v2.5.0：** 默认 Rust 桌面伴侣改为**真正的单进程、单托盘图标体验**：同一个 `clt-backend.exe` 中运行 Win32 消息循环/Companion Center 主线程与本地 WebSocket、AI Bridge、遥测、通知、事件日志和语音服务线程；默认路径不再创建第二个同名进程，`重启服务` 使用取消令牌关闭并回收旧服务线程/运行时后在同一 PID 内重建并重新绑定端口。AI 语音不再注册独立的第二枚托盘图标，`Ctrl+Alt+Space`、HUD 的 AI OFF/ON 按钮与 AI 控制台语音设置继续可用。本版不改变 WE 属性、HUD、AI 密钥/Provider/模型、协议或采集权限边界。下面的「v2.5.0 验证结果」是最新结果；v2.4.0 的双进程 Companion Center、v2.3.0 主题、v2.2.0 网络观测站及更早记录保留为历史基线。界面与限制见 [12](12-companion-ui.md)，迁移说明见 [09](09-rust-backend-migration.md)。
 
-## v2.4.0 验证结果（最新）
+## v2.5.0 验证结果（最新）
+
+最终完整验收命令：
+
+```powershell
+npm run verify
+```
+
+`npm run verify` 在 **2027-01-01** 一次完整运行、退出码 **0**；等价链为 `build → test:unit → test:ai → test:e2e → test:e2e:ai → rust:verify`，其中 `rust:verify = rust:check → rust:test → rust:build → rust:install → rust:e2e`。完整日志：[`verify-v2.5.0.log`](../tests/e2e/artifacts/verify-v2.5.0.log)（**74,830 bytes**）。
+
+| 验证项 | 结果 | 本机实测 |
+|---|---|---|
+| Node/legacy 单元测试 `test:unit` | **96/96 通过** | 新增/更新的文档与截图目标守卫全部通过 |
+| Node/legacy AI 测试 `test:ai` | **37/37 通过** | Rust 单进程改造不改变 Node 回退后端 |
+| Node/legacy 主 E2E `test:e2e` | **21/21 通过** | 04:36:20–04:38:45 UTC；退出码 0（日志 L237） |
+| Node/legacy AI E2E `test:e2e:ai` | **2/2 通过** | 04:39:03–04:39:17 UTC（日志 L247） |
+| Rust 单元/集成测试 `rust:test` | **单元 135 通过 / 0 失败 / 15 ignored；wire 1 + native 3 通过** | 新增 `service::tests::in_process_service_starts_stops_and_restarts_on_the_same_port`；日志 L423/L430/L439 |
+| Rust 发布构建/安装 `rust:build` / `rust:install` | **通过** | 安装 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`，**6,564,864 bytes**，`--version` 报告 **`clt-backend 2.5.0`**（L453/L454） |
+| **Rust 浏览器 E2E `rust:e2e`** | **AI/HUD 2/2；WE/Studio 21/21** | 已安装的 v2.5.0 release：AI 04:40:38–04:40:43 UTC（L467）；主 E2E 04:40:44–04:43:02 UTC（L496），含 Companion daemon、Realtime 64 live、Network observatory、Shipboard themes 全部通过 |
+| 全链 `npm run verify` | **退出码 0** | Node/legacy 与已安装 Rust release 全绿 |
+
+机器可读结果（最终写入 Rust 运行结果）：
+
+- [`docs/e2e-results.json`](e2e-results.json)：根记录时间 `2027-01-01T04:43:02.046Z`，Rust 主 E2E 21 步全部 `ok:true`。
+- [`docs/ai-e2e-results.json`](ai-e2e-results.json)：根记录时间 `2027-01-01T04:40:43.824Z`，Rust AI/HUD 2 步全部 `ok:true`。
+- Node/legacy 的 21/21 与 2/2 保留在 `verify-v2.5.0.log` 的 **L237 / L247**；Rust 主 E2E 21/21 在 **L496**，Rust AI E2E 2/2 在 **L467**。
+
+最终 verify 之后只更新了文档、截图映射与验证措辞，并再次运行 `npm run test:unit`（**96/96 通过**，含 README/docs 本地链接与截图目标守卫）和 `npx tsc --noEmit`（退出码 0）；复核日志：[`unit-v2.5.0-final.log`](../tests/e2e/artifacts/unit-v2.5.0-final.log)。
+
+### v2.5.0 验证细节
+
+- **单进程/单托盘（本机 Medium Integrity GUI 实测）**：使用与 `03` 相同的 `--tray` 代码路径，在未标记临时目录运行 Medium Integrity debug 副本（27990/27991 端口、独立互斥量、测试日志目录）。启动后 `Win32_Process` 只显示一个 `clt-backend.exe`（PID 17168），两个监听 `127.0.0.1:27990` / `127.0.0.1:27991` 都由该 PID 持有；Companion Center 显示 `运行中 · PID 17168（同进程）`、标题“为什么只看到一个进程？”与版本 `v2.5.0`，窗口类仍是 `CltCompanionCenter`，托盘宿主类 `CltCompanionTrayHost` 为同一进程内的隐藏窗口。
+- **语音入口与单托盘**：窗口枚举发现隐藏的 `CltAssistantVoiceWindow` 也在同一 PID 中，说明语音热键窗口线程正常运行；`GET /api/assistant` 返回 `voiceReady=true`、`hotkeyRegistered=true`、`voice="edge:zh-CN-XiaoxiaoNeural"`、`listening=false`、`speaking=false`。默认 Rust 路径使用 `VoiceRuntime::start_embedded()`，只启动热键窗口线程，不调用语音的 `add_tray_icon`；伴侣自身只注册一枚品牌托盘图标，因此默认外观是**一个进程、一枚托盘图标**。legacy Node/PowerShell 回退和独立语音诊断的托盘代码仍保留并也优先使用嵌入品牌图标。
+- **同进程重启**：点击“重启服务”实测点击耗时约 **215 ms**，进程 PID 保持 17168、进程数仍为 1，两个端口重新由 17168 监听；`companion.log` 追加显示新的 AI Bridge/服务启动行（同一次运行不轮转日志）。测试中有一个保持连接的 `clt-hud` WebSocket 客户端，重启时收到 **`CLOSE 1001 companion restarting`**，证明 Companion WS 的停止分支能与 axum graceful shutdown 一起工作，不会被活动客户端卡住。
+- **失败与恢复**：用外部测试进程抢占 27990 端口后点击重启，`ServiceHandle::start` 返回绑定错误；窗口进入 `OFFLINE`、`打开 AI 控制台` 变为 disabled、底栏显示“重启失败，请打开日志查看详情”，进程仍为 1（PID 不变），27990 由测试进程持有、27991 已释放。释放端口后再次点击重启，服务恢复 ONLINE、按钮恢复 enabled、两个端口重新由 17168 监听；`companion.err.log` 无 panic。
+- **关闭/托盘重开/退出与日志**：对窗口发送 `WM_CLOSE` 后窗口隐藏，进程、两个端口和版本均保留；向宿主窗口发送托盘左键消息（`WM_LBUTTONUP`）后窗口重新显示。点击“退出伴侣”或发送退出命令后 `clt-backend.exe` 进程数为 0、27990/27991 监听为 0。宿主每次启动会轮转日志，实测 `companion.log.1` 与新的 `companion.log` 同时存在；同一次运行内重启服务追加当前日志，**不**像旧子进程架构那样每次重启都轮转。
+- **Rust 生命周期单测**：`service::tests::in_process_service_starts_stops_and_restarts_on_the_same_port` 在测试进程内启动服务线程、等待 localhost 端口可连接、停止并确认端口关闭，再在同一端口启动第二个服务实例并停止。Rust 单元测试因此为 **135 通过**，wire 1 项、native 3 项通过，15 项 live ignored。
+- **图标与 EXE 资源（v2.5.0 安装版）**：`ExtractIconEx` 找到 **1 枚图标**；`FileVersionInfo` 的 FileVersion/ProductVersion 为 **2.5.0**，ProductName `CLT // ORBITAL Companion`，FileDescription `CLT // ORBITAL — Local Companion`。PE 仍为 x64 console 子系统（`--tray` 在独占控制台时隐藏，手动 CLI 模式保留控制台）。安装位置 EXE 无 Low Integrity 标签，SHA-256 `77d8fd9e1bc0208b7c9d5f36404d1e2425905e9a5eeb3b653ac226d73d292e7c`。ICO 仍由单测守卫九档方形帧及 16–256 px 覆盖。
+- **环境相关发现（非产品缺陷）**：本机项目目录带 `Low Mandatory Level (OI)(CI)(NW)`；直接由工作区启动 EXE 会继承 Low Integrity，`Shell_NotifyIcon` 返回 `ERROR_ACCESS_DENIED (5)`，安装脚本复制到未标记的 `%LOCALAPPDATA%\CLT-ORBITAL\bin` 后正常。GUI 测试因此使用未标记临时目录的 Medium Integrity debug 副本；正式 release 的 UAC 同意框、管理员令牌下的自动打开窗口与真实桌面托盘点击仍需按 [09 §7](09-rust-backend-migration.md#7-仍需人工或环境相关确认的项目) 人工确认。`npm run verify` 的服务模式 E2E 不能替代这一步。
+- **验证范围与取舍**：`npm run verify` 的 Rust 浏览器 E2E 运行已安装 release 的服务模式；GUI 单进程/重启/失败恢复/退出由 debug 副本与 Win32 窗口消息实测，自动截图不使用桌面整屏捕获。单进程的取舍是服务与 UI 共享地址空间（服务线程 panic 由 UI 进入 OFFLINE/可重启，进程级崩溃会同时影响界面与采集）；未签名 release 在部分机器可能显示“未知发布者”；高 DPI 与真实桌面托盘点击未在本次 100% DPI 环境验证。
+- **截图**：**57 张归档截图**：53 张从本轮最终 Rust E2E 产物复制（HUD/Studio/AI 控制台/网络观测站/三舰系等均为 v2.5.0），`architecture-gallery.png` 与 `neural-core-closeup.png` 由本轮原图重新合成，另外 2 张为 Companion Center 的 v2.5.0 原生窗口实拍（运行/离线失败状态）。
+- **本机 WE 同步（v2.5.0）**：本版不新增 WE 属性、下拉选项或 token，**未改写 WE `project.json`**（仍 80 properties（含 `schemecolor`）、113 token、14 语言、9 theme options、2 skin options、workshopid 3865674915、preview 保留，默认 `silver + orbital`）。只把本轮构建的 `wallpaper/index.html` 与 `assets/` 复制到本机 WE 项目，**13/13 SHA-256 一致**；`app.js` 676,269 B 含 `2.5.0`，`app.css` 132,999 B 含 `data-skin=shipboard`。未重启 Wallpaper Engine。
+
+## v2.4.0 验证结果（历史基线）
+
+> v2.4.0 的双进程宿主验证记录如下；其 `重启更换 PID`、两个进程与第二枚 AI 语音托盘图标的行为已在 v2.5.0 中改变，当前版本请以本节上方的 v2.5.0 结果为准。
 
 最终完整验收命令：
 

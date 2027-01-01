@@ -10,6 +10,8 @@
 
 > **v2.4.0 说明：** 默认 Rust 伴侣新增原创品牌图标与原生 **Companion Center**（服务状态、双进程解释、操作按钮）——它是伴侣控制面，不是新的桌面 HUD 或置顶悬浮窗，壁纸/桌面遥测呈现方式不变。触发条件与边界：① 工作区/下载目录若带 **Low Mandatory Level**，由其中 EXE 启动的进程会以 Low Integrity 运行，`Shell_NotifyIcon` 返回 `ERROR_ACCESS_DENIED (5)` 并拒绝托盘图标；安装脚本把 release 复制到未标记的 `%LOCALAPPDATA%\CLT-ORBITAL\bin`，不要直接用低标签调试产物当桌面入口。② 完整模式仍需 UAC；release 未签名，Windows 可能显示“未知发布者”，不要尝试绕过 SmartScreen 或伪造签名。③ 窗口状态文字是 GDI 自绘，不暴露为独立 UI Automation 控件；五个操作按钮是真实 Win32 按钮。④ 自绘窗口固定 OXIDE 深色配色，不随 WE 皮肤切换。详见 [12](12-companion-ui.md)。
 
+> **v2.5.0 说明：** 默认 Rust 伴侣改为**单进程/单托盘图标**。任务管理器只出现一个 `clt-backend.exe`；托盘/Companion Center 主线程与本地 WebSocket、AI Bridge、遥测/通知/事件日志、语音在同一进程的不同线程/runtime 中运行。`重启服务` 使用取消令牌关闭旧的 Companion WS（客户端收到 `1001 companion restarting`）、AI Bridge 与监控线程，再在同一 PID 内重新绑定端口，不再启动第二个 EXE；手动 CLI 服务模式仍保留 `--parent-pid`，但默认 `--tray` 不使用。AI 语音不再注册第二枚托盘图标（`Ctrl+Alt+Space` 或 HUD AI 按钮触发），因此旧版“伴侣 + 语音 helper 两枚托盘图标”只属于 legacy Node/PowerShell 回退或独立语音诊断。Low Integrity 工作区、UAC、未签名与 UIPI 的限制对唯一的 `clt-backend.exe` 同样成立。单进程的代价是服务与 UI 共享进程地址空间：服务线程 panic 时 UI 仍可显示 `OFFLINE` 并重启服务，但进程级原生崩溃会同时影响界面与采集。详见 [12](12-companion-ui.md)。
+
 本项目的“平台”是 **Windows 上的 Wallpaper Engine Web 壁纸宿主（CEF）+ 可选本地伴侣**，不是 Electron/Tauri 原生应用。若未来要扩展为独立桌面 HUD，可复用 `src/shared`、`src/renderer` 与 `src/runtime`，但需要另行实现原生窗口层级、原生采集桥与权限；当前代码不依赖也不假设这些权限。v1.8.0 的桌面 AI 助手仍只在可选伴侣内提供托盘/全局热键与语音 helper（Edge 神经朗读、可选云端转写，以及试听/回退诊断和依赖/端口自检），主要呈现仍是 HUD 字幕，不是独立原生悬浮窗。**v1.9.0** 把完整功能伴侣改为隐藏 WinForms 托盘宿主（无持久 CMD 窗口），并提供真实的遥测阈值告警与新到 Windows 事件日志；但整体仍共享管理员令牌，未拆分按需提权。**v1.10.0** 的 `11 纤维光场` 是默认关闭的可回退视觉主题，使用独立 CSS/渲染分支与真实信号因果追踪。**v1.11.0** 在可选 AI Bridge/控制台中增加 DeepSeek 官方 ASR 路径（`/v1/tools/asr`），仍默认本机识别、云端识别显式 opt-in；不改变壁纸权限、WE 属性或桌面 HUD 前端。
 
 ## 1. 权限与能力边界

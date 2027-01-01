@@ -2,21 +2,22 @@
 //!
 //! The tray mode is the Rust replacement for `companion/start-elevated.ps1 -Tray`:
 //! it requests elevation through the normal Windows UAC prompt, enforces one
-//! tray instance, checks the companion/AI ports, keeps the shared token out of
-//! child command arguments, rotates logs, starts the native backend as a child,
-//! exposes a branded notification-area icon, hides an owned console window,
-//! and opens the native Companion Center (service state, local/privacy
+//! tray instance, checks the companion/AI ports, rotates logs, starts the native
+//! backend **in this process** on a service thread, exposes one branded
+//! notification-area icon, hides an owned console window, and opens the native
+//! Companion Center (service state, single-process explanation, local/privacy
 //! boundaries, AI console, token copy, logs, restart and quit).
 
 use std::fs::OpenOptions;
-use std::os::windows::process::CommandExt;
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use sysinfo::{Pid, ProcessesToUpdate, System};
+use tracing_subscriber::EnvFilter;
 use windows::Win32::Foundation::{
     CloseHandle, GetLastError, COLORREF, ERROR_ALREADY_EXISTS, HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT,
     WPARAM,
@@ -64,6 +65,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::PCWSTR;
 
+use crate::cli::Cli;
+use crate::service::ServiceHandle;
 use crate::token;
 use crate::win_net;
 
@@ -73,7 +76,6 @@ const WINDOW_TITLE: &str = "CLT Companion";
 const TRAY_UID: u32 = 1;
 const TRAY_MESSAGE: u32 = WM_APP + 1;
 const TIMER_ID: usize = 1;
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const LOG_RETENTION: usize = 5;
 
 const MENU_OPEN_CONSOLE: u32 = 101;
@@ -564,6 +566,45 @@ fn log_directory() -> PathBuf {
     local.join("CLT-ORBITAL").join("logs")
 }
 
+/// In single-process tray mode the service no longer has redirected child
+/// stdout/stderr, so tracing writes directly to the rotated companion log.
+/// Uncaught panic diagnostics go to the companion error log; the previous
+/// panic hook is still invoked afterwards.
+fn init_tray_logging(verbose: bool, log_file: &Path, error_file: &Path) -> Result<()> {
+    let file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_file)
+        .with_context(|| format!("open {}", log_file.display()))?;
+    let _error_file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(error_file)
+        .with_context(|| format!("open {}", error_file.display()))?;
+    let filter = if verbose {
+        EnvFilter::new("debug")
+    } else {
+        EnvFilter::new("info")
+    };
+    tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_target(false)
+        .with_ansi(false)
+        .with_writer(Mutex::new(file))
+        .init();
+
+    let error_path = error_file.to_path_buf();
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if let Ok(mut output) = OpenOptions::new().create(true).append(true).open(&error_path) {
+            let _ = writeln!(output, "[panic] {info}");
+            let _ = output.flush();
+        }
+        previous(info);
+    }));
+    Ok(())
+}
+
 struct LauncherState {
     window: HWND,
     icon: HICON,
@@ -578,16 +619,14 @@ struct LauncherState {
     alive: bool,
     service_pid: Option<u32>,
     instance_mutex: HANDLE,
-    executable: PathBuf,
-    root: PathBuf,
-    token_path: PathBuf,
     token: String,
     port: u16,
     ai_port: u16,
     log_dir: PathBuf,
     stdout_log: PathBuf,
     stderr_log: PathBuf,
-    child: Option<Child>,
+    service_cli: Cli,
+    service: Option<ServiceHandle>,
     was_alive: bool,
     menu_open: bool,
     quitting: bool,
@@ -601,8 +640,8 @@ impl LauncherState {
         instance: HINSTANCE,
         scale: f32,
         instance_mutex: HANDLE,
+        base_cli: Cli,
     ) -> Result<Self> {
-        let executable = std::env::current_exe().context("determine current executable")?;
         let root = find_project_root()?;
         let token_path = root.join(".clt-process-token");
         let token = token::read_or_create(&token_path)
@@ -612,6 +651,26 @@ impl LauncherState {
         }
         let port = companion_port();
         let ai_port = ai_port_for(port);
+        let mut service_cli = base_cli;
+        service_cli.tray = false;
+        service_cli.once = false;
+        service_cli.token = token.clone();
+        service_cli.token_file = None;
+        service_cli.ensure_token = false;
+        service_cli.port = port;
+        service_cli.ai_port = Some(ai_port);
+        service_cli.no_controls = false;
+        service_cli.dry_run_controls = false;
+        service_cli.allow_process_control = true;
+        service_cli.notifications = true;
+        service_cli.notifications_test = false;
+        service_cli.local_events = true;
+        service_cli.local_events_test = false;
+        service_cli.ai_bridge = true;
+        service_cli.assistant = true;
+        service_cli.parent_pid = None;
+        service_cli.verbose =
+            service_cli.verbose || std::env::var("CLT_COMPANION_VERBOSE").ok().as_deref() == Some("1");
         let log_dir = log_directory();
         std::fs::create_dir_all(&log_dir)
             .with_context(|| format!("create companion log directory {}", log_dir.display()))?;
@@ -630,93 +689,46 @@ impl LauncherState {
             alive: false,
             service_pid: None,
             instance_mutex,
-            executable,
-            root,
-            token_path,
             token,
             port,
             ai_port,
             stdout_log: log_dir.join("companion.log"),
             stderr_log: log_dir.join("companion.err.log"),
             log_dir,
-            child: None,
+            service_cli,
+            service: None,
             was_alive: false,
             menu_open: false,
             quitting: false,
         })
     }
 
-    fn child_alive(&mut self) -> bool {
-        let Some(child) = self.child.as_mut() else {
+    fn service_alive(&self) -> bool {
+        self.service
+            .as_ref()
+            .is_some_and(ServiceHandle::is_alive)
+    }
+
+    fn stop_service(&mut self) -> bool {
+        let Some(service) = self.service.as_mut() else {
+            return true;
+        };
+        if !service.stop(Duration::from_secs(5)) {
             return false;
-        };
-        matches!(child.try_wait(), Ok(None))
+        }
+        self.service = None;
+        true
     }
 
-    fn stop_child(&mut self) {
-        let Some(mut child) = self.child.take() else {
-            return;
-        };
-        if matches!(child.try_wait(), Ok(None)) {
-            let _ = child.kill();
-            let deadline = Instant::now() + Duration::from_secs(5);
-            while Instant::now() < deadline {
-                if !matches!(child.try_wait(), Ok(None)) {
-                    break;
-                }
-                std::thread::sleep(Duration::from_millis(50));
-            }
-        }
-    }
-
-    fn spawn_child(&mut self) -> Result<()> {
-        self.stop_child();
-        rotate_logs(&self.stdout_log, &self.stderr_log)?;
-        let stdout = OpenOptions::new()
-            .create(true)
-            .write(true)
-            .truncate(true)
-            .open(&self.stdout_log)
-            .with_context(|| format!("open {}", self.stdout_log.display()))?;
-        let stderr = OpenOptions::new()
-            .create(true)
-            .write(true)
-            .truncate(true)
-            .open(&self.stderr_log)
-            .with_context(|| format!("open {}", self.stderr_log.display()))?;
-        let mut command = Command::new(&self.executable);
-        command
-            .current_dir(&self.root)
-            .arg("--port")
-            .arg(self.port.to_string())
-            .arg("--ai-port")
-            .arg(self.ai_port.to_string())
-            .arg("--token-file")
-            .arg(&self.token_path)
-            .arg("--ensure-token")
-            .arg("--notifications")
-            .arg("--local-events")
-            .arg("--allow-process-control")
-            .arg("--ai-bridge")
-            .arg("--assistant")
-            .arg("--parent-pid")
-            .arg(std::process::id().to_string())
-            .stdin(Stdio::null())
-            .stdout(Stdio::from(stdout))
-            .stderr(Stdio::from(stderr))
-            .creation_flags(CREATE_NO_WINDOW);
-        if std::env::var("CLT_COMPANION_VERBOSE").ok().as_deref() == Some("1") {
-            command.arg("--verbose");
-        }
-        let child = command.spawn().context("start the native companion child")?;
-        self.child = Some(child);
+    fn start_service(&mut self) -> Result<()> {
+        let service = ServiceHandle::start(self.service_cli.clone())?;
+        self.service = Some(service);
         Ok(())
     }
 
-    fn status_text(&mut self) -> String {
-        if self.child_alive() {
-            let pid = self.child.as_ref().map(Child::id).unwrap_or_default();
-            format!("Companion: running (PID {pid})")
+    fn status_text(&self) -> String {
+        if self.service_alive() {
+            format!("Companion: running (PID {}) · single process", std::process::id())
         } else {
             "Companion: stopped".to_owned()
         }
@@ -776,19 +788,28 @@ impl LauncherState {
     }
 
     fn update_status(&mut self) {
-        let alive = self.child_alive();
-        let pid = if alive { self.child.as_ref().map(Child::id) } else { None };
+        let alive = self.service_alive();
+        let pid = if alive { Some(std::process::id()) } else { None };
         self.alive = alive;
         self.service_pid = pid;
         if alive {
             if let Some(pid) = pid {
-                self.set_tip(&format!("CLT // ORBITAL Companion - running (PID {pid}) - click to open"));
+                self.set_tip(&format!(
+                    "CLT // ORBITAL Companion - running · single process (PID {pid}) - click to open"
+                ));
             }
             self.was_alive = true;
         } else {
             self.set_tip("CLT // ORBITAL Companion - stopped - click to open");
             if self.was_alive && !self.quitting {
-                self.balloon("Companion stopped. Restart it from the Companion Center or the tray menu.", true);
+                let detail = self.service.as_ref().and_then(ServiceHandle::last_error);
+                let message = match detail {
+                    Some(detail) => format!("Companion stopped: {detail}"),
+                    None => {
+                        "Companion stopped. Restart it from the Companion Center or the tray menu.".to_owned()
+                    }
+                };
+                self.balloon(&message, true);
             }
             self.was_alive = false;
         }
@@ -958,9 +979,17 @@ impl LauncherState {
     }
 
     fn restart(&mut self) {
-        self.stop_child();
-        std::thread::sleep(Duration::from_millis(600));
-        match self.spawn_child() {
+        if !self.stop_service() {
+            let message = "The local service is still stopping. Try again in a moment.";
+            if self.panel.0.is_null() {
+                self.balloon(message, true);
+            } else {
+                self.set_notice("本地服务仍在停止，请稍后重试", true);
+            }
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(150));
+        match self.start_service() {
             Ok(()) => {
                 self.was_alive = true;
                 self.update_status();
@@ -970,7 +999,7 @@ impl LauncherState {
                 self.was_alive = false;
                 self.update_status();
                 let message =
-                    format!("Could not restart the companion. Check Open Logs Folder for details. ({error})");
+                    format!("Could not restart the local service. Check Open Logs Folder for details. ({error})");
                 if self.panel.0.is_null() {
                     self.balloon(&message, true);
                 } else {
@@ -983,6 +1012,9 @@ impl LauncherState {
     fn quit(&mut self) {
         self.quitting = true;
         self.remove_icon();
+        if let Some(service) = &self.service {
+            service.cancel();
+        }
         if !self.panel.0.is_null() {
             unsafe {
                 let _ = ShowWindow(self.panel, SW_HIDE);
@@ -995,7 +1027,7 @@ impl LauncherState {
 
     fn show_menu(&mut self) {
         let status = self.status_text();
-        let alive = self.child_alive();
+        let alive = self.service_alive();
         let menu = match unsafe { CreatePopupMenu() } {
             Ok(menu) => menu,
             Err(_) => return,
@@ -1373,7 +1405,7 @@ fn paint_center(state: &LauncherState, window: HWND) {
         canvas.fill(666.0, 128.0, 8.0, 8.0, if alive { C_OK } else { C_WARN });
 
         let (service, service_color) = if let Some(pid) = state.service_pid {
-            (format!("运行中 · PID {pid}"), C_INK)
+            (format!("运行中 · PID {pid}（同进程）"), C_INK)
         } else {
             ("已停止 · 请点击「重启服务」".to_owned(), C_WARN)
         };
@@ -1422,7 +1454,7 @@ fn paint_center(state: &LauncherState, window: HWND) {
             301.0,
             600.0,
             24.0,
-            "为什么会有两个进程？",
+            "为什么只看到一个进程？",
             state.fonts.heading,
             C_INK,
             TEXT_LEFT,
@@ -1432,7 +1464,7 @@ fn paint_center(state: &LauncherState, window: HWND) {
             331.0,
             656.0,
             20.0,
-            "托盘与控制中心负责界面和守护；后台 clt-backend 负责本地服务。关闭窗口不会退出伴侣。",
+            "托盘、控制中心和本地服务都在同一个 clt-backend.exe 进程中运行（界面线程 + 服务线程）。",
             state.fonts.small,
             C_MUTED,
             TEXT_LEFT,
@@ -1442,7 +1474,7 @@ fn paint_center(state: &LauncherState, window: HWND) {
             354.0,
             656.0,
             20.0,
-            "两者都只在本机运行：监听 127.0.0.1，令牌鉴权，不向云端上传遥测。",
+            "后台服务不再另起子进程；关闭窗口不会退出伴侣，请用「退出伴侣」或托盘 Quit CLT Companion 退出。",
             state.fonts.small,
             C_MUTED,
             TEXT_LEFT,
@@ -1613,7 +1645,7 @@ fn mutex_name() -> String {
 
 /// Entry point for the `--tray` launcher. It returns after either handing off
 /// to the elevated copy or after the tray loop exits.
-pub fn run_tray() -> Result<()> {
+pub fn run_tray(base_cli: Cli) -> Result<()> {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
     }
@@ -1622,7 +1654,7 @@ pub fn run_tray() -> Result<()> {
     if tray_already_running() {
         return Ok(());
     }
-    // Debug-build-only test hook for exercising the tray/child lifecycle in
+    // Debug-build-only test hook for exercising the tray/service lifecycle in
     // automation without an interactive UAC prompt. Release builds always
     // require elevation for the full-feature launcher.
     let skip_elevation = cfg!(debug_assertions) && std::env::var_os("CLT_LAUNCHER_SKIP_ELEVATION").is_some();
@@ -1704,7 +1736,7 @@ pub fn run_tray() -> Result<()> {
             return Err(error);
         }
     };
-    let state = match LauncherState::new(window, icon, icon_large, instance, scale, instance_mutex) {
+    let state = match LauncherState::new(window, icon, icon_large, instance, scale, instance_mutex, base_cli) {
         Ok(state) => state,
         Err(error) => {
             show_error(&format!("Could not initialize the full-feature companion: {error}"));
@@ -1724,14 +1756,19 @@ pub fn run_tray() -> Result<()> {
     }
     let state = unsafe { &mut *pointer };
     if let Err(error) = (|| -> Result<()> {
+        rotate_logs(&state.stdout_log, &state.stderr_log)?;
+        init_tray_logging(state.service_cli.verbose, &state.stdout_log, &state.stderr_log)?;
         state.add_icon()?;
-        state.spawn_child()?;
+        state.start_service()?;
         Ok(())
     })() {
         show_error(&format!("Could not start the full-feature companion: {error}"));
         unsafe {
             state.remove_icon();
             state.quitting = true;
+            if let Some(service) = &state.service {
+                service.cancel();
+            }
             let _ = DestroyWindow(window);
             let instance = state.instance_mutex;
             drop(Box::from_raw(pointer));
@@ -1743,15 +1780,13 @@ pub fn run_tray() -> Result<()> {
         SetTimer(Some(window), TIMER_ID, 2000, None);
     }
     state.update_status();
-    std::thread::sleep(Duration::from_millis(450));
-    state.update_status();
     // A freshly launched companion opens its control center so the user can see
     // what is running and close it explicitly. Debug builds keep the window out
     // of automation unless the test hook opts in.
     let show_center = !cfg!(debug_assertions) || std::env::var_os("CLT_LAUNCHER_TEST_SHOW_CENTER").is_some();
     if show_center {
         state.show_center();
-    } else if state.child_alive() {
+    } else if state.service_alive() {
         state.balloon(
             "CLT Companion is running in the tray. Click the icon or right-click and choose Open Companion Center.",
             false,
@@ -1765,7 +1800,7 @@ pub fn run_tray() -> Result<()> {
         }
         state.quitting = true;
         state.remove_icon();
-        state.stop_child();
+        let _ = state.stop_service();
         let instance = state.instance_mutex;
         drop(Box::from_raw(pointer));
         let _ = CloseHandle(instance);

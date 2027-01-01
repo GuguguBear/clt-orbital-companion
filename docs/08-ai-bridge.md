@@ -6,6 +6,8 @@
 
 > **v2.4.0 伴侣界面更新：** 默认 03 启动的 Rust 伴侣现在使用原创品牌图标、自动打开原生 **Companion Center**，并可从其中点击“打开 AI 控制台”或“复制共享令牌”。托盘单击/双击和右键 `Open Companion Center` 也可打开控制中心；旧的 `Open AI Console`、`Copy Shared Token`、`Open Logs Folder`、`Restart Companion`、`Quit CLT Companion` 菜单保留。AI Bridge 网页控制台、API、密钥与模型行为不变；窗口细节和权限边界见 [12](12-companion-ui.md)。本节下方 2.1 已按默认 Rust 入口更新，legacy Node/PowerShell 的说明保留作回退对照。
 
+> **v2.5.0 单进程/单托盘更新：** 默认 Rust 伴侣只在唯一的 `clt-backend.exe` 进程内运行 AI Bridge 与桌面语音（服务线程内的 Tokio runtime）；任务管理器只有一个进程，`重启服务` 保持 PID 不变。AI 语音使用 `start_embedded()`：不再注册第二枚 AI 语音托盘图标，也没有 `Talk to AI`/`Quit CLT assistant voice` 菜单；`Ctrl+Alt+Space`、HUD 的 AI OFF/ON 按钮和 AI 控制台的语音设置/试听仍然可用。下文 §1 和语音 helper 章节中有关 Node 进程、PowerShell helper 与托盘语音菜单的具体描述属于 legacy 回退；默认 Rust AI 控制台、API、密钥、模型与隐私边界不变。单进程架构见 [12](12-companion-ui.md)。
+
 > 面向：想通过桌面 HUD 使用多个 AI 厂商、同时不希望把 API Key、遥测或通知正文交给壁纸页面或创意工坊内容的用户与开发者。
 >
 > 对应代码：[`ai/`](../ai/)（[providers.mjs](../ai/providers.mjs)、[bridge.mjs](../ai/bridge.mjs)、[assistant.mjs](../ai/assistant.mjs)、[assistantVoice.mjs](../ai/assistantVoice.mjs)、[assistant-voice.ps1](../ai/assistant-voice.ps1)、[vendored msedge-tts](../ai/vendor/msedge-tts/)、[standalone.mjs](../ai/standalone.mjs)、[admin.html](../ai/admin.html)、[admin.css](../ai/admin.css)、[admin.js](../ai/admin.js)）；壁纸侧：[`src/runtime/aiClient.ts`](../src/runtime/aiClient.ts)、[`src/runtime/HudEngine.ts`](../src/runtime/HudEngine.ts)、[`src/runtime/components/TopBar.tsx`](../src/runtime/components/TopBar.tsx)、[`src/runtime/components/HudStage.tsx`](../src/runtime/components/HudStage.tsx)、[`src/renderer/HudRenderer.ts`](../src/renderer/HudRenderer.ts)、[`src/renderer/neural.ts`](../src/renderer/neural.ts)。
@@ -14,10 +16,10 @@
 
 AI 接入由四个部分组成：
 
-1. **AI Bridge（本机 Node 进程能力）**：默认由 `companion/server.mjs` 在带 `--ai-bridge` 启动时同进程托管，监听 `127.0.0.1:17891`。它负责保存/读取厂商密钥、请求厂商模型列表、代理流式对话、维护当前厂商与模型，并把「HUD 所需的短状态」通过独立 WebSocket 发出。
+1. **AI Bridge（本机回环服务能力）**：默认由 Rust 伴侣的服务线程在同一个 `clt-backend.exe` 进程内托管（带 `--ai-bridge`），监听 `127.0.0.1:17891`；legacy Node 回退由 `companion/server.mjs` 同进程托管。它负责保存/读取厂商密钥、请求厂商模型列表、代理流式对话、维护当前厂商与模型，并把「HUD 所需的短状态」通过独立 WebSocket 发出。
 2. **AI 控制台（本机网页，`http://127.0.0.1:17891/`）**：读取厂商/模型列表、保存密钥与 Base URL、选择当前模型、发起文本或浏览器语音对话，并配置桌面 AI 助手的语音播报、只读桌面状态、朗读音色/回答语气、语音识别方式与语音会话。所有静态资源由 AI Bridge 自己托管，无外部 CDN、无远程/在线字体、无内联脚本；与 HUD 同源的本地字体随 Bridge 从同源路径提供。
-3. **HUD 视觉反馈（壁纸/浏览器预览）**：壁纸只在 `companion hello` 暴露 `ai-bridge` 能力时，通过另一个回环 WebSocket 订阅 AI 状态（`idle / listening / thinking / answering / speaking / done / error`），不接触 API Key，也不主动请求厂商；桌面语音 helper 就绪后，HUD 顶栏还会多一个 AI 按钮，通过同一已认证 WebSocket 发出开始/取消语音回合的短命令。
-4. **桌面 AI 助手（可选，Windows）**：AI Bridge 带 `--assistant` 启动时，额外托管一个隐藏的 Windows PowerShell 语音 helper：全局 `Ctrl+Alt+Space`、托盘触发、一次性的识别（默认 Windows 本机，可选 OpenAI 兼容云端转写）与朗读（默认 Microsoft Edge 神经中文音色，可切回本机 Windows 音色）。它是桌面驻留的 **push-to-talk 入口**，不自建模型、不做工具/函数调用；识别文本复用控制台当前厂商/模型，属于同一套密钥与回环安全边界。
+3. **HUD 视觉反馈（壁纸/浏览器预览）**：壁纸只在 `companion hello` 暴露 `ai-bridge` 能力时，通过另一个回环 WebSocket 订阅 AI 状态（`idle / listening / thinking / answering / speaking / done / error`），不接触 API Key，也不主动请求厂商；桌面语音运行时就绪后，HUD 顶栏还会多一个 AI 按钮，通过同一已认证 WebSocket 发出开始/取消语音回合的短命令。
+4. **桌面 AI 助手（可选，Windows）**：AI Bridge 带 `--assistant` 启动时，默认 Rust 在同一进程内运行语音 runtime：全局 `Ctrl+Alt+Space` / HUD AI 按钮触发、一次性的识别（默认 Windows 本机，可选 OpenAI 兼容云端转写）与朗读（默认 Microsoft Edge 神经中文音色，可切回本机 Windows 音色），**没有独立语音托盘图标**。legacy Node 回退才额外托管隐藏的 Windows PowerShell 语音 helper（含自己的托盘与 `Talk to AI` 菜单）。它是桌面驻留的 **push-to-talk 入口**，不自建模型、不做工具/函数调用；识别文本复用控制台当前厂商/模型，属于同一套密钥与回环安全边界。
 
 ```
 厂商模型/对话 API  ▲ (用户配置密钥后，仅 AI Bridge 发起)
@@ -25,11 +27,11 @@ AI 接入由四个部分组成：
           [本机 AI Bridge 127.0.0.1:17891]
             ├─ HTTP/WS：控制台、/api/*、/ws（共享 token）
             ├─ 配置/模型缓存：%APPDATA%\CLT-ORBITAL\*.json
-            ├─ 与 companion 同进程（--ai-bridge）
-            └─ 可选桌面语音：assistant-voice.ps1（--assistant）
-                   ├─ Ctrl+Alt+Space / 托盘 → 触发一次聆听
-                   ├─ 一次性 listen 子进程 → 系统麦克风 → 一句本机识别文本
-                   ├─ 可选 cloud STT：一次性 record → 临时 WAV → 所选厂商 /audio/transcriptions
+            ├─ 与服务线程同进程（默认 Rust）或 companion Node 同进程（legacy）
+            └─ 可选桌面语音（--assistant）
+                   ├─ 默认 Rust：Ctrl+Alt+Space / HUD AI → 同进程 voice runtime（无独立托盘）
+                   ├─ legacy Node：assistant-voice.ps1 托盘/热键 → 一次性 listen/record 子进程
+                   ├─ 可选 cloud STT：临时 WAV → 所选厂商 /audio/transcriptions
                    └─ 默认 Edge 神经语音（临时 MP3，失败回退）或本机 SAPI 朗读（可关闭）
                    │ companion hello: capability=ai-bridge, aiPort=17891
                    ▼
@@ -48,10 +50,10 @@ AI 接入由四个部分组成：
 
 双击项目根目录的 [`03-启动完整功能伴侣.cmd`](../03-启动完整功能伴侣.cmd)（或可选的 [`03-启动完整功能伴侣-托盘.vbs`](../03-启动完整功能伴侣-托盘.vbs)），在 UAC 中允许。该启动器会：
 
-- 以已安装的 Rust 托盘宿主（`%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe --tray`）在后台启动带 `--parent-pid` 的 Rust 服务，**不保留常驻 CMD 窗口**；宿主仍以管理员权限运行。v2.4.0 起自动显示原生 Companion Center；
+- 以已安装的 Rust 伴侣（`%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe --tray`）在**同一个进程**内启动服务线程（不再有 `--parent-pid` 子进程），**不保留常驻 CMD 窗口**；宿主仍以管理员权限运行。v2.5.0 起只有一个 `clt-backend.exe`、一枚品牌托盘图标，并自动显示原生 Companion Center；
 - 启用遥测、CPU 温度读取尝试、通知、本地阈值/事件日志、媒体控制、进程控制、网络诊断、AI Bridge 和桌面 AI 助手语音；
 - 读取/生成仓库根目录的 `.clt-process-token`，可在 Companion Center 点击“复制共享令牌”，或从右键 `CLT Companion` 托盘菜单的 `Copy Shared Token` 复制；
-- Companion Center 与托盘菜单都提供打开 AI 控制台（`http://127.0.0.1:17891/`）、打开日志、重启与退出；托盘保留 `Open AI Console`、`Open Logs Folder`、`Restart Companion`、`Quit CLT Companion` 等旧项，并新增 `Open Companion Center`。日志在 `%LOCALAPPDATA%\CLT-ORBITAL\logs\`，每次启动时轮转。桌面语音入口仍是 `Ctrl+Alt+Space` / HUD AI 按钮；热键 helper 启动时不会打开麦克风，只有你按下热键、点击其托盘 `Talk to AI` 或 HUD AI 按钮后才会采集一句话。
+- Companion Center 与托盘菜单都提供打开 AI 控制台（`http://127.0.0.1:17891/`）、打开日志、重启与退出；托盘保留 `Open AI Console`、`Open Logs Folder`、`Restart Companion`、`Quit CLT Companion` 等旧项，并新增 `Open Companion Center`。日志在 `%LOCALAPPDATA%\CLT-ORBITAL\logs\`，宿主每次启动时轮转；同一次运行内的服务重启追加到当前日志。桌面语音入口仍是 `Ctrl+Alt+Space` / HUD AI 按钮；默认 Rust 伴侣没有独立语音托盘，语音窗口在就绪前不会打开麦克风，只有按下热键或点击 HUD AI 按钮后才会采集一句话（legacy Node 回退另有 `Talk to AI` 托盘项）。
 
 首次打开控制台时输入从 Companion Center 或托盘复制的同一 token。token 仅保存在当前标签页的 `sessionStorage`，不会写入 `localStorage`；如果使用 `?token=...` 打开，脚本读完立即用 `history.replaceState` 从地址栏移除。
 
@@ -192,6 +194,8 @@ npm run ai -- --token "use-a-long-random-token"
 - 语音阶段通过 `/api/presence` 同步给 HUD；presence 不会在对话流正在思考/回答时覆盖它。朗读结束或语音错误会进入 done/error 并约 10 秒后回到 idle；listening/speaking 持续由浏览器回调驱动，停止朗读、取消聆听或正常关闭控制台标签页时发送 idle（浏览器异常崩溃时可能需要刷新壁纸或重启伴侣来清除该状态）。
 
 ### 6.4 桌面 AI 助手（v1.6.0 起；v1.7.0 音质与识别升级，v1.8.0 可靠性收尾；v1.11.0 增加 DeepSeek ASR，仅 Windows）
+
+> **v2.5.0 默认 Rust 运行时：** 语音 runtime 与唯一的 `clt-backend.exe` 同进程，只注册隐藏的热键窗口线程（`Ctrl+Alt+Space`）；没有独立的 AI 语音托盘图标，也没有 `Talk to AI`/`Quit CLT assistant voice` 菜单。入口为 `Ctrl+Alt+Space` 或 HUD 的 AI OFF/ON 按钮，AI 控制台的设置与试听不变。本节下方关于隐藏 PowerShell `assistant-voice.ps1` helper、托盘、`Talk to AI` 与一次性 `listen`/`record`/`speak` 子进程的细节是 **legacy Node/PowerShell 回退**；默认 Rust 用同进程语音线程完成等价功能，同样只在触发后打开麦克风、不被监听。
 
 - **定位与启用**：桌面助手是一个桌面驻留的 **push-to-talk** 入口，不是新的模型、Agent 框架或自动化执行器。它只在伴侣同时带 `--ai-bridge --assistant --token` 时工作（`03` 启动器自动带齐）；未启用时控制台 `DESKTOP VOICE` 显示「未启用」，HUD 不显示 AI 按钮。旧伴侣进程不会热加载新功能，升级后必须从旧 `CLT Companion` 托盘菜单退出再启动 03。`npm run ai -- --assistant` 可启动独立 Bridge 的语音 helper，但没有伴侣遥测快照，HUD 同步仍需 `--ai-bridge` 伴侣。
 - **入口与一个回合**：全局 **`Ctrl+Alt+Space`**、AI 助手托盘菜单 **`Talk to AI`**（双击该托盘图标同样触发）或 HUD 顶栏 **AI OFF/ON** 按钮发起一次语音提问。Bridge 先让隐藏的热键 helper 注册热键/托盘；触发后按当前设置启动一次性采集：本机识别启动 `listen` 子进程（Windows `System.Speech` 听写，7 s 初始静音/14 s babble/约 1.2 s 结束静音）；云端识别启动 `record` 子进程（`winmm` 录成 PCM WAV，约 6.5 s 无声、开始说话后约 1.1 s 静音或总长 14 s 结束），再由 Bridge 上传到所选转写厂商。识别文本经内部回环 `POST /api/chat`（带 `assistant:true`）送到发送聊天请求时的当前厂商/模型，回答显示在 HUD 字幕；若 `语音播报` 开启，回答由触发时捕获的音色与语气朗读（默认 Edge 神经语音：临时 MP3 → PowerShell 播放；不可用则回退本机 `speak` 子进程）。聆听/上传中再次触发可取消（上传期间 HUD 仍保持 ON 并显示「思考中」）；朗读中触发会打断朗读并开始下一次聆听；语音回合思考/回答中再次触发会中止该回合并回到 `idle`（不会覆盖成错误）；浏览器控制台对话生成期间按钮禁用，热键也不会打断它（识别/上传期间 `/api/chat` 另外返回 409）。麦克风只在触发后打开，说完/取消/超时/出错即关闭；**没有唤醒词、常驻监听或持久录音**。只有云端识别模式会发送这一句音频，发送后删除临时 WAV。触发时还会固定该回合的音色、回答语气，以及已解析的转写厂商/模型/语言；录音或上传期间在控制台修改这些设置只影响下一回合。

@@ -4,6 +4,8 @@
 
 > **v2.4.0 伴侣界面更新：** 默认 03 的 Rust 启动器现在嵌入原创品牌图标、在独自拥有控制台时隐藏 `--tray` 的黑色窗口，并在启动时自动显示原生 **Companion Center**（服务状态、双进程解释、打开 AI 控制台、复制共享令牌、打开日志、重启、退出）。托盘单击/双击或右键 `Open Companion Center` 可重新打开，关闭窗口只隐藏。下文描述的 PowerShell/WinForms/Node 托盘宿主属于 legacy 回退，只有手动回退时才会出现，**没有** Companion Center；默认行为与限制见 [12](12-companion-ui.md)。
 
+> **v2.5.0 单进程更新：** 默认 Rust 伴侣现在在**同一个 `clt-backend.exe` 进程**内运行托盘/Companion Center 主线程与本地服务线程；任务管理器只有一个同名进程，`重启服务` 保持 PID 不变。“服务状态/双进程解释”的旧窗口文案已改为“为什么只看到一个进程？”。AI 语音不再有独立托盘图标：`Ctrl+Alt+Space` 或 HUD 的 AI 按钮触发；下文 Node/PowerShell 回退中的多进程结构、`Talk to AI` 语音托盘和 helper 父 PID 看门狗仍然只属于 legacy 回退。默认行为见 [12](12-companion-ui.md)。
+
 > **v2.1.0 遥测新增：** 快照的 `metrics` 增加 `cpuCoreLoads`（最多 64 个按逻辑处理器顺序的 0–100 负载；Rust 取 `sysinfo` 每核 `usage()`，Node 回退取 PDH `Win32_PerfFormattedData_PerfOS_Processor` 的编号行）；`processes` 从 Top 28 扩到 Top 40（前端与协议上限均为 40），供 `realtime64` 预置的 16 个逐核通道与 34 个 CPU 排名通道使用。`cpuCoreLoads` 缺失时 Rust 反序列化默认空数组，旧快照/旧伴侣仍兼容；前端协议会过滤非有限值、截断到 64 并钳制到 0–100。
 
 > 定位：**可选**的本机采集进程，通过 `ws://127.0.0.1` 向壁纸提供真实系统遥测，并可选用媒体键控制、受保护的进程结束、按需网络诊断、Windows Toast 通知桥、v1.9.0 的本机阈值告警与 Windows 事件日志新记录、本地 AI Bridge 与桌面 AI 助手语音。默认完整功能入口以隐藏托盘宿主运行，不保留常驻 CMD 窗口。它**不在 `wallpaper/` 内**，纯壁纸端没有伴侣时仍完整可用（音频频谱 + 媒体信息 + 明确标注的模拟流）。上架创意工坊时不要把它打进壁纸文件夹。

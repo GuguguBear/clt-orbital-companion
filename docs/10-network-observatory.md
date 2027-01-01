@@ -3,6 +3,8 @@
 适用版本：**v2.2.0**（唯一版本来源：[package.json](../package.json)）；**v2.3.0 起**支持 SHIPBOARD 舰载终端皮肤展示（数据、权限与 DRY RUN 边界不变），见 [11](11-shipboard-theme.md)  
 关联文档：[验证报告](07-verification.md) · [伴侣协议](04-companion-daemon.md) · [Rust 后台迁移](09-rust-backend-migration.md) · [Schema](02-config-schema.md)
 
+> **v2.5.0 更新：** 默认 Rust 伴侣改为单进程/单托盘图标，网络观测站的采集、权限校验、token/Origin 边界、DRY RUN 标记与探测目标均未改变；最新验证以 [07](07-verification.md) 的 v2.5.0 节为准。界面与单进程架构见 [12](12-companion-ui.md)。
+
 ## 1. 定位
 
 网络观测站不是一个「自动判定 VPN」的按钮，而是一组**只在用户点击后运行**的真实网络证据工具，嵌入原有的「网络流量 → 网络诊断与详情」弹窗。它不重复抓包、不读取浏览器历史、不读取剪贴板、不常驻轮询。

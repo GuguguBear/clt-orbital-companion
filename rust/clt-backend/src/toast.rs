@@ -9,17 +9,22 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use sha2::{Digest, Sha256};
+use tokio_util::sync::CancellationToken;
 
 use crate::protocol::{clean_text, Event};
 use crate::server::CompanionState;
 
 const SEEN_CAP: usize = 512;
 
-pub fn spawn_monitor(state: Arc<CompanionState>, interval_ms: u64) -> std::thread::JoinHandle<()> {
+pub fn spawn_monitor(
+    state: Arc<CompanionState>,
+    interval_ms: u64,
+    stop: CancellationToken,
+) -> std::thread::JoinHandle<()> {
     std::thread::Builder::new()
         .name("clt-toast".to_owned())
         .spawn(move || {
-            if let Err(reason) = run_monitor(&state, interval_ms) {
+            if let Err(reason) = run_monitor(&state, interval_ms, &stop) {
                 tracing::warn!(reason, "Windows toast notifications unavailable");
             }
             state.set_notifications_ready(false);
@@ -28,7 +33,11 @@ pub fn spawn_monitor(state: Arc<CompanionState>, interval_ms: u64) -> std::threa
 }
 
 #[cfg(windows)]
-fn run_monitor(state: &Arc<CompanionState>, interval_ms: u64) -> Result<(), &'static str> {
+fn run_monitor(
+    state: &Arc<CompanionState>,
+    interval_ms: u64,
+    stop: &CancellationToken,
+) -> Result<(), &'static str> {
     use windows::UI::Notifications::Management::{UserNotificationListener, UserNotificationListenerAccessStatus};
     use windows::Win32::System::WinRT::{RoInitialize, RO_INIT_MULTITHREADED};
     unsafe {
@@ -55,7 +64,12 @@ fn run_monitor(state: &Arc<CompanionState>, interval_ms: u64) -> Result<(), &'st
         tracing::info!(ignored = baseline.len(), "Windows notifications: live (new toasts only)");
         let mut failures = 0u32;
         loop {
-            std::thread::sleep(Duration::from_millis(interval_ms.max(250)));
+            if stop.is_cancelled() {
+                return Ok(());
+            }
+            if crate::service::wait_for_stop(stop, Duration::from_millis(interval_ms.max(250))) {
+                return Ok(());
+            }
             let active = match active_toasts(&listener) {
                 Ok(items) => {
                     failures = 0;
@@ -91,7 +105,11 @@ fn run_monitor(state: &Arc<CompanionState>, interval_ms: u64) -> Result<(), &'st
 }
 
 #[cfg(not(windows))]
-fn run_monitor(_state: &Arc<CompanionState>, _interval_ms: u64) -> Result<(), &'static str> {
+fn run_monitor(
+    _state: &Arc<CompanionState>,
+    _interval_ms: u64,
+    _stop: &CancellationToken,
+) -> Result<(), &'static str> {
     Err("not-windows")
 }
 

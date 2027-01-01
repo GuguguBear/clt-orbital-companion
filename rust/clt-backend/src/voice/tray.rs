@@ -1,11 +1,13 @@
-//! Dedicated tray + global hotkey thread.
+//! Dedicated global hotkey window (+ standalone tray icon).
 //!
 //! Mirrors `assistant-voice.ps1 -Mode hotkey`: a hidden Win32 window owns
-//! `RegisterHotKey(Ctrl+Alt+Space)` and a Shell tray icon with the same two
-//! menu items as the PowerShell helper. Double-clicking the icon or choosing
-//! "Talk to AI" emits [`super::VoiceEvent::Hotkey`] with source `tray`; the
-//! hotkey emits source `hotkey`. A 2.5 s timer watches the optional parent
-//! PID. The microphone is never opened on this thread.
+//! `RegisterHotKey(Ctrl+Alt+Space)`. In standalone mode it also registers a
+//! Shell tray icon with the old two menu items (double-click or "Talk to AI"
+//! emits [`super::VoiceEvent::Hotkey`] with source `tray`). The companion
+//! starts this module in embedded mode, where it only registers the hotkey:
+//! the Companion Center owns the single tray icon and the HUD AI button uses
+//! the same voice runtime. The hotkey emits source `hotkey`. A 2.5 s timer
+//! watches the optional parent PID. The microphone is never opened here.
 
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -27,12 +29,12 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
-    DispatchMessageW, GetCursorPos, GetMessageW, HCURSOR, HICON, IDI_APPLICATION, KillTimer,
-    LoadIconW, MF_STRING, MSG, PostMessageW, PostQuitMessage, RegisterClassW,
-    RegisterWindowMessageW, SetForegroundWindow, SetTimer, TPM_BOTTOMALIGN, TPM_RETURNCMD,
-    TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WINDOW_EX_STYLE, WM_APP, WM_CLOSE,
-    WM_CONTEXTMENU, WM_DESTROY, WM_HOTKEY, WM_LBUTTONDBLCLK, WM_NULL, WM_RBUTTONUP, WM_TIMER,
-    WNDCLASS_STYLES, WNDCLASSW, WS_OVERLAPPED,
+    DispatchMessageW, GetCursorPos, GetMessageW, GetSystemMetrics, HCURSOR, HICON, IDI_APPLICATION,
+    IMAGE_ICON, KillTimer, LoadIconW, LoadImageW, LR_DEFAULTCOLOR, MF_STRING, MSG, PostMessageW,
+    PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SetForegroundWindow, SetTimer,
+    SM_CXSMICON, SM_CYSMICON, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu,
+    TranslateMessage, WINDOW_EX_STYLE, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_DESTROY, WM_HOTKEY,
+    WM_LBUTTONDBLCLK, WM_NULL, WM_RBUTTONUP, WM_TIMER, WNDCLASS_STYLES, WNDCLASSW, WS_OVERLAPPED,
 };
 use windows::core::{PCWSTR, w};
 
@@ -72,6 +74,7 @@ pub(super) fn request_quit(hwnd_raw: isize) {
 struct TrayContext {
     inner: Arc<RuntimeInner>,
     parent_pid: u32,
+    show_tray: bool,
 }
 
 thread_local! {
@@ -90,8 +93,25 @@ unsafe fn tray_icon_data(hwnd: HWND) -> Result<NOTIFYICONDATAW, String> {
         data.uID = TRAY_ICON_ID;
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         data.uCallbackMessage = TRAY_CALLBACK_MESSAGE;
-        data.hIcon = LoadIconW(None, IDI_APPLICATION)
-            .map_err(|error| format!("LoadIconW failed: {error}"))?;
+        // Standalone diagnostics can still request this tray icon; use the
+        // embedded CLT // ORBITAL brand (resource ID 1) instead of the
+        // generic Windows application icon, falling back gracefully if the
+        // resource is unavailable on a non-standard build.
+        let brand = GetModuleHandleW(None).ok().and_then(|module| {
+            LoadImageW(
+                Some(HINSTANCE(module.0)),
+                PCWSTR(1 as *const u16),
+                IMAGE_ICON,
+                GetSystemMetrics(SM_CXSMICON).max(16),
+                GetSystemMetrics(SM_CYSMICON).max(16),
+                LR_DEFAULTCOLOR,
+            )
+            .ok()
+        });
+        data.hIcon = match brand {
+            Some(icon) => HICON(icon.0),
+            None => LoadIconW(None, IDI_APPLICATION).map_err(|error| format!("LoadIconW failed: {error}"))?,
+        };
         for (slot, unit) in data.szTip.iter_mut().zip(
             ASSISTANT_TRAY_TOOLTIP
                 .encode_utf16()
@@ -255,7 +275,9 @@ unsafe extern "system" fn window_proc(
             }
             WM_DESTROY => {
                 let _ = UnregisterHotKey(Some(hwnd), HOTKEY_ID);
-                remove_tray_icon(hwnd);
+                if context.show_tray {
+                    remove_tray_icon(hwnd);
+                }
                 let _ = KillTimer(Some(hwnd), TIMER_ID);
                 context.inner.tray_hwnd.store(0, Ordering::SeqCst);
                 PostQuitMessage(0);
@@ -264,7 +286,9 @@ unsafe extern "system" fn window_proc(
             _ => {
                 let taskbar_created = RegisterWindowMessageW(w!("TaskbarCreated"));
                 if taskbar_created != 0 && msg == taskbar_created {
-                    let _ = add_tray_icon(hwnd);
+                    if context.show_tray {
+                        let _ = add_tray_icon(hwnd);
+                    }
                     return LRESULT(0);
                 }
                 DefWindowProcW(hwnd, msg, wparam, lparam)
@@ -273,8 +297,8 @@ unsafe extern "system" fn window_proc(
     }
 }
 
-/// Entry point for the dedicated tray/hotkey thread.
-pub(super) fn run(inner: Arc<RuntimeInner>, parent_pid: u32) {
+/// Entry point for the dedicated hotkey (+ optional tray) thread.
+pub(super) fn run(inner: Arc<RuntimeInner>, parent_pid: u32, show_tray: bool) {
     if inner.closing.load(Ordering::SeqCst) {
         return;
     }
@@ -305,6 +329,7 @@ pub(super) fn run(inner: Arc<RuntimeInner>, parent_pid: u32) {
         let context = TrayContext {
             inner: inner.clone(),
             parent_pid,
+            show_tray,
         };
         TRAY_CONTEXT.with(|slot| *slot.borrow_mut() = Some(context));
 
@@ -347,12 +372,14 @@ pub(super) fn run(inner: Arc<RuntimeInner>, parent_pid: u32) {
             HOTKEY_VK_SPACE,
         )
         .is_ok();
-        if let Err(tray_error) = add_tray_icon(hwnd) {
-            // Match the Node helper's NotifyIcon behavior: a missing or denied
-            // notification-area icon must not disable the assistant. The
-            // global hotkey and the HUD button remain usable, and Explorer's
-            // TaskbarCreated broadcast gives us another registration attempt.
-            tracing::warn!(detail = %tray_error, "assistant tray icon unavailable; continuing with hotkey/HUD access");
+        if show_tray {
+            if let Err(tray_error) = add_tray_icon(hwnd) {
+                // Match the Node helper's NotifyIcon behavior: a missing or denied
+                // notification-area icon must not disable the assistant. The
+                // global hotkey and the HUD button remain usable, and Explorer's
+                // TaskbarCreated broadcast gives us another registration attempt.
+                tracing::warn!(detail = %tray_error, "assistant tray icon unavailable; continuing with hotkey/HUD access");
+            }
         }
         if parent_pid != 0 {
             let _ = SetTimer(Some(hwnd), TIMER_ID, TIMER_INTERVAL_MS, None);
@@ -381,7 +408,9 @@ pub(super) fn run(inner: Arc<RuntimeInner>, parent_pid: u32) {
         inner.tray_hwnd.store(0, Ordering::SeqCst);
         // Belt and braces if the window was destroyed without WM_DESTROY.
         let _ = UnregisterHotKey(Some(hwnd), HOTKEY_ID);
-        remove_tray_icon(hwnd);
+        if show_tray {
+            remove_tray_icon(hwnd);
+        }
         let _ = KillTimer(Some(hwnd), TIMER_ID);
     }
 }

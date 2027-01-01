@@ -12,6 +12,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio_util::sync::CancellationToken;
+
 use crate::protocol::Event;
 use crate::server::CompanionState;
 
@@ -53,22 +55,29 @@ pub struct RawEvent {
 ///
 /// The thread owns its baseline, retries by itself after the log becomes
 /// unavailable, and updates `event_log_ready` on `CompanionState`.
-pub fn spawn_monitor(state: Arc<CompanionState>, interval_ms: u64) -> std::thread::JoinHandle<()> {
+pub fn spawn_monitor(
+    state: Arc<CompanionState>,
+    interval_ms: u64,
+    stop: CancellationToken,
+) -> std::thread::JoinHandle<()> {
     std::thread::Builder::new()
         .name("clt-eventlog".to_owned())
         .spawn(move || {
-            run_monitor(&state, interval_ms);
+            run_monitor(&state, interval_ms, &stop);
             state.set_event_log_ready(false);
         })
         .expect("spawn event log monitor")
 }
 
 #[cfg(windows)]
-fn run_monitor(state: &Arc<CompanionState>, interval_ms: u64) {
+fn run_monitor(state: &Arc<CompanionState>, interval_ms: u64, stop: &CancellationToken) {
     let poll_interval = Duration::from_millis(interval_ms.max(MIN_INTERVAL_MS));
     let retry_delay = Duration::from_millis(RETRY_DELAY_MS.max(interval_ms.max(MIN_INTERVAL_MS)));
     let mut unavailable_reported = false;
     loop {
+        if stop.is_cancelled() {
+            break;
+        }
         let mut cursors: Vec<Cursor> = Vec::with_capacity(LOG_CHANNELS.len());
         for channel in LOG_CHANNELS {
             match win::latest_record_id(channel) {
@@ -87,7 +96,9 @@ fn run_monitor(state: &Arc<CompanionState>, interval_ms: u64) {
                 );
                 unavailable_reported = true;
             }
-            std::thread::sleep(retry_delay);
+            if crate::service::wait_for_stop(stop, retry_delay) {
+                break;
+            }
             continue;
         }
         unavailable_reported = false;
@@ -98,17 +109,22 @@ fn run_monitor(state: &Arc<CompanionState>, interval_ms: u64) {
             "Windows event log: live (new System/Application Critical+Error records only; Security log not read)"
         );
 
-        let reason = poll_session(state, &mut cursors, poll_interval);
+        let reason = poll_session(state, &mut cursors, poll_interval, stop);
+        if stop.is_cancelled() {
+            break;
+        }
         // Analogous to the PowerShell helper exiting and the companion
         // restarting it: drop the old watermark and baseline again.
         state.set_event_log_ready(false);
         tracing::warn!(reason, "Windows event log disconnected; retrying");
-        std::thread::sleep(retry_delay);
+        if crate::service::wait_for_stop(stop, retry_delay) {
+            break;
+        }
     }
 }
 
 #[cfg(not(windows))]
-fn run_monitor(_state: &Arc<CompanionState>, _interval_ms: u64) {
+fn run_monitor(_state: &Arc<CompanionState>, _interval_ms: u64, _stop: &CancellationToken) {
     tracing::warn!("Windows event log unavailable (not-windows)");
 }
 
@@ -131,10 +147,13 @@ fn poll_session(
     state: &Arc<CompanionState>,
     cursors: &mut [Cursor],
     poll_interval: Duration,
+    stop: &CancellationToken,
 ) -> &'static str {
     let mut failures = FailureStreak::default();
     loop {
-        std::thread::sleep(poll_interval);
+        if crate::service::wait_for_stop(stop, poll_interval) {
+            return "stopped";
+        }
         let now_ms = crate::telemetry::now_ms();
         let mut events: Vec<Event> = Vec::new();
         let mut round_failed = false;

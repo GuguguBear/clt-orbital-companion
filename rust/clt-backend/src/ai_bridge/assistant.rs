@@ -458,7 +458,7 @@ impl AiBridge {
         }
         let voice = self.voice.clone();
         if let Some(voice) = voice {
-            voice.start();
+            voice.start_embedded();
         }
     }
 
