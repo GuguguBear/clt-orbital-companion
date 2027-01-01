@@ -63,6 +63,9 @@ const state = {
   assistantSaving: false,
   assistantTestingSpeech: false,
   assistantSettingsOpen: false,
+  actions: null,
+  actionsOpen: false,
+  actionsBusy: false,
   selectedProviderId: '',
   detailSignature: '',
   providerListSignature: '',
@@ -116,6 +119,11 @@ function cacheElements() {
     'assistantSettingsToggle', 'assistantSettingsPanel', 'assistantVoiceSelect', 'assistantPersonaSelect',
     'assistantSttEngineSelect', 'assistantSttLanguageSelect', 'assistantSttLanguageLabel', 'assistantSttProviderSelect',
     'assistantSttModelInput', 'assistantSttModelLabel', 'assistantSettingsNote', 'assistantVoiceTestButton', 'assistantSpeechStatus', 'aiThemeSelect',
+    'actionsToggle', 'actionsOverlay', 'actionsCloseButton', 'actionsReloadButton', 'actionsNotice', 'actionsDisabled',
+    'actionsBody', 'actionsDryRun', 'actionsVolume', 'actionsVolumeValue', 'actionsMute', 'actionsUnmute', 'actionsToggleMute',
+    'actionsPowerPlan', 'actionsPowerApply', 'actionsSettingsPage', 'actionsSettingsApply', 'actionsLock', 'actionsUrl',
+    'actionsUrlApply', 'actionsApps', 'actionsScripts', 'actionsAudit', 'actionsRules', 'actionsAutomationState',
+    'actionsConfigPath', 'actionsCommands', 'actionsGroups',
   ]) els[name] = byId(name);
 }
 
@@ -861,6 +869,7 @@ function updateControls() {
     ? '请先连接本地 AI Bridge…'
     : ready ? '输入消息… Enter 发送，Shift+Enter 换行' : '请先在左侧选择厂商与模型…';
   els.newChatButton.disabled = state.streaming;
+  if (els.actionsToggle) els.actionsToggle.disabled = !state.connected;
   els.ttsToggle.checked = state.ttsEnabled;
   els.ttsToggle.disabled = !ttsSupported || state.streaming;
   els.voiceLang.value = state.voiceLang;
@@ -1054,6 +1063,8 @@ async function connectWithToken(rawToken, { announce = false } = {}) {
     resetFormState();
     updateControls();
     setBridgePill();
+    void loadActions();
+    if (window.location.hash === '#actions') openActions();
     if (announce) showToast('已连接本地 AI Bridge');
     return true;
   } catch (err) {
@@ -1945,7 +1956,324 @@ function applyConsoleTheme(value) {
   } catch { /* localStorage can be disabled. */ }
 }
 
+/* ------------------------------------------------------------------ */
+/* Native actions (allowlisted local system actions + automation)      */
+/* ------------------------------------------------------------------ */
+
+function setActionsNotice(text, kind = '') {
+  const el = els.actionsNotice;
+  if (!el) return;
+  if (!text) {
+    el.hidden = true;
+    el.textContent = '';
+    return;
+  }
+  el.hidden = false;
+  el.className = `notice actions-notice${kind === 'error' ? ' error' : kind === 'ok' ? ' ok' : ''}`;
+  el.textContent = text;
+}
+
+function actionsEnabled() {
+  return Boolean(state.actions && state.actions.enabled === true);
+}
+
+async function loadActions({ showConfigError = false } = {}) {
+  if (!state.connected) return;
+  try {
+    const data = await api('/api/actions', { silentAuth: true });
+    if (data && data.enabled === true) {
+      state.actions = data;
+    } else {
+      state.actions = { enabled: false, unsupported: false, ...(data || {}) };
+    }
+    if (showConfigError && data && data.enabled === true && data.configError) {
+      setActionsNotice(`动作配置错误：${data.configError}`, 'error');
+    }
+  } catch (err) {
+    if (isUnauthorized(err)) {
+      state.actions = { enabled: false, error: '本地令牌无效或已失效。' };
+    } else if (err instanceof ApiError && err.status === 404) {
+      state.actions = { enabled: false, unsupported: true };
+    } else {
+      state.actions = { enabled: false, error: formatMessage(err.message) };
+    }
+  }
+  if (state.actionsOpen) renderActions();
+}
+
+function renderActions() {
+  if (!els.actionsOverlay) return;
+  const data = state.actions;
+  const available = Boolean(data && data.enabled === true);
+  if (els.actionsBody) els.actionsBody.hidden = !available;
+  if (els.actionsDisabled) els.actionsDisabled.hidden = available;
+  if (els.actionsReloadButton) els.actionsReloadButton.disabled = !state.connected || state.actionsBusy;
+  if (!available) {
+    if (els.actionsDisabled) {
+      els.actionsDisabled.textContent = !data
+        ? '正在读取本地动作引擎…'
+        : data.unsupported
+          ? '当前连接的是 legacy Node 后端，不支持 Rust 的本地动作引擎。请通过完整功能入口（已安装的 exe / CLT ORBITAL 快捷方式）启动 v3.0.0。'
+          : data.error
+            ? data.error
+            : '本地动作当前未启用。请通过完整功能入口启动，或在手动 CLI 启动时加上 --allow-actions。';
+    }
+    return;
+  }
+  const busy = state.actionsBusy;
+  if (els.actionsDryRun) els.actionsDryRun.hidden = !data.dryRun;
+  for (const control of els.actionsBody.querySelectorAll('button, input, select')) {
+    control.disabled = busy;
+  }
+  if (els.actionsDryRun) els.actionsDryRun.hidden = !data.dryRun;
+
+  if (els.actionsApps) {
+    els.actionsApps.replaceChildren();
+    for (const app of Array.isArray(data.apps) ? data.apps : []) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn small';
+      button.dataset.action = `app:${app.id}`;
+      button.textContent = app.label || app.id;
+      button.title = app.path || '';
+      button.disabled = busy;
+      els.actionsApps.appendChild(button);
+    }
+  }
+  if (els.actionsScripts) {
+    els.actionsScripts.replaceChildren();
+    for (const script of Array.isArray(data.scripts) ? data.scripts : []) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn small';
+      button.dataset.action = `script:${script.id}`;
+      button.textContent = `运行：${script.label || script.id}`;
+      button.title = script.path || '';
+      button.disabled = busy;
+      els.actionsScripts.appendChild(button);
+    }
+  }
+  if (els.actionsRules) {
+    els.actionsRules.replaceChildren();
+    const rules = Array.isArray(data.rules) ? data.rules : [];
+    for (const rule of rules) {
+      const row = document.createElement('div');
+      row.className = 'actions-rule';
+      row.dataset.enabled = rule.enabled === true ? 'true' : 'false';
+      const title = document.createElement('strong');
+      title.textContent = rule.name || rule.id;
+      const detail = document.createElement('span');
+      detail.textContent = `${rule.condition || ''} → ${rule.actionSummary || ''}`;
+      const tag = document.createElement('span');
+      tag.className = `tag ${rule.enabled === true ? 'ok' : ''}`.trim();
+      tag.textContent = rule.enabled === true ? '启用' : '停用';
+      row.append(title, detail, tag);
+      els.actionsRules.appendChild(row);
+    }
+    if (rules.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'actions-audit-empty';
+      empty.textContent = '尚未配置自动化规则。可在 actions.json 中添加；默认示例规则为停用状态。';
+      els.actionsRules.appendChild(empty);
+    }
+  }
+  if (els.actionsAutomationState) {
+    els.actionsAutomationState.textContent = data.automationEnabled === true
+      ? '自动化规则：已开启（仅执行启用的规则；规则由本机配置文件预先授权，不弹单次确认）'
+      : '自动化规则：关闭（示例规则不会执行；开启需手动编辑本地 actions.json）';
+  }
+  if (els.actionsAudit) {
+    els.actionsAudit.replaceChildren();
+    const audit = Array.isArray(data.audit) ? data.audit : [];
+    for (const entry of audit.slice(0, 20)) {
+      const row = document.createElement('div');
+      row.className = 'actions-audit-row';
+      row.title = typeof entry.message === 'string' ? entry.message : '';
+      const time = document.createElement('time');
+      const stamp = Number(entry.ts);
+      time.textContent = Number.isFinite(stamp)
+        ? new Date(stamp).toLocaleTimeString('zh-CN', { hour12: false })
+        : '--:--:--';
+      const body = document.createElement('p');
+      const summary = document.createElement('b');
+      summary.textContent = entry.summary || entry.kind || '动作';
+      body.append(summary, document.createTextNode(` · ${entry.source || 'local'}${entry.dryRun ? ' · DRY RUN' : ''}`));
+      const tag = document.createElement('span');
+      const kind = entry.cancelled ? 'warn' : entry.ok ? 'ok' : 'danger';
+      tag.className = `tag ${kind}`;
+      tag.textContent = entry.cancelled ? '已取消' : entry.ok ? (entry.dryRun ? '演练' : '已执行') : '失败';
+      row.append(time, body, tag);
+      els.actionsAudit.appendChild(row);
+    }
+    if (audit.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'actions-audit-empty';
+      empty.textContent = '暂无动作记录。每次确认、取消、执行与失败都会出现在这里。';
+      els.actionsAudit.appendChild(empty);
+    }
+  }
+  if (els.actionsCommands) {
+    els.actionsCommands.replaceChildren();
+    for (const command of Array.isArray(data.commands) ? data.commands : []) {
+      const chip = document.createElement('span');
+      chip.className = 'actions-command';
+      chip.textContent = command;
+      els.actionsCommands.appendChild(chip);
+    }
+  }
+  if (els.actionsConfigPath) {
+    els.actionsConfigPath.textContent = data.configPath || '--';
+  }
+}
+
+function openActions() {
+  if (!state.connected || !els.actionsOverlay) return;
+  state.actionsOpen = true;
+  els.actionsOverlay.hidden = false;
+  setActionsNotice('');
+  renderActions();
+  void loadActions({ showConfigError: true }).then(() => renderActions());
+  if (els.actionsCloseButton) els.actionsCloseButton.focus({ preventScroll: true });
+}
+
+function closeActions() {
+  state.actionsOpen = false;
+  if (els.actionsOverlay) els.actionsOverlay.hidden = true;
+  if (els.actionsToggle) els.actionsToggle.focus({ preventScroll: true });
+}
+
+async function runAction(request) {
+  if (!state.connected || state.actionsBusy) return;
+  if (!actionsEnabled()) {
+    setActionsNotice('本地动作未启用，无法执行。', 'error');
+    return;
+  }
+  state.actionsBusy = true;
+  renderActions();
+  setActionsNotice(
+    state.actions.dryRun
+      ? '演练模式：不会修改系统，只会验证动作并写入审计。'
+      : '等待 Windows 原生确认框；确认前不会执行任何系统动作。',
+  );
+  try {
+    const result = await api('/api/actions/run', { method: 'POST', body: request });
+    const ok = result && result.ok === true;
+    const cancelled = result && result.cancelled === true;
+    const message = result && typeof result.message === 'string'
+      ? result.message
+      : ok ? '动作完成' : '动作未完成';
+    setActionsNotice(message, cancelled ? '' : ok ? 'ok' : 'error');
+    showToast(message, ok ? 'ok' : cancelled ? 'warn' : 'error');
+  } catch (err) {
+    const message = formatMessage(err.message);
+    setActionsNotice(`动作请求失败：${message}`, 'error');
+    showToast(`动作请求失败：${message}`, 'error');
+  } finally {
+    state.actionsBusy = false;
+    await loadActions();
+    renderActions();
+  }
+}
+
+async function reloadActions() {
+  if (!state.connected || state.actionsBusy) return;
+  setButtonBusy(els.actionsReloadButton, true);
+  try {
+    await api('/api/actions/reload', { method: 'POST', body: {} });
+    await loadActions({ showConfigError: true });
+    const error = state.actions && state.actions.enabled === true ? state.actions.configError : '';
+    if (error) {
+      setActionsNotice(`重新加载失败：${error}`, 'error');
+    } else {
+      setActionsNotice('已重新加载本地动作配置。', 'ok');
+      showToast('动作配置已重新加载');
+    }
+  } catch (err) {
+    setActionsNotice(`重新加载失败：${formatMessage(err.message)}`, 'error');
+  } finally {
+    setButtonBusy(els.actionsReloadButton, false);
+    renderActions();
+  }
+}
+
+function wireActionEvents() {
+  if (!els.actionsToggle) return;
+  els.actionsToggle.addEventListener('click', openActions);
+  if (els.actionsCloseButton) els.actionsCloseButton.addEventListener('click', closeActions);
+  if (els.actionsReloadButton) els.actionsReloadButton.addEventListener('click', () => { void reloadActions(); });
+  if (els.actionsOverlay) {
+    els.actionsOverlay.addEventListener('click', (event) => {
+      if (event.target === els.actionsOverlay) closeActions();
+    });
+  }
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && state.actionsOpen) {
+      event.preventDefault();
+      closeActions();
+    }
+  });
+  if (els.actionsVolume) {
+    els.actionsVolume.addEventListener('input', () => {
+      if (els.actionsVolumeValue) els.actionsVolumeValue.textContent = `${els.actionsVolume.value}%`;
+    });
+  }
+  if (els.actionsPowerApply) {
+    els.actionsPowerApply.addEventListener('click', () => {
+      void runAction({ kind: 'setPowerPlan', plan: els.actionsPowerPlan?.value || 'balanced' });
+    });
+  }
+  if (els.actionsSettingsApply) {
+    els.actionsSettingsApply.addEventListener('click', () => {
+      void runAction({ kind: 'openSettings', page: els.actionsSettingsPage?.value || 'notifications' });
+    });
+  }
+  if (els.actionsUrlApply) {
+    els.actionsUrlApply.addEventListener('click', () => {
+      const url = String(els.actionsUrl?.value || '').trim();
+      if (!url) {
+        setActionsNotice('请输入 http:// 或 https:// 网址。', 'error');
+        return;
+      }
+      void runAction({ kind: 'openUrl', url });
+    });
+  }
+  if (els.actionsUrl) {
+    els.actionsUrl.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (els.actionsUrlApply) els.actionsUrlApply.click();
+      }
+    });
+  }
+  if (els.actionsBody) {
+    els.actionsBody.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-action]');
+      if (!button || button.disabled || state.actionsBusy) return;
+      const action = button.dataset.action || '';
+      if (action === 'setVolume') {
+        const volume = Math.max(0, Math.min(100, Number.parseInt(els.actionsVolume?.value || '0', 10) || 0));
+        void runAction({ kind: 'setVolume', volume });
+      } else if (action === 'setMute:true') {
+        void runAction({ kind: 'setMute', muted: true });
+      } else if (action === 'setMute:false') {
+        void runAction({ kind: 'setMute', muted: false });
+      } else if (action === 'toggleMute') {
+        void runAction({ kind: 'toggleMute' });
+      } else if (action === 'media') {
+        void runAction({ kind: 'mediaKey', key: button.dataset.key || '' });
+      } else if (action === 'lock') {
+        void runAction({ kind: 'lockWorkstation' });
+      } else if (action.startsWith('app:')) {
+        void runAction({ kind: 'openApp', app: action.slice(4) });
+      } else if (action.startsWith('script:')) {
+        void runAction({ kind: 'runScript', script: action.slice(7) });
+      }
+    });
+  }
+}
+
 function wireEvents() {
+  wireActionEvents();
   if (els.aiThemeSelect) {
     els.aiThemeSelect.addEventListener('change', () => applyConsoleTheme(els.aiThemeSelect.value));
   }

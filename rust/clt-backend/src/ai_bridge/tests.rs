@@ -3680,3 +3680,148 @@ async fn assistant_temp_paths_are_validated_and_stale_artifacts_cleaned() {
     assert!(generated.exists() == false, "nothing was generated on disk");
     cleanup(&root);
 }
+
+#[tokio::test]
+async fn native_action_api_and_local_chat_commands_are_dry_run_audited() {
+    let root = test_root();
+    let data_dir = root.join("data");
+    let engine = crate::actions::ActionEngine::new(Some(data_dir.join("actions.json")), true);
+    let mut options = base_options(&data_dir, HashMap::new());
+    options.actions = Some(engine.clone());
+    let bridge = start_ai_bridge(options).await.expect("start bridge");
+    let base = format!("http://127.0.0.1:{}", bridge.port());
+    let client = http_client();
+
+    // The action API still requires the shared token.
+    let unauthorized = client
+        .get(format!("{base}/api/actions"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unauthorized.status().as_u16(), 401);
+
+    let listing = finish(authed(&client, &base, "/api/actions").send().await.unwrap()).await;
+    assert_eq!(listing.status, 200);
+    assert_eq!(listing.data["ok"], true);
+    assert_eq!(listing.data["enabled"], true);
+    assert_eq!(listing.data["dryRun"], true);
+    assert_eq!(listing.data["nativeConfirmation"], false);
+    assert_eq!(listing.data["catalog"].as_array().unwrap().len(), 10);
+    assert!(listing.data["rules"].as_array().unwrap().iter().all(|rule| rule["enabled"] == false));
+    assert!(listing.data["audit"].as_array().unwrap().is_empty());
+
+    // Interactive action execution is simulated in dry-run mode and audited.
+    let ran = finish(
+        post(&client, &base, "/api/actions/run", &json!({ "kind": "setVolume", "volume": 35 }))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(ran.status, 200);
+    assert_eq!(ran.data["ok"], true);
+    assert_eq!(ran.data["dryRun"], true);
+    assert!(ran.data["message"].as_str().unwrap().contains("演练模式"));
+    assert_eq!(ran.data["kind"], "setVolume");
+
+    let refused = finish(
+        post(&client, &base, "/api/actions/run", &json!({ "kind": "runScript", "script": "missing" }))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(refused.status, 200);
+    assert_eq!(refused.data["ok"], false);
+    assert!(refused.data["message"].as_str().unwrap().contains("白名单"));
+
+    // Unknown fields cannot smuggle a command or arbitrary executable path.
+    let rejected = finish(
+        post(
+            &client,
+            &base,
+            "/api/actions/run",
+            &json!({ "kind": "setVolume", "volume": 10, "command": "calc.exe" }),
+        )
+        .send()
+        .await
+        .unwrap(),
+    )
+    .await;
+    assert_eq!(rejected.status, 400);
+
+    // A strict local command in /api/chat is handled without any provider
+    // configuration or network request, and keeps the normal NDJSON/Bridge
+    // state contract used by the console, HUD and desktop voice.
+    let chat = post(
+        &client,
+        &base,
+        "/api/chat",
+        &json!({ "messages": [{ "role": "user", "content": "请帮我静音" }] }),
+    )
+    .send()
+    .await
+    .unwrap();
+    assert_eq!(chat.status().as_u16(), 200);
+    let text = chat.text().await.unwrap();
+    let events: Vec<Value> = text
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .collect();
+    let done = events
+        .iter()
+        .find(|event| event["type"] == "done")
+        .expect("local action chat emits a done event");
+    assert_eq!(done["provider"], "local");
+    assert_eq!(done["model"], "actions");
+    assert_eq!(done["stopped"], false);
+    assert!(done["text"].as_str().unwrap().contains("演练模式"));
+    assert_eq!(done["action"]["kind"], "setMute");
+    assert_eq!(done["action"]["ok"], true);
+    assert!(events.iter().any(|event| event["type"] == "delta"));
+
+    let after = finish(authed(&client, &base, "/api/actions").send().await.unwrap()).await;
+    let audit = after.data["audit"].as_array().unwrap();
+    assert_eq!(audit.len(), 3, "two API calls plus the chat command are audited");
+    assert_eq!(audit[0]["kind"], "setMute");
+    assert_eq!(audit[0]["source"], "chat");
+    assert!(audit.iter().all(|entry| entry["dryRun"] == true));
+
+    // Reload returns the same payload shape after the local config is re-read.
+    let reloaded = finish(
+        post(&client, &base, "/api/actions/reload", &json!({}))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(reloaded.status, 200);
+    assert_eq!(reloaded.data["enabled"], true);
+
+    bridge.close().await;
+    cleanup(&root);
+}
+
+#[tokio::test]
+async fn action_api_is_honest_when_actions_are_not_enabled() {
+    let root = test_root();
+    let data_dir = root.join("data");
+    let bridge = start_ai_bridge(base_options(&data_dir, HashMap::new()))
+        .await
+        .expect("start bridge");
+    let base = format!("http://127.0.0.1:{}", bridge.port());
+    let client = http_client();
+    let listing = finish(authed(&client, &base, "/api/actions").send().await.unwrap()).await;
+    assert_eq!(listing.status, 200);
+    assert_eq!(listing.data["enabled"], false);
+    let refused = finish(
+        post(&client, &base, "/api/actions/run", &json!({ "kind": "setMute", "muted": true }))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(refused.status, 403);
+    bridge.close().await;
+    cleanup(&root);
+}

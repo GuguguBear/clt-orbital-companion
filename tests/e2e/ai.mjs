@@ -209,11 +209,12 @@ try {
     ...(expectDesktopVoice ? ['--assistant'] : []),
     '--interval', '2000',
     '--dry-run-controls',
+    ...(rustBackend ? ['--allow-actions'] : []),
     '--notifications-test',
     '--verbose',
   ];
   companion = rustBackend
-    ? spawn(rustBackend, companionArgs, { cwd: root, env: { ...process.env, CLT_AI_DATA_DIR: dataDir, CLT_AI_MODEL_REFRESH_MS: '3600000', OPENAI_BASE_URL: mockBase, DEEPSEEK_API_KEY: '', DEEPSEEK_BASE_URL: '', OLLAMA_BASE_URL: 'http://127.0.0.1:1' }, stdio: ['ignore', 'pipe', 'pipe'] })
+    ? spawn(rustBackend, companionArgs, { cwd: root, env: { ...process.env, CLT_AI_DATA_DIR: dataDir, CLT_AI_MODEL_REFRESH_MS: '3600000', CLT_ACTIONS_CONFIG: join(dataDir, 'actions.json'), OPENAI_BASE_URL: mockBase, DEEPSEEK_API_KEY: '', DEEPSEEK_BASE_URL: '', OLLAMA_BASE_URL: 'http://127.0.0.1:1' }, stdio: ['ignore', 'pipe', 'pipe'] })
     : spawn(process.execPath, ['companion/server.mjs', ...companionArgs], {
     cwd: root,
     env: {
@@ -369,6 +370,35 @@ try {
     assert.ok(!shellHtml.includes(KEY), 'HTML never contains the provider key');
     await adminPage.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 7000 });
     await adminPage.screenshot({ path: join(artifacts, 'ai-07-console-empty.png') });
+
+    if (rustBackend) {
+      // v3.0.0 native action center: dry-run mode must never touch the real
+      // system, and every action result must be visible in the audit panel.
+      await adminPage.locator('#actionsToggle').click();
+      await adminPage.locator('#actionsOverlay').waitFor({ state: 'visible' });
+      await waitFor(async () => await adminPage.locator('#actionsBody').isVisible(), 5000, 'Rust action center body visible');
+      await waitFor(async () => await adminPage.locator('#actionsMute').isEnabled(), 5000, 'Rust action controls enabled');
+      assert.equal(await adminPage.locator('#actionsDryRun').isVisible(), true, 'action center labels the test dry-run mode');
+      assert.match(await adminPage.locator('#actionsConfigPath').innerText(), /actions\.json$/);
+      assert.match(await adminPage.locator('#actionsApps').innerText(), /记事本/, 'default allowlisted app is listed');
+      assert.match(await adminPage.locator('#actionsRules').innerText(), /CPU 持续高于 85%/, 'disabled example rule is listed');
+      assert.match(await adminPage.locator('#actionsCommands').innerText(), /把音量调到 35/);
+      await adminPage.locator('#actionsMute').click();
+      await waitFor(async () => {
+        const audit = await adminPage.locator('#actionsAudit').innerText();
+        return audit.includes('静音') && audit.includes('演练');
+      }, 8000, 'dry-run action appears in the audit panel');
+      assert.match(await adminPage.locator('#actionsNotice').innerText(), /演练模式/);
+      const actionState = await bridgeCall('/api/actions');
+      assert.equal(actionState.status, 200);
+      assert.equal(actionState.data.dryRun, true);
+      assert.equal(actionState.data.nativeConfirmation, false);
+      assert.ok(actionState.data.audit.some((entry) => entry.kind === 'setMute'
+        && entry.ok === true && entry.dryRun === true && entry.cancelled === false));
+      await adminPage.screenshot({ path: join(artifacts, 'ai-12-actions-console.png') });
+      await adminPage.keyboard.press('Escape');
+      await adminPage.locator('#actionsOverlay').waitFor({ state: 'hidden' });
+    }
 
     await adminPage.locator('button[data-provider="openai"]').click();
     await adminPage.locator('#keyInput').fill(KEY);

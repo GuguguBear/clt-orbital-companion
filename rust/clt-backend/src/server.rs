@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 
 use axum::extract::ws::{CloseFrame, Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
@@ -38,6 +38,7 @@ pub struct FeatureConfig {
     pub local_events_test: bool,
     pub local_events_live: bool,
     pub ai_bridge_port: Option<u16>,
+    pub actions_enabled: bool,
 }
 
 impl FeatureConfig {
@@ -86,6 +87,9 @@ impl FeatureConfig {
         if self.ai_bridge_port.is_some() {
             caps.push("ai-bridge");
         }
+        if self.actions_enabled && origin_trusted && has_token {
+            caps.push("actions");
+        }
         caps
     }
 
@@ -118,6 +122,9 @@ pub struct CompanionState {
     pub event_log_ready: AtomicBool,
     pub hello_generation: watch::Sender<u64>,
     pub stop: CancellationToken,
+    /// Latest telemetry envelope for the in-process native mini HUD. This is a
+    /// display-only copy; clients still use the token-protected WebSocket.
+    pub snapshot_feed: Arc<StdMutex<Option<String>>>,
 }
 
 impl CompanionState {
@@ -603,6 +610,9 @@ pub fn spawn_telemetry(
                     }
                 }
                 let envelope = protocol::envelope("snapshot", &snapshot);
+                if let Ok(mut feed) = state.snapshot_feed.lock() {
+                    *feed = Some(envelope.clone());
+                }
                 state.latest.send_replace(Some(envelope));
                 if crate::service::wait_for_stop(&stop, Duration::from_millis(interval_ms)) {
                     break;

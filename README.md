@@ -4,7 +4,9 @@
 
 > 最终形态：**Wallpaper Engine Web 壁纸（Windows）**，纯前端静态资源、离线零构建依赖；真实系统遥测由**可选的本地 Companion Daemon**（`ws://127.0.0.1`）提供；复杂预设编辑由独立的 **Preset Studio** 离线完成。纯壁纸端不假设任何原生桌面权限，不包含任何可执行文件。
 
-> **当前版本：v2.6.0**（单版本来源为 [package.json](package.json)）。本版把正式入口改成**独立的 Windows GUI 可执行文件**：release 构建为 GUI 子系统，直接双击 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`（或安装器创建的桌面 **`CLT ORBITAL`** 快捷方式）就会请求 UAC、打开 Companion Center 与托盘并启动单进程本地服务，**不再需要点击 cmd/VBS**。无参数启动等价于 `--tray`；安装器在 exe 旁与 `%LOCALAPPDATA%\CLT-ORBITAL\` 写入经过校验的 `project-root.txt`，所以从桌面/任意位置双击都能定位项目资源。`03` 脚本仅保留兼容；`--version`、`--help`、`--once` 与手动服务模式仍可在终端/管道中使用。v2.5.0 的**单进程、单托盘图标、同 PID 重启服务**，v2.4.0 的原创品牌图标与原生 Companion Center、v2.3.0 的 **SHIPBOARD 舰载终端主题**（OXIDE / HARBOUR / DRIFT）、v2.2.0 的**网络观测站**、v2.1.0 的 **64 路全实时矩阵**与 v2.0.0 的**原生 Rust 单可执行后台**全部保留。入口、窗口与权限边界见 [原生伴侣界面（v2.6.0）](docs/12-companion-ui.md)。
+> **当前版本：v3.0.0**（单版本来源为 [package.json](package.json)）。本版把 Rust 伴侣升级为可执行本地动作的桌面助手：新增 10 类白名单动作（音量/静音/媒体键/电源计划/打开网址/Windows 设置/锁定/白名单应用与脚本）、原生确认框、审计日志与手动配置的自动化规则；**语言模型本身没有执行权限**，桌面语音与对话中的严格本地命令会先经过动作路由并要求原生确认。另新增可选原生 **Mini HUD**（380×92，置顶/鼠标穿透/全屏隐藏/可拖动；托盘与 Companion Center 均可开关）、开始菜单快捷方式与可用的卸载脚本、托盘菜单中的登录自启动选项，以及 `--check-update` 显式版本检查与 Releases 页面入口。v2.6.0 的独立 GUI 可执行入口、v2.5.0 的单进程/单托盘、v2.4.0 的 Companion Center 与所有 Wallpaper Engine HUD/AI 功能保持不变。动作与自动化见 [docs/13](docs/13-native-actions.md)，迷你 HUD 与桌面应用化见 [docs/14](docs/14-native-hud-and-desktop.md)。
+>
+> **v2.6.0 历史说明：**（单版本来源为 [package.json](package.json)）。本版把正式入口改成**独立的 Windows GUI 可执行文件**：release 构建为 GUI 子系统，直接双击 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`（或安装器创建的桌面 **`CLT ORBITAL`** 快捷方式）就会请求 UAC、打开 Companion Center 与托盘并启动单进程本地服务，**不再需要点击 cmd/VBS**。无参数启动等价于 `--tray`；安装器在 exe 旁与 `%LOCALAPPDATA%\CLT-ORBITAL\` 写入经过校验的 `project-root.txt`，所以从桌面/任意位置双击都能定位项目资源。`03` 脚本仅保留兼容；`--version`、`--help`、`--once` 与手动服务模式仍可在终端/管道中使用。v2.5.0 的**单进程、单托盘图标、同 PID 重启服务**，v2.4.0 的原创品牌图标与原生 Companion Center、v2.3.0 的 **SHIPBOARD 舰载终端主题**（OXIDE / HARBOUR / DRIFT）、v2.2.0 的**网络观测站**、v2.1.0 的 **64 路全实时矩阵**与 v2.0.0 的**原生 Rust 单可执行后台**全部保留。入口、窗口与权限边界见 [原生伴侣界面（v2.6.0）](docs/12-companion-ui.md)。
 
 ![CLT // ORBITAL 默认 2560×1440 画面](docs/screenshots/wallpaper-2560x1440.png)
 
@@ -24,21 +26,25 @@
 |---|---|---|
 | ![SHIPBOARD 网络观测站](docs/screenshots/shipboard-network.png) | ![SHIPBOARD Studio](docs/screenshots/studio-shipboard.png) | ![AI 控制台 HARBOUR](docs/screenshots/ai-console-harbour.png) ![AI 控制台 DRIFT](docs/screenshots/ai-console-drift.png) |
 
-| Companion Center · 单进程服务运行中（v2.6.0） | Companion Center · 服务失败/停止（v2.6.0） |
+| Companion Center · 单进程服务运行中（v3.0.0） | Companion Center · 服务失败/停止（v3.0.0） |
 |---|---|
 | ![Companion Center 运行中](docs/screenshots/companion-center.png) | ![Companion Center 离线](docs/screenshots/companion-center-offline.png) |
 
+| 动作中心 · 原生动作与自动化（v3.0.0，dry-run 演示） | 原生迷你 HUD · 实时遥测摘要（v3.0.0） |
+|---|---|
+| ![动作中心](docs/screenshots/actions-console.png) | ![原生迷你 HUD](docs/screenshots/companion-mini-hud.png) |
+
 ## 版本与更新
 
-- **当前版本：`v2.6.0`**。版本号由 [package.json](package.json) 统一提供，显示在 HUD 顶栏与底栏、Preset Studio 顶栏、AI 控制台顶栏、Companion Center，并写入伴侣 / AI Bridge 的日志与 `hello`。
+- **当前版本：`v3.0.0`**。版本号由 [package.json](package.json) 统一提供，显示在 HUD 顶栏与底栏、Preset Studio 顶栏、AI 控制台顶栏、Companion Center，并写入伴侣 / AI Bridge 的日志与 `hello`。
 - **每次用户可见的更新都必须递增版本号**，不能只改代码：修复用 `npm run version:patch`，新功能用 `npm run version:minor`，不兼容变更用 `npm run version:major`。这些命令会同步 [package.json](package.json) 与 [package-lock.json](package-lock.json)，不自动创建 Git 提交或标签。
 - 版本递增后必须重新执行 `npm run build` 和 `npm run verify`，再同步本机 WE 项目资源；交付说明、验证报告与带版本的截图应写明对应版本。进入下一轮更新前先递增版本，用户即可从 HUD 顶栏/底栏直接确认是否已更新。
 
 ### v2.0.0 默认入口与升级前必读
 
 - **默认运行方式**：直接双击安装目录 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`，或双击桌面 **`CLT ORBITAL`** 快捷方式。release 是 Windows GUI 子系统，双击没有控制台窗口、无参数即完整 Companion（等价于 `--tray`），首次启动自动请求 UAC，随后打开 Companion Center 并驻留托盘。v2.5.0 起托盘宿主与本地服务在**同一个进程**内运行（界面主线程 + 服务线程和独立 Tokio runtime），不再拉起第二个 `clt-backend.exe`。`03-启动完整功能伴侣.cmd` / `.vbs` 仍可启动同一程序，但仅保留为兼容入口。运行时不需要 Node.js、PowerShell、WinForms、Python 或外部语音 helper 进程。
-- **首次或重建后安装**：在项目目录运行 `npm run rust:build` 与 `npm run rust:install`。安装脚本把 release 可执行文件复制到 `%LOCALAPPDATA%\CLT-ORBITAL\bin\`（避免工作区若带 Low Integrity 标签时影响托盘/UIPI），写入两层 `project-root.txt` 提示（exe 同目录与 `%LOCALAPPDATA%\CLT-ORBITAL\`），创建桌面 `CLT ORBITAL.lnk`，并验证已安装程序能报告当前版本。已安装的 exe 因此可从任意位置双击；若移动了项目目录，重新运行 `npm run rust:install` 刷新提示（或设置 `CLT_PROJECT_ROOT`）。不需要 Rust 工具链即可运行已安装的 exe，只在重新构建时需要。
-- **先退出旧托盘**：升级时先从旧 `CLT Companion` 托盘菜单选 `Quit CLT Companion`，再双击新版 exe/快捷方式（或兼容的 03）启动。旧 Node 托盘和 Rust 启动器共用同一个单实例互斥量；若旧托盘仍在运行，新启动实例会按设计直接退出，不会热替换或自动杀掉旧进程。旧 Node/PowerShell 后台不会被本版安装或验证自动停止。
+- **首次或重建后安装**：在项目目录运行 `npm run rust:build` 与 `npm run rust:install`。安装脚本把 release 可执行文件复制到 `%LOCALAPPDATA%\CLT-ORBITAL\bin\`（避免工作区若带 Low Integrity 标签时影响托盘/UIPI），写入两层 `project-root.txt` 提示（exe 同目录与 `%LOCALAPPDATA%\CLT-ORBITAL\`），创建桌面与开始菜单 `CLT ORBITAL.lnk`、开始菜单 `Uninstall CLT ORBITAL.lnk`，复制 `uninstall.ps1`，并验证已安装程序能报告当前版本。卸载用开始菜单入口或 `npm run rust:uninstall`（默认保留 `%APPDATA%\CLT-ORBITAL` 的用户配置，`-Purge` 才删除）。已安装的 exe 因此可从任意位置双击；若移动了项目目录，重新运行 `npm run rust:install` 刷新提示（或设置 `CLT_PROJECT_ROOT`）。不需要 Rust 工具链即可运行已安装的 exe，只在重新构建时需要。
+- **先退出旧托盘**：升级时先从旧 `CLT Companion` 托盘菜单选 `Quit CLT Companion`，再双击新版 exe/快捷方式（或兼容的 03）启动。v3.0.0 安装器遇到仍在运行的已安装 Rust exe 时，会先把旧文件重命名为 `clt-backend.old-<时间戳>.exe` 再安装到稳定路径；旧进程继续运行，退出旧托盘后重新双击新快捷方式即加载新版。旧 Node 托盘和 Rust 启动器共用同一个单实例互斥量；若旧托盘仍在运行，新启动实例会按设计直接退出，不会热替换或自动杀掉旧进程。旧 Node/PowerShell 后台不会被本版安装或验证自动停止。
 - **配置与 token 不迁移**：继续使用项目根目录的 `.clt-process-token`，AI 配置/模型缓存仍为 `%APPDATA%\CLT-ORBITAL\ai-config.json` 与 `ai-models.json`，日志仍为 `%LOCALAPPDATA%\CLT-ORBITAL\logs\companion.log` / `companion.err.log`（宿主每次启动轮转，各保留 5 份；同一次运行内的“重启服务”追加到当前日志）。已有 DeepSeek/其他厂商 Key 与语音设置保持原值。
 - **Node/PowerShell 源保留为回退**：`companion/` 与 `ai/*.mjs` 仍可手动运行用于对照或回滚；下文凡提到 WinForms/PowerShell helper/Node 的段落是保留下来的 legacy 行为说明，默认 Rust 伴侣已不使用它们。原生实现、功能映射、验证证据和已知限制见 [docs/09](docs/09-rust-backend-migration.md)。
 
@@ -73,7 +79,19 @@
 - **WE 与配置**：新增 WE 属性 `skin`；主题选项顺序为 `silver, frost, gold, ember, violet, oxide, harbour, drift, custom`；生成源 **79 个属性条目 / 59 个可交互输入 / 10 个 combo**，本机 WE 合并后含 `schemecolor` 共 80 个属性；14 个语言区域块、**113 个 `user_*` token**；全部 10 个翻译包已补齐新标签。升级必须重新合并 `project.json`（[03](docs/03-wallpaper-engine-integration.md) 有步骤）。
 - **升级提示**：前端主题只需同步 `wallpaper/` 与新 `project.json`；AI 控制台与 Rust 后台的 `2.3.0` 版本仍需重新安装/启动后台后才一致。旧伴侣不会热加载；先在旧托盘退出，再启动新版 exe/快捷方式（03 仍兼容）。本机已安装 `clt-backend 2.3.0`。完整设计、令牌、扩展规则与限制见 [docs/11-shipboard-theme.md](docs/11-shipboard-theme.md)。
 
-### v2.6.0 新增：独立 GUI EXE，直接双击启动
+### v3.0.0 新增：原生动作、自动化、迷你 HUD 与正式桌面应用化
+
+- **原生动作层（`actions.rs`）**：新增白名单动作目录 `setVolume`、`setMute`、`toggleMute`、`mediaKey`、`setPowerPlan`、`openUrl`、`openSettings`、`lockWorkstation`、`openApp`、`runScript`。每个请求按固定字段校验；`openApp`/`runScript` 只能引用本机 `actions.json` 的 `apps`/`scripts` 白名单，API 与 AI 不能新增白名单项；`runScript` 仅允许 `.ps1` / `.exe`，并继承伴侣管理员权限、每次执行都显示危险提示。
+- **原生确认与审计**：控制台按钮、`POST /api/actions/run`、聊天命令和桌面语音命令在真正执行前都弹出真实 Windows `MessageBoxW`（默认“否”），共享 token 不能绕过；同一时刻只允许一个待确认动作。接受、取消、成功、失败全部写入本地 `%APPDATA%\CLT-ORBITAL\actions-audit.log`（JSONL，约 2 MB 轮转为 `.1`）；`openUrl` 的审计摘要会移除查询串与 fragment。`--dry-run-controls` 下动作只做无副作用演练并标注 `DRY RUN`。
+- **自动化规则**：`%APPDATA%\CLT-ORBITAL\actions.json`（`CLT_ACTIONS_CONFIG` 或 `--actions-config` 可覆盖）可配置 12 个遥测指标或 `processRunning` 条件、`forMs` 持续窗口、`cooldownMs` 冷却与白名单动作。规则只有同时打开 `automationEnabled` 与自身 `enabled` 才运行；默认示例全部停用。规则是用户手动编辑配置的预授权自动化，**AI、动作中心和 HTTP API 都不能创建或启用规则**。API 提供 `GET /api/actions`、`POST /api/actions/run`、`POST /api/actions/reload`，均沿用回环、Origin 过滤与共享 token。
+- **AI / 语音可以发起动作，但模型没有权限**：`POST /api/chat` 在调用语言模型之前先匹配严格本地指令，例如“把音量调到 35”“静音”“切换到节能模式”“锁定电脑”“打开 https://example.com”“打开应用 notepad”“运行脚本 cleanup”。匹配后由动作引擎确认并执行，不依赖 API Key；结果以正常 NDJSON `delta`/`done`（`provider=local`）返回，控制台/HUD/语音播报状态不变。未匹配的文本才发给所选语言模型，模型本身不能执行系统动作。云端 STT 设置仍按识别设置决定转写阶段是否上传临时录音。
+- **动作中心（AI 控制台内）**：Companion Center 新增“动作中心”按钮、托盘新增 `Open Actions Center`，打开本地 AI 控制台的 `#actions` 动作面板，提供音量/静音/媒体/电源计划/设置页/URL/锁定、白名单应用与脚本按钮、规则状态、最近审计、配置路径与命令示例。默认关闭的“动作中心”面板只在 Rust 后端且已启用动作时显示操作控件；legacy Node 后端会明确显示不支持。截图见上方与 [docs/13](docs/13-native-actions.md)。
+- **原生迷你 HUD（`CltMiniHud`）**：同一 `clt-backend.exe` 的 Win32 主线程绘制，默认 380×92 px（100% DPI），显示 CPU、MEM、GPU 与下行网速；`WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE`，可置顶、可鼠标穿透，关闭穿透后可拖动并记住位置，全屏前台窗口覆盖所在显示器时自动隐藏（排除桌面/任务栏 Shell 类）。偏好存于 `%LOCALAPPDATA%\CLT-ORBITAL\ui.json`，默认 `miniHud=false`。Companion Center“迷你 HUD”按钮或托盘菜单可切换，并可从托盘调整穿透/置顶/全屏隐藏。截图见上方与 [docs/14](docs/14-native-hud-and-desktop.md)。
+- **正式桌面应用化**：`npm run rust:install` 现在同时创建桌面 `CLT ORBITAL.lnk`、开始菜单 `CLT ORBITAL.lnk` 与 `Uninstall CLT ORBITAL.lnk`，并复制 `uninstall.ps1`。`npm run rust:uninstall` 或开始菜单卸载入口会先检查正在运行的进程；默认移除 `%LOCALAPPDATA%\CLT-ORBITAL\` 与快捷方式，保留 `%APPDATA%\CLT-ORBITAL\` 的 AI/动作配置与审计，`-Purge` 才删除用户配置。**升级正在运行的旧版**时，安装器把旧 exe 重命名为 `clt-backend.old-<时间戳>.exe` 后把新版本写入稳定路径，旧进程不会被结束；退出旧托盘后重新双击快捷方式即可加载新版本。
+- **登录自启动与版本检查**：托盘菜单 `Auto-start at logon` 在确认后创建/删除计划任务 `CLT ORBITAL Companion`（当前用户、`ONLOGON`、`HIGHEST`，以无 UAC 的 `--tray` 启动已安装 exe；仅 release 开放；默认关闭）。`clt-backend.exe --check-update` 是唯一的 GitHub 联网检查入口（显式运行，打印当前/最新 Release；不会自动下载）；托盘 `Open Releases Page` 只打开发布页。本机实测该命令时仓库尚无已发布 Release，因此如实输出“未找到已发布的 GitHub Release”。
+- **升级**：先退出旧 `CLT Companion` 托盘再运行 `npm run rust:build && npm run rust:install` 并重新双击快捷方式（若旧进程仍在运行，安装器会安全替换文件但不会结束它）。本版不新增 WE 属性；同步构建后的 `wallpaper/` 静态资源即可。完整动作/自动化说明见 [docs/13](docs/13-native-actions.md)，迷你 HUD、安装/卸载/自启动/更新检查与人工确认项见 [docs/14](docs/14-native-hud-and-desktop.md)，验证结果见 [docs/07](docs/07-verification.md)。
+
+### v2.6.0（历史）：独立 GUI EXE，直接双击启动
 
 - **release 即 GUI 程序**：`rust/clt-backend` 只在 release 使用 `windows_subsystem = "windows"`（GUI 子系统）；调试构建仍是 console 子系统供测试。release 的 PE 子系统实测为 **2 (GUI)**，双击不会闪出控制台窗口。
 - **无参数 = 完整 Companion**：直接双击已安装的 `clt-backend.exe`，不传任何参数，即自动走 `--tray`：按需请求 UAC、单实例检查、显示 Companion Center、注册唯一一枚品牌托盘图标并启动同进程本地服务。显式 `--tray`（`03`、VBS、UAC 自我提升）仍是同一条路径。
@@ -133,7 +151,9 @@ CLT // ORBITAL 的壁纸本体、Preset Studio、本地伴侣与 AI 接入都可
 | **v2.0.0 默认原生 Rust 后台**（架构、安装、功能等价、验证与限制） | [docs/09-rust-backend-migration.md](docs/09-rust-backend-migration.md) · [rust/README.md](rust/README.md) · [rust/](rust/) |
 | **网络观测站（v2.2.0）**：出口 IP / 代理 / DNS 出站审计、线路质量与 NextTrace 可选外挂 | [docs/10-network-observatory.md](docs/10-network-observatory.md) |
 | **SHIPBOARD 舰载终端主题（v2.3.0）**：两套皮肤、三套舰系、三端换装、配置/WE/测试与边界 | [docs/11-shipboard-theme.md](docs/11-shipboard-theme.md) |
-| **原生伴侣界面（v2.6.0）**：独立 GUI exe/桌面快捷方式、项目根 hint、单进程 Companion Center、命令行入口、权限与限制 | [docs/12-companion-ui.md](docs/12-companion-ui.md) |
+| **原生伴侣界面（v2.6.0 起；v3.0.0 扩展）**：独立 GUI exe/快捷方式、项目根 hint、单进程 Companion Center（7 按钮）、迷你 HUD、权限与限制 | [docs/12-companion-ui.md](docs/12-companion-ui.md) |
+| **原生动作与自动化（v3.0.0）**：10 类白名单动作、原生确认/审计、规则引擎、AI/语音本地命令路由与 API | [docs/13-native-actions.md](docs/13-native-actions.md) |
+| **迷你 HUD 与桌面应用化（v3.0.0）**：380×92 原生悬浮 HUD、开始菜单/卸载脚本、登录自启动、版本检查 | [docs/14-native-hud-and-desktop.md](docs/14-native-hud-and-desktop.md) |
 | 本地伴侣协议、运行、安全与扩展（默认 Rust；Node/PowerShell 回退说明保留） | [docs/04-companion-daemon.md](docs/04-companion-daemon.md) · [companion/](companion/) |
 | 本地 AI Bridge：多厂商密钥、模型列表自动刷新、语音控制台与 HUD 状态（默认 Rust；网页与 API 保持） | [docs/08-ai-bridge.md](docs/08-ai-bridge.md) · [ai/](ai/) |
 | 创意工坊上架自检清单 + 中英文描述文案 + 缩略图 | [docs/05-workshop-checklist.md](docs/05-workshop-checklist.md) · [store-preview.png](store-preview.png) |
@@ -161,6 +181,9 @@ CLT // ORBITAL 的壁纸本体、Preset Studio、本地伴侣与 AI 接入都可
 - **纤维光场（v1.10.0，独立 opt-in 主题）**：选择 `11 · 纤维光场` 后，舞台获得更大画幅，两侧面板收窄并改用低边框玻璃仪舱与点线刻度。圆环额外叠加一条**离屏缓存的纤维场**：真实 `flowTarget`/基底轴突变成多股近并行纤维束，环上有四层开/闭珠链和小针状蕾丝；悬停扇区会出现局部纤维透镜。事件到达时，同一份真实扇区脉冲会触发白热针束与短径向数据块，warning/critical 使用琥珀/告警色且随脉冲衰减，不制造无事件的高能循环。抽屉里新增 `TRACE` 因果条：读取槽位真实来源、关键词/正则过滤条件、扇区、实际流向以及能指向该槽位的已启用规则（利用真实规则引擎计数）；只有最新事件确实满足条件时才高亮规则芯片。该追踪不展示虚构的 AI 思考图。切回 `01 轨道中枢`（或任何旧主题）即可回退；默认值、已有预设和旧主题的布局/绘制路径不变。
 - **动态神经光丝**：内环光丝构成会「活着」的神经网络。常态下，弱信号冲动自发沿已启用链路传递，节点呼吸/闪烁、树突末端微光、核心轨道点缓慢环绕；当事件、规则或指标触发扇区脉冲时，信号会从命中扇区沿 `flowTarget` 自动发出，强事件双脉冲，并继续级联最多两跳，点亮沿途节点与终末；抵达核心时触发核心边缘日冕、径向火花、扩散环与轨道点增强。不同严重度会使用主色/强调色/告警色的彗尾与核心反馈；悬停/聚焦继续只高亮关联回路。`static` 档冻结冲动与核心反馈；`eco`/`calm` 档降低节点、树突与冲动预算；全部复用唯一 rAF，无新增定时器、事件协议或逐帧对象分配。
 - **完整连接与机械核心**：24 个默认神经元全部拥有接入核心的轴突，终点落在 `0.438R` 并叠加突触终扣，贴合核心 `0.441R` 外环；`flowTarget` 指向其他扇区的神经元会额外获得一条永久基底轴突，原互连链路保留为较细的侧支，因此不再有浮在外圈、够不到核心的主光丝。核心外圈新增 96 条发丝刻度、24 条次级刻度、12 条主游标、8 段卡尺弧、32 条微刻度、48 颗珠点、8 颗菱形标记、内层低对比虹膜弧和 4 个锁桥，另有慢速陀螺弧绕行；中央时钟区域留空以保证 12px 字号的清晰度。以上全部进入既有静态缓存/单 rAF，不增加属性或事件；诊断新增 `basalTrunks`、`coreConnections` 与 `coreContactGapPx`。
+- **原生动作与自动化（v3.0.0）**：同一 Rust 进程新增 `actions.rs` 本地动作引擎：10 类白名单动作（系统音量/静音/媒体键/电源计划/打开 http(s) 网址/Windows 设置页/锁定/白名单应用与脚本），固定字段校验，API/AI 不能修改白名单。每次交互执行都会弹出真实 Windows 原生确认框（默认“否”），共享 token 不能绕过；结果写本地 `actions-audit.log`（JSONL，约 2 MB 轮转），可在动作中心查看最近审计。`actions.json` 可手动配置 12 项遥测指标或进程运行条件、持续 `forMs`、冷却 `cooldownMs` 与动作规则；默认示例停用，规则必须由用户手动打开 `automationEnabled` 与规则自身 `enabled`。AI 与桌面语音的严格本地命令（如“静音”“把音量调到 35”“打开记事本”“锁定电脑”）在调用语言模型之前被 Rust 拦截并走同一确认/审计；语言模型本身没有系统执行权限。详见 [docs/13](docs/13-native-actions.md)。
+- **原生迷你 HUD（v3.0.0）**：可选的 `CltMiniHud` 窗口（同一进程的 Win32 主线程，默认 380×92 px@100% DPI），以 CPU/MEM/GPU/下行网速四项摘要提供不依赖 Wallpaper Engine 的常驻读数；可置顶、默认鼠标穿透、关闭穿透后可拖动并记住位置，前台窗口覆盖所在显示器全屏时自动隐藏（排除桌面/任务栏 Shell）。偏好保存在 `%LOCALAPPDATA%\CLT-ORBITAL\ui.json`（默认 `miniHud=false`），Companion Center 的“迷你 HUD”按钮或托盘菜单可切换，托盘菜单还可调整穿透/置顶/全屏隐藏。详见 [docs/14](docs/14-native-hud-and-desktop.md)。
+- **正式桌面应用化（v3.0.0）**：安装器创建桌面与开始菜单 `CLT ORBITAL`、开始菜单 `Uninstall CLT ORBITAL`，并复制卸载脚本到 `%LOCALAPPDATA%\CLT-ORBITAL\uninstall.ps1`。`npm run rust:uninstall`（或开始菜单卸载）默认删除本机安装/快捷方式并保留 `%APPDATA%\CLT-ORBITAL` 用户配置，`-Purge` 才删除配置；旧版正在运行时安装器通过重命名旧 exe 完成安全升级且不结束旧进程。托盘菜单可确认后启用/禁用登录自启动计划任务（当前用户、`ONLOGON`、`HIGHEST`、`--tray`；仅 release；默认关闭）。`--check-update` 是唯一显式 GitHub 版本检查入口，不会自动下载；托盘 `Open Releases Page` 只打开发布页。详见 [docs/14](docs/14-native-hud-and-desktop.md)。
 - **可选 AI Bridge（本地）**：伴侣带 `--ai-bridge` 启动后，同进程运行本地 `127.0.0.1:17891` 控制台（默认端口 = 伴侣端口 + 1，可由 `--ai-port` 覆盖）。内置 **24 个厂商/区域/协议入口**：OpenAI、Anthropic Claude、Google Gemini、xAI Grok、Cohere、Cerebras、NVIDIA NIM、DeepSeek、Mistral AI、Groq、OpenRouter、Together AI、SiliconFlow、智谱 BigModel/Z.ai、MiniMax、Moonshot Kimi、阿里百炼、本地 Ollama 及任意 OpenAI 兼容服务；支持厂商各自的模型列表、流式文本对话、停止生成、浏览器语音输入与朗读。模型列表在启动、保存密钥/地址、手动刷新和每 6 小时自动刷新，保留上次成功列表，失败原因可见；密钥只保存在本机或由环境变量提供，**不进入壁纸、预设、Studio 或创意工坊**。带 `--assistant`（`03` 启动器自动）时再启动桌面语音助手；模型调用共用控制台的当前厂商/模型与本地凭据。
 - **AI 控制台与 HUD 同源视觉（v1.5.0）**：`http://127.0.0.1:17891/` 使用与动态桌面一致的近黑底、银白主墨、冰蓝强调、珊瑚告警、细线方角面板、轨道与条形码式刻度背景；标题与正文使用本地 Rajdhani，版本号与序号使用本地 Orbitron，状态码/模型 ID/时间使用本地 JetBrains Mono。字体文件随 AI Bridge 从同源 `/assets/fonts/*` 提供，继续保持严格 CSP、无 CDN、无远程字体与无内联脚本。解锁门、厂商/模型列表、流式对话、语音控件和支持作者链接全部保留；1440×960、1180×860、1080×900、760×1100、390×844 视口均完成布局检查，窄屏自动单列。
 - **桌面驻留型 AI 助手（v1.6.0 起；v2.0.0 原生 Rust 运行时）**：通过完整功能入口（直接双击已安装 exe/快捷方式，或兼容的 03；也可手动 `--ai-bridge --assistant --token`）启动后，全局 **`Ctrl+Alt+Space`** 或 HUD 顶栏 **AI** 按钮会触发一次语音提问。v2.5.0 起默认 Rust 伴侣只保留一枚托盘图标，语音不再占用独立托盘项；运行时在同一进程内用热键窗口线程（Ctrl+Alt+Space）、WinMM 录音、SAPI COM 与 Edge 朗读协议完成原 PowerShell helper 的工作，不再启动 PowerShell 或外部语音进程；legacy Node 回退的 `Talk to AI` 托盘项仍保留在回退实现中。识别与朗读仍是一次性任务，麦克风只在主动触发后打开、说完/取消/超时后关闭。**没有唤醒词，也不会持续监听**；再次按热键可取消聆听、取消正在思考的语音回合，或在朗读时打断并开始下一次提问。识别文本发往控制台当前选定的厂商/模型，回答同时显示在 HUD 字幕中；助手另有一份仅存在 Bridge 内存中的会话（最多 12 条、24,000 字符，重启即清空），与浏览器控制台对话历史互不混用。控制台 `DESKTOP VOICE` 区显示待命/聆听/思考/播报/错误状态，管理 `语音播报`（默认开）、`只读桌面状态`（默认关）、`语音设置` 与 `清空语音上下文`；HUD 的 AI 按钮只在语音运行时就绪时出现，且只在桌面语音活动时显示 ON。桌面语音需要 Windows 10/11、默认麦克风与麦克风权限；默认识别仍使用 Windows 本机 SAPI 听写，朗读与识别的升级见下一条。浏览器语音仍是备用入口。
@@ -193,25 +216,29 @@ CLT // ORBITAL 的壁纸本体、Preset Studio、本地伴侣与 AI 接入都可
 
 ### 语音识别怎么选（v1.11.0）
 
-1. 从旧 `CLT Companion` 托盘菜单选 `Quit CLT Companion`，再启动新版已安装 exe/`CLT ORBITAL` 快捷方式（03 仍兼容），让本地后台加载当前版本（v2.6.0，Rust 原生实现）；旧进程不会热加载新代码。然后从自动打开的 Companion Center 点击“打开 AI 控制台”，或直接打开 `http://127.0.0.1:17891/`，输入共享 token。
+1. 从旧 `CLT Companion` 托盘菜单选 `Quit CLT Companion`，再启动新版已安装 exe/`CLT ORBITAL` 快捷方式（03 仍兼容），让本地后台加载当前版本（v3.0.0，Rust 原生实现）；旧进程不会热加载新代码。然后从自动打开的 Companion Center 点击“打开 AI 控制台”，或直接打开 `http://127.0.0.1:17891/`，输入共享 token。
 2. 在控制台 `DESKTOP VOICE` 区展开「语音设置」。识别下拉有「本机 Windows（离线，准确度有限）」与「云端识别（更准，上传录音）」。默认是本机；它使用 Windows 旧式 `System.Speech` 听写，适合必须离线时，但中文短句准确度有限。
 3. 选择「云端识别」并保持「转写厂商」为「当前厂商」。如果你的当前厂商是 **DeepSeek**，界面会显示“DeepSeek 自动识别，无需模型”，语种自动判断，直接使用已保存的 DeepSeek Key，不需要再配 Whisper 厂商。选其他厂商时，则只能选支持 `/audio/transcriptions` 的 OpenAI 兼容厂商，并需填写该厂商实际支持的转写模型；语言可选自动/中文/English。
 4. 保存后从下一句起生效。只在你主动按热键/托盘/HUD AI 并开始云端识别时，这一句临时 WAV 才会上传；识别完成、失败或取消后会删除。若识别质量仍不理想，可再换 DeepSeek/OpenAI 兼容厂商；错误会在 HUD/控制台显示 HTTP 状态和脱敏后的提示。
 
 ## 快速开始
 
-前置（默认产品）：Windows 10/11 x64 与已安装的 Rust 后台（`npm run rust:install`，本版已安装为 v2.6.0）；可选安装 Wallpaper Engine（Windows）。构建壁纸/Studio/文档与运行 legacy Node 回退才需要 Node.js ≥ 20、npm；legacy PowerShell 启动器/helper 需要 Windows PowerShell 5.1。Rust 从源码重建需要稳定版 Rust 工具链与 Windows SDK `rc.exe`（用于嵌入图标和版本资源）。
+前置（默认产品）：Windows 10/11 x64 与已安装的 Rust 后台（`npm run rust:install`，本版已安装为 v3.0.0）；可选安装 Wallpaper Engine（Windows）。构建壁纸/Studio/文档与运行 legacy Node 回退才需要 Node.js ≥ 20、npm；legacy PowerShell 启动器/helper 需要 Windows PowerShell 5.1。Rust 从源码重建需要稳定版 Rust 工具链与 Windows SDK `rc.exe`（用于嵌入图标和版本资源）。
 
 ### 启动完整伴侣：直接双击独立 EXE（推荐）
 
-v2.6.0 起，正式入口是独立的 Windows GUI 可执行文件，不再需要先点 cmd/VBS：
+v3.0.0（自 v2.6.0 起）的正式入口是独立的 Windows GUI 可执行文件，不再需要先点 cmd/VBS：
 
-1. 在项目目录运行一次 `npm run rust:install`（本机已运行）。它安装 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`、写入项目根 `project-root.txt`（exe 同目录与 `%LOCALAPPDATA%\CLT-ORBITAL\` 两层），并在桌面创建 **`CLT ORBITAL`** 快捷方式；
+1. 在项目目录运行一次 `npm run rust:install`（本机已运行）。它安装 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`、写入项目根 `project-root.txt`（exe 同目录与 `%LOCALAPPDATA%\CLT-ORBITAL\` 两层），创建桌面与开始菜单 **`CLT ORBITAL`** 快捷方式、开始菜单 **`Uninstall CLT ORBITAL`**，并复制卸载脚本；
 2. 双击桌面 **`CLT ORBITAL`**，或直接双击已安装的 exe（从桌面、运行框、其他目录等任意位置均可）；在 UAC 中允许；
 3. 首次启动自动打开 **Companion Center**，任务管理器只有**一个** `clt-backend.exe`、托盘只有**一枚**品牌图标；关闭窗口只隐藏，彻底退出用面板“退出伴侣”或托盘 `Quit CLT Companion`；
-4. 按 `Ctrl+Alt+Space` 或点击 HUD 的 AI 按钮触发桌面语音；面板/托盘按钮打开 AI 控制台（`http://127.0.0.1:17891/`）；用面板或托盘的“复制共享令牌”把 token 填入 WE 侧栏。
+4. 按 `Ctrl+Alt+Space` 或点击 HUD 的 AI 按钮触发桌面语音；面板/托盘按钮打开 AI 控制台（`http://127.0.0.1:17891/`）；用面板或托盘的“复制共享令牌”把 token 填入 WE 侧栏；
+5. v3.0.0 的 Companion Center 新增 **“动作中心”** 与 **“迷你 HUD”** 按钮：动作中心在 AI 控制台 `#actions` 提供原生动作/规则/审计；每次动作执行都会弹出 Windows 原生确认框，默认“否”。托盘菜单可切换迷你 HUD、鼠标穿透、置顶、全屏隐藏，也可开启登录自启动；
+6. 卸载：使用开始菜单 `Uninstall CLT ORBITAL` 或在项目目录运行 `npm run rust:uninstall`（先退出托盘；`-- -Purge` 才删除 `%APPDATA%\CLT-ORBITAL` 用户配置）。
 
 移动项目目录后重新运行 `npm run rust:install` 刷新项目根提示（或设置 `CLT_PROJECT_ROOT`）。`03-启动完整功能伴侣.cmd` / `.vbs` 仍可启动同一个程序，但仅是兼容入口。
+
+> **自启动与版本检查：** 托盘菜单 `Auto-start at logon` 会在确认后创建计划任务 `CLT ORBITAL Companion`（当前用户、最高权限、`--tray`；默认关闭）。`clt-backend.exe --check-update` 显式检查 GitHub Releases（不会自动下载）；托盘 `Open Releases Page` 打开项目发布页。动作/规则/审计说明见 [docs/13](docs/13-native-actions.md)；迷你 HUD、安装/卸载/自启动/更新检查与已知限制见 [docs/14](docs/14-native-hud-and-desktop.md)。
 
 ### 其他快捷脚本：壁纸预览 / Studio / WE 属性合并
 
@@ -237,7 +264,9 @@ npm run studio       # 本地静态服务器（仅 127.0.0.1；端口被占用�
 npm run companion    # legacy Node/PowerShell 回退（ws://127.0.0.1:17890）；默认入口是已安装的 Rust exe
 npm run companion -- --ai-bridge --assistant --token "<同一共享 token>"  # legacy Node 手动启用 AI Bridge 与桌面语音
 npm run ai -- --token "<同一共享 token>"  # legacy Node 仅启动 AI Bridge 控制台
-npm run rust:build && npm run rust:install  # 构建并安装默认 Rust 后台到 %LOCALAPPDATA%\CLT-ORBITAL\bin
+npm run rust:build && npm run rust:install  # 构建并安装；创建桌面/开始菜单快捷方式与卸载入口
+npm run rust:uninstall                      # 卸载（保留 %APPDATA%\CLT-ORBITAL 用户配置；加 -- -Purge 才删除）
+%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe --check-update  # 显式检查 GitHub Releases
 npm run rust:run -- --once                 # 原生后台打印一帧真实遥测 JSON（不需要管理员）
 npm run rust:verify                        # Rust check + 测试 + release 构建/安装 + 两套浏览器 E2E
 npm run verify       # 构建 + Node 单元/AI 测试 + 两套 Node E2E + rust:verify（默认与回退都验证）
@@ -269,9 +298,9 @@ npm run locales:source # 改完界面文案后重建 src/locales/source.en.json 
 
 也可以直接把整个 `wallpaper/` 文件夹复制到 `myprojects\CLT Orbital HUD\` 使用随附 `project.json`（只含官方允许作者设置的键）；若你的 WE 版本偏好自己生成项目元数据，请走上两步。更详细流程、属性分组与 WE 规范说明见 [docs/03](docs/03-wallpaper-engine-integration.md)。**只通过编辑器的 Workshop → Share Wallpaper on Workshop 发布，绝不用第三方脚本上传。**
 
-## 伴侣（v2.0.0 起默认 Rust；v2.6.0 独立 GUI 入口；Node 回退保留）
+## 伴侣（v2.0.0 起默认 Rust；v2.6.0 独立 GUI 入口；v3.0.0 原生动作/迷你 HUD；Node 回退保留）
 
-> **默认实现**：直接双击安装版 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`（或桌面 `CLT ORBITAL` 快捷方式；`03` 兼容）与 `npm run rust:run -- ...` 已覆盖遥测、控制、事件、AI Bridge 与语音（见 [rust/README.md](rust/README.md)）。下面的 `npm run companion` / `npm run ai` 命令是保留的 Node/PowerShell legacy 回退，不再被默认入口使用；协议、端口、token 与数据文件保持兼容。除非专门对照 Node 行为，请优先使用已安装的独立 exe/快捷方式或 `npm run rust:run -- ...`。
+> **默认实现**：直接双击安装版 `%LOCALAPPDATA%\CLT-ORBITAL\bin\clt-backend.exe`（或桌面 `CLT ORBITAL` 快捷方式；`03` 兼容）与 `npm run rust:run -- ...` 已覆盖遥测、控制、事件、AI Bridge、语音与 v3.0.0 本地动作/自动化/迷你 HUD（见 [rust/README.md](rust/README.md)）。下面的 `npm run companion` / `npm run ai` 命令是保留的 Node/PowerShell legacy 回退，不再被默认入口使用；协议、端口、token 与数据文件保持兼容。除非专门对照 Node 行为，请优先使用已安装的独立 exe/快捷方式或 `npm run rust:run -- ...`。
 
 ```powershell
 npm run companion                                      # 127.0.0.1:17890，2000 ms，无需 token
@@ -373,11 +402,12 @@ npm run companion:once                                 # 打印一帧真实遥�
 |---|---|
 | ![](docs/screenshots/ai-voice-settings.png) | ![](docs/screenshots/ai-deepseek-asr.png) |
 
-更多截图见 [docs/screenshots/](docs/screenshots/)：**Companion Center 运行/离线状态（v2.6.0）**、11 套架构的 2560×1440 原图、新主题的径向脉冲与因果追踪、SHIPBOARD 三舰系与 Studio 舰载界面、AI 控制台 HARBOUR/DRIFT、网络观测站与 NextTrace 路径（DRY RUN 示例）、DeepSeek ASR 语音设置、悬停高亮、隐蔽/勿扰、原生 WE API 路径、64 槽位英文界面、Studio 外观/规则构建器/数据与发布、1:1 预览。
+更多截图见 [docs/screenshots/](docs/screenshots/)：**Companion Center 运行/离线状态（v3.0.0）**、**动作中心（v3.0.0）**、**原生迷你 HUD（v3.0.0）**、11 套架构的 2560×1440 原图、新主题的径向脉冲与因果追踪、SHIPBOARD 三舰系与 Studio 舰载界面、AI 控制台 HARBOUR/DRIFT、网络观测站与 NextTrace 路径（DRY RUN 示例）、DeepSeek ASR 语音设置、悬停高亮、隐蔽/勿扰、原生 WE API 路径、64 槽位英文界面、Studio 外观/规则构建器/数据与发布、1:1 预览。
 
 ## 验证结果
 
-- **v2.6.0 独立 GUI EXE 入口（自动 + 本机 GUI 验证）**：release 改为 Windows GUI 子系统（PE subsystem **2**；debug 仍为 console），**无参数**直接启动托盘 + Companion Center + 单进程服务，`03` 仅保留兼容；安装器写入两层 `project-root.txt` 并创建桌面 **`CLT ORBITAL`** 快捷方式；`--version`/`--help`/`--once` 通过管道输出正常。Rust 单元 **139 通过 / 15 ignored**（新增启动分流 3 项与 hint 校验 1 项）、wire 1 + native 3 通过；Node 单元 96/96、AI 37/37、主 E2E 21/21、AI E2E 2/2；已安装 Rust release 的 E2E 21/21 与 2/2 全部通过；最终 `npm run verify` 退出码 0（[`verify-v2.6.0.log`](tests/e2e/artifacts/verify-v2.6.0.log)，**75,702 bytes**），安装 **`clt-backend 2.6.0`**（**6,569,984 bytes**，SHA-256 `ce9b86c5b70f9b2fbf0d690358e28052c78b867dfe4cbb6b8099a2d3d6cf13e5`）。本机 Medium Integrity GUI 零参数实测 16 项全部通过：仅 exe 同目录 hint 也能定位项目根、只有一个 `clt-backend.exe` 且 27990/27991 由同一 PID 监听、`voiceReady=true`/`hotkeyRegistered=true`、关闭只隐藏、托盘消息重开、同 PID 重启约 226 ms、端口冲突 OFFLINE/释放后恢复、退出后进程与端口清零；release 另确认 GUI 子系统、版本元数据、`--version`/`--help`/`--once`、安装版 1 枚图标、hint 内容与桌面快捷方式目标/工作目录正确。截图 57 张（含 2 张 v2.6.0 原生窗口实拍）；本机 WE 13/13 资源 SHA-256 一致且未改写 `project.json`。正式 release 的 UAC 同意框与真实 Explorer 双击/桌面托盘点击仍需按 [docs/12](docs/12-companion-ui.md) 与 [docs/07](docs/07-verification.md) 人工确认。
+- **v3.0.0 原生动作、自动化、Mini HUD 与桌面应用化（自动 + 本机原生确认框/GUI/安装验证）**：`npm run verify` 退出码 0（[`verify-v3.0.0.log`](tests/e2e/artifacts/verify-v3.0.0.log)，**78,892 bytes**）；Rust 单元 **153 通过 / 15 ignored**（新增 actions 7、Bridge 动作 API/聊天 2、ui_prefs 2、autostart 1、update 2）、wire 1 + native 3；Node 单元 96/96、AI 37/37、主 E2E 21/21、AI E2E 2/2；已安装 release 的 AI/HUD 2/2 与 WE/Studio 21/21 全部通过。安装版 **`clt-backend 3.0.0`**（**6,828,032 bytes**，SHA-256 `727e28dea8f380e94da07c05e22596e3f042cf153f15b745caba641deec71afd`；PE 子系统 GUI 2，FileVersion/ProductVersion 3.0.0；桌面/开始菜单 `CLT ORBITAL` 与开始菜单卸载快捷方式、`uninstall.ps1`）。本机 Medium Integrity GUI 零参数实测 **34 项全部通过**：7 按钮、动作 API、**真实 Windows 原生确认框点击“否”后取消并审计 `source=console/kind=setMute/cancelled=true`**、Mini HUD 380×92/顶层+鼠标穿透+分层+工具窗样式与 `ui.json` 持久化、主窗隐藏及服务离线时保留、同 PID 重启服务约 439 ms、端口冲突 OFFLINE/恢复、退出后测试进程/端口/Mini HUD 清零；测试在用户先前启动的旧 v2.6.0 伴侣（PID 17692）仍运行时仅增加 1 个自身进程并按 PID 隔离，不触碰旧进程。安装器在旧 exe 运行时先改名 `clt-backend.old-<时间戳>.exe` 再写稳定路径且不结束旧进程；`--version`/`--help`/`--once`（合法 live JSON，40 个进程与 16 核）/`--check-update`（实际访问 GitHub API，当前无已发布 Release，退出码 0）通过；Rust AI E2E 在 dry-run 下验证动作中心、审计与白名单；截图 **59 张**（54 张映射全部与最终产物 SHA-256 一致 + 2 张合成 + 3 张 v3.0.0 原生实拍）；本机 WE **13/13** 资源一致且 `project.json` 未改写。正式 release 的 UAC 同意框、真实鼠标托盘点击、真实登录计划任务、高 DPI/多显示器 Mini HUD 与实际卸载路径仍需人工确认，详见 [docs/07](docs/07-verification.md)、[docs/13](docs/13-native-actions.md)、[docs/14](docs/14-native-hud-and-desktop.md)。
+- **v2.6.0 独立 GUI EXE 入口（历史基线，自动 + 本机 GUI 验证）**：release 改为 Windows GUI 子系统（PE subsystem **2**；debug 仍为 console），**无参数**直接启动托盘 + Companion Center + 单进程服务，`03` 仅保留兼容；安装器写入两层 `project-root.txt` 并创建桌面 **`CLT ORBITAL`** 快捷方式；`--version`/`--help`/`--once` 通过管道输出正常。Rust 单元 **139 通过 / 15 ignored**（新增启动分流 3 项与 hint 校验 1 项）、wire 1 + native 3 通过；Node 单元 96/96、AI 37/37、主 E2E 21/21、AI E2E 2/2；已安装 Rust release 的 E2E 21/21 与 2/2 全部通过；最终 `npm run verify` 退出码 0（[`verify-v2.6.0.log`](tests/e2e/artifacts/verify-v2.6.0.log)，**75,702 bytes**），安装 **`clt-backend 2.6.0`**（**6,569,984 bytes**，SHA-256 `ce9b86c5b70f9b2fbf0d690358e28052c78b867dfe4cbb6b8099a2d3d6cf13e5`）。本机 Medium Integrity GUI 零参数实测 16 项全部通过：仅 exe 同目录 hint 也能定位项目根、只有一个 `clt-backend.exe` 且 27990/27991 由同一 PID 监听、`voiceReady=true`/`hotkeyRegistered=true`、关闭只隐藏、托盘消息重开、同 PID 重启约 226 ms、端口冲突 OFFLINE/释放后恢复、退出后进程与端口清零；release 另确认 GUI 子系统、版本元数据、`--version`/`--help`/`--once`、安装版 1 枚图标、hint 内容与桌面快捷方式目标/工作目录正确。截图 57 张（含 2 张 v2.6.0 原生窗口实拍）；本机 WE 13/13 资源 SHA-256 一致且未改写 `project.json`。正式 release 的 UAC 同意框与真实 Explorer 双击/桌面托盘点击仍需按 [docs/12](docs/12-companion-ui.md) 与 [docs/07](docs/07-verification.md) 人工确认。
 - **v2.5.0 单进程与单托盘图标（历史基线）**：Rust 单元 **135 通过 / 15 ignored**（新增 `in_process_service_starts_stops_and_restarts_on_the_same_port`）、wire 1 + native 3 通过；Node 单元 96/96、AI 37/37、主 E2E 21/21、AI E2E 2/2；已安装 Rust release 的 E2E 21/21 与 2/2 全部通过；最终 `npm run verify` 退出码 0（[`verify-v2.5.0.log`](tests/e2e/artifacts/verify-v2.5.0.log)，74,830 bytes），安装 **`clt-backend 2.5.0`**（6,564,864 bytes）。本机 Medium Integrity GUI 实测确认：启动后只有一个 `clt-backend.exe`，27990/27991 由同一 PID 监听，Companion Center 显示同 PID/“同进程”；隐藏语音热键窗口在同一进程且 `/api/assistant` 返回 `voiceReady=true`/`hotkeyRegistered=true`，默认路径不注册第二枚 AI 语音托盘图标；点击“重启服务”约 215 ms 完成且 PID 不变，活动 HUD WebSocket 收到 `1001 companion restarting`；外部占用端口导致失败时界面 OFFLINE、按钮禁用，释放后重启恢复；关闭仅隐藏、托盘消息可重开、退出后唯一进程与端口释放；日志启动轮转、运行中重启追加。截图 57 张（含 2 张 v2.5.0 原生窗口实拍）；本机 WE 13/13 资源 SHA-256 一致且不改写 `project.json`。正式 release 的 UAC/自动打开/真实托盘点击与单进程取舍见 [docs/12](docs/12-companion-ui.md) 与 [docs/07](docs/07-verification.md)。
 - **v2.4.0 原生伴侣界面（自动 + 本机 GUI 验证，历史）**：新增原创九档尺寸图标（`winresource` 嵌入 EXE；安装版 `ExtractIconEx` 找到 1 枚图标，FileVersion/ProductVersion 2.4.0）、`--tray` 控制台隐藏与原生 Companion Center；Rust 单元 **134 通过 / 15 ignored**（新增 GDI 颜色通道与 ICO 尺寸 2 项）、wire 1 + native 3 通过；Node 单元 96/96、AI 37/37、主 E2E 21/21、AI E2E 2/2；已安装 Rust release 的 E2E 21/21 与 2/2 全部通过；最终 `npm run verify` 退出码 0（[`verify-v2.4.0.log`](tests/e2e/artifacts/verify-v2.4.0.log)，75,290 bytes），安装 **`clt-backend 2.4.0`**（6,501,376 bytes）。本机 Medium Integrity GUI 实测确认窗口、5 个按钮、双进程/端口、停服禁用 AI 按钮、重启换 PID、关闭隐藏、托盘消息重开与退出清理；截图 57 张（含 2 张原生窗口实拍）；本机 WE 13/13 资源 SHA-256 一致且不改写 `project.json`。正式 release 的 UAC/自动打开/真实托盘点击与未签名限制见 [docs/12](docs/12-companion-ui.md) 与 [docs/07](docs/07-verification.md)。
 - **v2.3.0 SHIPBOARD 主题（自动）**：`tests/unit/shipboard.test.ts` 新增 5 项（三舰系与色板唯一性、对比度阈值、配置/WE 往返与旧配置回退、WE 标签与全部语言包、HUD/Studio 作用域与 AI 控制台令牌镜像），单元总数 **96/96**；主 E2E 增为 **21 步**，Node legacy 与已安装 Rust release 各 21/21（新增 `Shipboard themes` 步骤覆盖 OXIDE/HARBOUR/DRIFT HUD、经典主题回归、SHIPBOARD 网络观测站、Studio 三舰系切换与预览、皮肤/舰系卡片）；AI 集成 E2E 2/2 增加控制台默认 OXIDE、三舰系与 ORBITAL 切换及持久化断言；Rust 132 单元 + 1 wire + 3 native 通过，15 项 live ignored；已安装 `clt-backend 2.3.0`。本轮 verify 日志、机器可读结果、截图与 WE 合并验证见 [docs/07-verification.md](docs/07-verification.md)。
@@ -406,7 +436,7 @@ src/assets/     本地字体与噪点纹理
 static/         运行时/Studio HTML 模板（经典脚本引用本地打包资源）
 scripts/        build / generate-project / generate-schema / serve / merge-we-project / run-unit / check-deps / rust 安装与 E2E 包装
 rust/           默认原生后台（clt-backend：遥测/协议/控制/AI Bridge/语音/托盘启动器）+ workspace Cargo 配置与说明
-companion/      legacy Node 回退（旧 companion + PowerShell helper + 启动器；v2.6.0 默认入口是独立 exe/快捷方式，03 仅兼容）
+companion/      legacy Node 回退（旧 companion + PowerShell helper + 启动器；v3.0.0 默认入口是独立 GUI exe/快捷方式，03 仅兼容）
 ai/             AI Bridge 网页与控制台 + legacy Node 实现（v2.0.0 默认由 Rust 后台提供同一 API/资源）
 tests/          Node 单测/AI 测试与两套浏览器 E2E + Rust 测试与产物
 docs/           架构 / Schema / WE 接入 / 伴侣 / 上架清单 / 坑点 / 验证 / 迁移 / 截图
@@ -418,6 +448,8 @@ studio/         构建产物：Preset Studio 静态站点（不随壁纸发布�
 
 - **纤维光场主题的边界（v1.10.0）**：默认仍是 `orbital`，新主题只在 `architecture === 'fiber'`（WE `layout_theme=fiber`，选项 `11 · 纤维光场`）时启用。纤维束/珠链底图和静态针丝进入离屏缓存；动态层只叠加少量珠链高光、悬停透镜和事件脉冲，沿用唯一 rAF 与既有 FPS 限制。事件径向脉冲由已有的真实 `slot.pulse` 驱动；没有事件时不会循环播放爆发。抽屉因果条读取真实来源、关键词/正则、实际 `flowTarget`、已启用规则与最新事件的真实条件匹配；它是诊断拓扑，不是“AI 思考过程”，也不宣称每个列出的规则都刚刚触发（芯片数字来自规则引擎累计次数）。它不新增 WE 属性、事件桶、语言体系或数据采集；旧 10 套主题继续走原有布局/绘制样式。可随时选回 `01 轨道中枢` 撤销可见效果。
 - **托盘与权限（v1.9.0 起；v2.0.0 原生；v2.6.0 独立 GUI 入口）**：默认入口是直接双击已安装的 GUI exe 或桌面 `CLT ORBITAL` 快捷方式（`03` 仅兼容），由安装的 Rust 托盘启动器（`launcher.rs`）管理；release 使用 Windows GUI 子系统，不再需要 cmd/VBS 的 `--tray` 包装，也不启动 PowerShell/WinForms 或 Node；安装器写入的 `project-root.txt` 让安装版从任意目录启动，快捷方式直接指向已安装 exe。启动器创建单实例互斥量；v2.5.0 起宿主与服务在同一进程内，不再需要后台子进程或 `--parent-pid` 看门狗（手动 CLI 服务模式仍支持该参数）。菜单提供状态、`Open Companion Center`、`Open AI Console`、`Copy Shared Token`、`Open Logs Folder`、`Restart Companion`、`Quit CLT Companion`。v2.4.0 起使用嵌入的原创品牌图标，首次启动自动打开原生 Companion Center；单击/双击托盘图标打开 Companion Center。窗口说明单进程内的界面/服务线程分工，显示同一个 PID、端口/权限边界，并提供打开 AI 控制台、复制令牌、打开日志、重启与退出；关闭窗口只隐藏，托盘与后台服务继续运行。日志目录是 `%LOCALAPPDATA%\CLT-ORBITAL\logs\`，宿主每次启动时轮转，保留最近 5 份旧日志；同一次运行内重启服务追加到当前日志；日志可能包含进程名、错误和 AI 端点等本机诊断信息，分享前请检查。**托盘化不等于降权**：完整功能启动器、AI Bridge 与内置语音线程仍以同一个管理员令牌运行，release 未签名（Windows 可能显示“未知发布者”）；若要避免长期管理员权限，请使用不带 UAC 的手动命令并只启用必要参数。legacy PowerShell 启动器的可见控制台模式仅保留作手动诊断，不是默认入口。
+- **原生动作与自动化边界（v3.0.0）**：动作引擎只执行 `actions.rs` 固定目录中的白名单动作，不提供任意 shell；`openApp`/`runScript` 目标只能由本机用户手动写入 `%APPDATA%\CLT-ORBITAL\actions.json`（`CLT_ACTIONS_CONFIG` 可覆盖），API、动作中心与 AI/语言模型都不能新增或启用白名单/规则。交互执行一律经原生 Windows 确认框（默认“否”），共享 token 不是执行许可；同一时刻只允许一个待确认动作。规则是用户手动配置的预授权自动化（`automationEnabled` + 规则 `enabled` 同时为真才运行，不逐次弹确认）；触发时仍校验白名单、写入 `actions-audit.log`（JSONL，约 2 MB 轮转），`openUrl` 的审计摘要移除查询串/fragment。脚本仅支持 `.ps1`/`.exe`，以伴侣当前管理员权限运行，每次交互执行都会显示危险警告；请只加入可信绝对路径。本版**不直接切换** Windows 专注助手/勿扰或通知开关（只打开固定 `ms-settings:` 页面）；音量只控制默认输出端点的系统音量；不提供按应用混音。动作/AI 命令在 API/语音路径可用，控制台文本输入仍要求先选择模型；legacy Node 后端没有动作引擎并会如实显示不支持。动作日志包含动作类型、来源、摘要与结果，可能含本机应用/脚本路径，分享前请检查。完整说明见 [docs/13](docs/13-native-actions.md)。
+- **迷你 HUD、自启动与更新边界（v3.0.0）**：`CltMiniHud` 是同一进程内的可选原生遥测摘要（默认 380×92 px@100% DPI，默认关闭 `miniHud=false`），只显示 CPU/MEM/GPU/下行网速与状态/时间，不显示窗口标题、通知正文或 token；“全屏时隐藏”是按前台窗口覆盖所在显示器的启发式，不读取屏幕内容、不挂钩输入、不绕过反作弊/反作弊检测。高 DPI、多显示器混合缩放与真实桌面托盘菜单点击仍需人工确认；托盘菜单中的实时开关已由窗口样式/偏好逻辑测试，但真实鼠标点击未自动化。`Auto-start at logon` 计划任务以**最高可用权限**启动已安装 exe 的 `--tray`（当前用户 `ONLOGON`，release 才开放，默认关闭），这是显式同意后的安全取舍；本轮未能自动创建/登录验证该任务。`--check-update` 只在用户显式运行时访问 GitHub Releases API，不自动下载/执行更新包；仓库尚无已发布 Release 时输出“未找到”并正常退出。安装器遇到运行中的旧版会用 `clt-backend.old-<时间戳>.exe` 改名方式安全替换稳定路径，旧进程不会被结束，退出旧托盘后需重新双击快捷方式；卸载默认保留 `%APPDATA%\CLT-ORBITAL` 的 AI/动作配置与审计，`-Purge` 才删除。详见 [docs/14](docs/14-native-hud-and-desktop.md)。
 - **本机真实事件的边界（v1.9.0）**：真实事件目前只有三类来源——Windows Toast、真实遥测阈值告警、新到的 System/Application 日志 Critical/Error 记录。启用 `--local-events` 后，遥测告警以 CPU 负载 90%（3 拍）/温度 88°C（2 拍）/内存 92%（3 拍）/磁盘 95%（2 拍）为触发条件，带释放阈值、锁存、冷却及 60 秒遥测间隙重置；只接受 `source=live` 的快照。事件日志 helper 启动时以已有记录的 RecordId 为基线，不重放旧记录，不读取 Security 日志；每条事件只携带首行文本（标题，最多 220 字符，可能含名称/路径）及提供程序、日志名、事件 ID 元数据，随后仍受壁纸端脱敏/黑名单/关键词规则约束。默认不启用本地事件；完整功能启动器会启用。它不连接邮箱、IM、日历或 RSS，不读取微信/QQ 数据库、不 OCR、不监听剪贴板、不抓包；那些桶仍由模拟器提供并标注「模拟」。若 Windows 拒绝读取某个日志，只有该来源不可用，遥测与其他日志继续工作。
 - 纯 WE 环境无法访问真实系统通知/IM/邮件/剪贴板/进程。默认使用模拟消息流；系统通知是可选例外：用完整功能入口（直接双击已安装 exe/快捷方式，或兼容的 03）启动伴侣并授予 Windows 通知访问权限后，启动后新到的 Toast 文本才会作为真实通知进入信号流。启动前已有的通知、已关闭/错过的通知、非 Toast 通知以及 IM/邮件/日历/剪贴板内容不会采集，仍显示「模拟」或不可用。真实通知源不可用时，信号流继续使用模拟通知并向日志报告原因。
 - `cpuTemp`：v2.0.0 默认 Rust 后台在管理员启动且磁盘上存在 Authenticode 有效、签发者为 AMD 的 Ryzen Master SDK CLI 时由独立线程后台读取；SDK 未安装、非 Ryzen、未提升权限或读取失败时为 `null`，UI 显示 `--`（核心区仍显示 `THERMAL // --`）。legacy Node/PowerShell 回退在普通权限会尝试 ACPI 热区；默认 Rust 版本不伪造读数。`cpuFreqGhz`、`gpuTemp` 仍为 `null`（显示 `--`/`-- GHz`）。AMD CLI 不随本项目分发，使用须遵守本机 AMD SDK 的许可。

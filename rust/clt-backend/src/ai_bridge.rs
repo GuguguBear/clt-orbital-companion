@@ -117,6 +117,8 @@ pub struct BridgeOptions {
     pub warn: Option<Arc<dyn Fn(&str) + Send + Sync>>,
     /// Temp directory for assistant recordings (defaults to the OS temp dir).
     pub temp_dir: Option<PathBuf>,
+    /// Allowlisted native desktop actions (console/chat/voice + rules).
+    pub actions: Option<Arc<crate::actions::ActionEngine>>,
 }
 
 impl Default for BridgeOptions {
@@ -137,6 +139,7 @@ impl Default for BridgeOptions {
             log: None,
             warn: None,
             temp_dir: None,
+            actions: None,
         }
     }
 }
@@ -683,6 +686,7 @@ pub struct AiBridge {
     initial_refresh: Mutex<Option<JoinHandle<()>>>,
     voice_task: Mutex<Option<JoinHandle<()>>>,
     voice_events: Mutex<Option<mpsc::UnboundedReceiver<VoiceEvent>>>,
+    actions: Option<Arc<crate::actions::ActionEngine>>,
 }
 
 impl AiBridge {
@@ -1057,6 +1061,7 @@ pub async fn start_ai_bridge(options: BridgeOptions) -> anyhow::Result<Arc<AiBri
         initial_refresh: Mutex::new(None),
         voice_task: Mutex::new(None),
         voice_events: Mutex::new(options.voice_events),
+        actions: options.actions,
     });
 
     // Best-effort cleanup of stale assistant temp artifacts (24 h gate, only
@@ -2537,7 +2542,7 @@ async fn read_json_body(headers: &HeaderMap, body: Body) -> Result<Value, HttpEr
     }
 }
 
-const KNOWN_API_PATHS: [&str; 11] = [
+const KNOWN_API_PATHS: [&str; 14] = [
     "/api/status",
     "/api/providers",
     "/api/refresh",
@@ -2549,6 +2554,9 @@ const KNOWN_API_PATHS: [&str; 11] = [
     "/api/assistant/reset",
     "/api/assistant/test-speech",
     "/api/chat",
+    "/api/actions",
+    "/api/actions/run",
+    "/api/actions/reload",
 ];
 
 /// Build the axum router for the bridge (fallback handler mirrors Node's
@@ -2704,6 +2712,42 @@ async fn handle_http_inner(bridge: Arc<AiBridge>, request: Request) -> Result<Re
             let assistant = bridge.test_assistant_speech().await?;
             Ok(json_response(200, &AssistantResponse { ok: true, assistant }))
         }
+        ("GET", "/api/actions") => {
+            if let Some(engine) = &bridge.actions {
+                Ok(json_value_response(200, &engine.api_payload()))
+            } else {
+                Ok(json_value_response(
+                    200,
+                    &json!({ "ok": true, "enabled": false }),
+                ))
+            }
+        }
+        ("POST", "/api/actions/run") => {
+            let Some(engine) = bridge.actions.clone() else {
+                return Err(HttpError::new(
+                    403,
+                    "当前启动模式未启用本地动作；请使用完整功能入口，或以 --allow-actions 手动启动",
+                ));
+            };
+            let json = read_json_body(&parts.headers, body).await?;
+            let request: crate::actions::ActionRequest = serde_json::from_value(json)
+                .map_err(|_| HttpError::new(400, "动作请求格式无效或包含未知字段"))?;
+            let outcome = tokio::task::spawn_blocking(move || {
+                engine.run_confirmed(request, "console")
+            })
+            .await
+            .map_err(|_| HttpError::new(500, "本地动作任务异常结束"))?;
+            let value = serde_json::to_value(&outcome)
+                .map_err(|_| HttpError::new(500, "本地动作结果序列化失败"))?;
+            Ok(json_value_response(200, &value))
+        }
+        ("POST", "/api/actions/reload") => {
+            let Some(engine) = bridge.actions.clone() else {
+                return Err(HttpError::new(403, "当前启动模式未启用本地动作"));
+            };
+            engine.reload(true);
+            Ok(json_value_response(200, &engine.api_payload()))
+        }
         ("POST", "/api/chat") => {
             let json = read_json_body(&parts.headers, body).await?;
             let response = bridge.handle_chat(json).await?;
@@ -2713,7 +2757,7 @@ async fn handle_http_inner(bridge: Arc<AiBridge>, request: Request) -> Result<Re
             if KNOWN_API_PATHS.contains(&path.as_str()) {
                 let allow = if matches!(
                     path.as_str(),
-                    "/api/status" | "/api/providers" | "/api/assistant"
+                    "/api/status" | "/api/providers" | "/api/assistant" | "/api/actions"
                 ) {
                     "GET"
                 } else {

@@ -14,6 +14,8 @@
 
 > **v2.6.0 说明：** 正式入口改为**直接双击独立 GUI 可执行文件或桌面 `CLT ORBITAL` 快捷方式**（release 为 Windows GUI 子系统，无参数启动自动请求 UAC、显示 Companion Center 与单进程/单托盘服务）；`03` 仅保留兼容。`npm run rust:install` 负责安装 exe、写入项目根 `project-root.txt` 与创建快捷方式；`--version`/`--help`/`--once` 仍可在终端/管道中使用。WE 发布素材、80 个合并后属性（含 `schemecolor`）、113 个 token、14 个语言区域块与 `project.json` 均不变，无需重新合并；只需同步构建后的 `wallpaper/index.html` 与 `assets/`。发布前复验以 [07](07-verification.md) 的 v2.6.0 数据为准；入口与限制见 [12](12-companion-ui.md)。
 
+> **v3.0.0 说明：** 新增的是伴侣端原生动作/自动化（`actions.json`、原生确认/审计、AI/语音本地命令）、可选 **Mini HUD**、开始菜单/卸载脚本、托盘登录自启动选项与 `--check-update`；Companion Center 变为 7 按钮。WE 发布素材、80 个合并后属性（含 `schemecolor`）、113 个 token、14 个语言区域块、9 theme options、2 skin options 与 `project.json` 均**不变**，无需重新合并，只需同步构建后的 `wallpaper/index.html` 与 `assets/`。发布前复验以 [07](07-verification.md) 的 v3.0.0 数据为准（Rust 153 单元 + 4 集成、Node 96 单元/37 AI/主 E2E 21 步/AI E2E 2 步、Rust E2E 21/21 与 2/2；截图 59 张）。动作/自动化见 [13](13-native-actions.md)，Mini HUD/卸载/自启动/更新检查见 [14](14-native-hud-and-desktop.md)。
+
 > 发布入口只有一个：Wallpaper Engine 编辑器 → **Workshop → Share Wallpaper on Workshop**。不要用 steamcmd、Steamworks SDK、Steam Web API 或任何脚本/自动化上传；官方明确说明此类方式会导致 Steam 账号封禁。本仓库不包含也不会生成任何上传工具。
 
 ## 1. 发布材料与项目文件
@@ -169,7 +171,7 @@ NOTE: Message events are simulated by default. With the optional companion and i
 
 ## 5. 发布操作顺序
 
-1. 在编辑器关闭状态下运行 `npm run verify`；确认全部测试通过（当前 v2.6.0 基线：Node/legacy 96 单元测试、37 项 AI 测试、21 步主 E2E、2 步 AI E2E；Rust 139 项单元 + 4 项集成测试通过，15 项 live 诊断 ignored；Rust 浏览器 E2E 2/2 与 21/21）。确认 HUD 顶栏/底栏、Studio 顶栏、AI 控制台与 Companion Center 显示当前 `v2.6.0`；每次更新须递增版本号。
+1. 在编辑器关闭状态下运行 `npm run verify`；确认全部测试通过（当前 v3.0.0 基线：Node/legacy 96 单元测试、37 项 AI 测试、21 步主 E2E、2 步 AI E2E；Rust 153 项单元 + 4 项集成测试通过，15 项 live 诊断 ignored；Rust 浏览器 E2E 2/2 与 21/21）。确认 HUD 顶栏/底栏、Studio 顶栏、AI 控制台与 Companion Center 显示当前 `v3.0.0`；每次更新须递增版本号。若安装器发现已安装 exe 正在运行，会改名旧文件并以稳定路径安装新版本；旧 PID 不会被结束，需退出旧托盘后重新启动，详见 [14](14-native-hud-and-desktop.md)。
 2. 在 Wallpaper Engine 中按 [03 §2.2](03-wallpaper-engine-integration.md#22-如何导入-wallpaper-engine) 导入/合并属性并打开项目；确认属性侧栏可编辑。
 3. 播放音乐/打开媒体播放器，按 [03 §9](03-wallpaper-engine-integration.md#9-真实-wallpaper-engine-中的人工验收步骤) 逐项验收；在编辑器预览中 **File → Save**。
 4. 发布表单：Title = `CLT // ORBITAL — Live HUD`（或你的本地化标题），Description 使用 §4.1/§4.2 文案（可按需补充你的 Companion 获取方式；不要写必填的个人账号）。Genre = `Sci-Fi`（发布前确认编辑器中显示的值；如编辑器允许再选，保持唯一）。Age rating = `Everyone`。Visibility 按需选择 Public / Friends only / Private。

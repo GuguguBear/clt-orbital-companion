@@ -25,10 +25,10 @@ use windows::Win32::Foundation::{
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint, FillRect, FrameRect,
-    GetStockObject, InvalidateRect, SelectObject, SetBkMode, SetTextColor, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS,
-    DEFAULT_CHARSET, DRAW_TEXT_FORMAT, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_RIGHT, DT_SINGLELINE,
-    DT_VCENTER, FF_DONTCARE, FW_SEMIBOLD, HBRUSH, HDC, HFONT, HGDIOBJ, NULL_BRUSH, OUT_DEFAULT_PRECIS, PAINTSTRUCT,
-    TRANSPARENT, WHITE_BRUSH,
+    GetMonitorInfoW, GetStockObject, InvalidateRect, MonitorFromWindow, SelectObject, SetBkMode, SetTextColor,
+    CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DRAW_TEXT_FORMAT, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT,
+    DT_NOPREFIX, DT_RIGHT, DT_SINGLELINE, DT_VCENTER, FF_DONTCARE, FW_SEMIBOLD, HBRUSH, HDC, HFONT, HGDIOBJ,
+    MONITORINFO, MONITOR_DEFAULTTONEAREST, NULL_BRUSH, OUT_DEFAULT_PRECIS, PAINTSTRUCT, TRANSPARENT, WHITE_BRUSH,
 };
 use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
 use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
@@ -51,23 +51,26 @@ use windows::Win32::UI::HiDpi::{
 use windows::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, AppendMenuW, BN_CLICKED, BS_OWNERDRAW, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
-    DestroyIcon, DestroyMenu, DestroyWindow, DispatchMessageW, DrawIconEx, GetCursorPos, GetMessageW,
-    GetSystemMetrics, GetWindowLongPtrW, GetWindowTextW, HMENU, IsWindowVisible, LoadCursorW, LoadImageW, MessageBoxW,
-    PostMessageW, PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SetForegroundWindow, SetTimer,
-    SetWindowLongPtrW, SetWindowPos, ShowWindow, TrackPopupMenu, TranslateMessage, GWLP_USERDATA, HICON, IDC_ARROW,
+    DestroyIcon, DestroyMenu, DestroyWindow, DispatchMessageW, DrawIconEx, GetClassNameW, GetCursorPos,
+    GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, GetWindowTextW, HMENU,
+    HWND_NOTOPMOST, HWND_TOPMOST, IsWindowVisible, LoadCursorW, LoadImageW, MessageBoxW, PostMessageW, PostQuitMessage,
+    RegisterClassExW, RegisterWindowMessageW, SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos,
+    ShowWindow, SystemParametersInfoW, TrackPopupMenu, TranslateMessage, GWLP_USERDATA, GWL_EXSTYLE, HICON, IDC_ARROW,
     DI_NORMAL, IDYES, IMAGE_ICON, LR_DEFAULTCOLOR, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONQUESTION, MB_OK, MB_YESNO,
-    MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, SW_HIDE, SW_SHOWNORMAL, SM_CXSCREEN, SM_CXSMICON, SM_CYSCREEN,
-    SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_NONOTIFY,
-    TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_APP, WM_CLOSE,
-    WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY, WM_DRAWITEM, WM_ERASEBKGND, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL,
+    MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, SPI_GETWORKAREA, SW_HIDE, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SM_CXSCREEN,
+    SM_CXSMICON, SM_CYSCREEN, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, TPM_BOTTOMALIGN,
+    TPM_LEFTALIGN, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_APP, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU,
+    WM_DESTROY, WM_DRAWITEM, WM_ERASEBKGND, WM_EXITSIZEMOVE, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NCHITTEST, WM_NULL,
     WM_PAINT, WM_RBUTTONUP, WM_TIMER, WNDCLASSEXW, WINDOW_EX_STYLE, WINDOW_STYLE, WS_CAPTION, WS_CHILD, WS_EX_APPWINDOW,
-    WS_EX_TOOLWINDOW, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE,
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_MINIMIZEBOX, WS_OVERLAPPED,
+    WS_POPUP, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
 };
 use windows::core::PCWSTR;
 
 use crate::cli::Cli;
 use crate::service::ServiceHandle;
 use crate::token;
+use crate::ui_prefs::{self, UiPrefs};
 use crate::win_net;
 
 const MUTEX_NAME: &str = "Local\\CLT-ORBITAL-CompanionTray";
@@ -76,6 +79,7 @@ const WINDOW_TITLE: &str = "CLT Companion";
 const TRAY_UID: u32 = 1;
 const TRAY_MESSAGE: u32 = WM_APP + 1;
 const TIMER_ID: usize = 1;
+const MINI_TIMER_ID: usize = 2;
 const LOG_RETENTION: usize = 5;
 
 const MENU_OPEN_CONSOLE: u32 = 101;
@@ -84,17 +88,29 @@ const MENU_OPEN_LOGS: u32 = 103;
 const MENU_RESTART: u32 = 104;
 const MENU_QUIT: u32 = 105;
 const MENU_OPEN_CENTER: u32 = 100;
+const MENU_MINI_HUD_TOGGLE: u32 = 106;
+const MENU_MINI_HUD_CLICK: u32 = 107;
+const MENU_MINI_HUD_TOPMOST: u32 = 108;
+const MENU_MINI_HUD_FULLSCREEN: u32 = 109;
+const MENU_OPEN_ACTIONS: u32 = 110;
+const MENU_AUTOSTART: u32 = 111;
+const MENU_OPEN_RELEASES: u32 = 112;
 
 const CENTER_WINDOW_CLASS: &str = "CltCompanionCenter";
 const CENTER_WINDOW_TITLE: &str = "CLT // ORBITAL — 本地伴侣控制中心";
 const CENTER_CLIENT_WIDTH: i32 = 720;
 const CENTER_CLIENT_HEIGHT: i32 = 536;
+const MINI_WINDOW_CLASS: &str = "CltMiniHud";
+const MINI_CLIENT_WIDTH: i32 = 380;
+const MINI_CLIENT_HEIGHT: i32 = 92;
 
 const BTN_OPEN_CONSOLE: u32 = 201;
 const BTN_COPY_TOKEN: u32 = 202;
 const BTN_OPEN_LOGS: u32 = 203;
 const BTN_RESTART: u32 = 204;
 const BTN_QUIT: u32 = 205;
+const BTN_OPEN_ACTIONS: u32 = 206;
+const BTN_MINI_HUD: u32 = 207;
 
 // SHIPBOARD palette shared with the web surfaces (see src/shared/shipboard.ts).
 const C_BG: u32 = 0x05090f;
@@ -235,6 +251,8 @@ impl CenterFonts {
 #[derive(Default)]
 struct CenterButtons {
     console: HWND,
+    actions: HWND,
+    mini_hud: HWND,
 }
 
 struct Canvas {
@@ -664,6 +682,9 @@ struct LauncherState {
     was_alive: bool,
     menu_open: bool,
     quitting: bool,
+    prefs: UiPrefs,
+    prefs_path: PathBuf,
+    mini_hud: HWND,
 }
 
 impl LauncherState {
@@ -696,6 +717,7 @@ impl LauncherState {
         service_cli.no_controls = false;
         service_cli.dry_run_controls = false;
         service_cli.allow_process_control = true;
+        service_cli.allow_actions = true;
         service_cli.notifications = true;
         service_cli.notifications_test = false;
         service_cli.local_events = true;
@@ -709,6 +731,8 @@ impl LauncherState {
         std::fs::create_dir_all(&log_dir)
             .with_context(|| format!("create companion log directory {}", log_dir.display()))?;
         let fonts = CenterFonts::create(scale)?;
+        let prefs_path = ui_prefs::default_path();
+        let prefs = ui_prefs::load(&prefs_path);
         Ok(Self {
             window,
             icon,
@@ -734,6 +758,9 @@ impl LauncherState {
             was_alive: false,
             menu_open: false,
             quitting: false,
+            prefs,
+            prefs_path,
+            mini_hud: HWND::default(),
         })
     }
 
@@ -741,6 +768,232 @@ impl LauncherState {
         self.service
             .as_ref()
             .is_some_and(ServiceHandle::is_alive)
+    }
+
+    fn initialize_mini_hud(&mut self) {
+        match build_mini_window(self.instance, self.scale, &self.prefs) {
+            Ok(window) => {
+                unsafe {
+                    SetWindowLongPtrW(window, GWLP_USERDATA, self.self_ptr);
+                }
+                self.mini_hud = window;
+                self.apply_mini_hud_style();
+                self.update_mini_hud();
+            }
+            Err(error) => {
+                tracing::warn!(%error, "mini HUD window could not be created");
+            }
+        }
+    }
+
+    fn apply_mini_hud_style(&self) {
+        if self.mini_hud.0.is_null() {
+            return;
+        }
+        let mut ex = WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0;
+        if self.prefs.mini_hud_click_through {
+            ex |= WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0;
+        }
+        if self.prefs.mini_hud_always_on_top {
+            ex |= WS_EX_TOPMOST.0;
+        }
+        unsafe {
+            SetWindowLongPtrW(self.mini_hud, GWL_EXSTYLE, ex as isize);
+            let after = if self.prefs.mini_hud_always_on_top {
+                Some(HWND_TOPMOST)
+            } else {
+                Some(HWND_NOTOPMOST)
+            };
+            let _ = SetWindowPos(
+                self.mini_hud,
+                after,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
+            let _ = InvalidateRect(Some(self.mini_hud), None, true);
+        }
+    }
+
+    fn mini_should_hide(&self) -> bool {
+        if !self.prefs.mini_hud_hide_fullscreen || self.mini_hud.0.is_null() {
+            return false;
+        }
+        unsafe {
+            let foreground = GetForegroundWindow();
+            if foreground.0.is_null()
+                || foreground == self.mini_hud
+                || foreground == self.window
+                || foreground == self.panel
+            {
+                return false;
+            }
+            let mut class_buffer = [0u16; 128];
+            let class_len = GetClassNameW(foreground, &mut class_buffer);
+            if class_len > 0 {
+                let class = String::from_utf16_lossy(&class_buffer[..class_len as usize]);
+                if matches!(
+                    class.as_str(),
+                    "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd"
+                ) {
+                    return false;
+                }
+            }
+            let mut rect = RECT::default();
+            if GetWindowRect(foreground, &mut rect).is_err() {
+                return false;
+            }
+            let monitor = MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST);
+            let mut info = MONITORINFO {
+                cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            if !GetMonitorInfoW(monitor, &mut info).as_bool() {
+                return false;
+            }
+            rect.left <= info.rcMonitor.left + 2
+                && rect.top <= info.rcMonitor.top + 2
+                && rect.right >= info.rcMonitor.right - 2
+                && rect.bottom >= info.rcMonitor.bottom - 2
+        }
+    }
+
+    fn update_mini_hud(&self) {
+        if self.mini_hud.0.is_null() {
+            return;
+        }
+        let visible = unsafe { IsWindowVisible(self.mini_hud).as_bool() };
+        if !self.prefs.mini_hud {
+            if visible {
+                unsafe {
+                    let _ = ShowWindow(self.mini_hud, SW_HIDE);
+                }
+            }
+            return;
+        }
+        let hide = self.mini_should_hide();
+        unsafe {
+            if hide && visible {
+                let _ = ShowWindow(self.mini_hud, SW_HIDE);
+            } else if !hide && !visible {
+                let _ = ShowWindow(self.mini_hud, SW_SHOWNOACTIVATE);
+            }
+        }
+        if !hide {
+            unsafe {
+                let _ = InvalidateRect(Some(self.mini_hud), None, false);
+            }
+        }
+    }
+
+    fn persist_mini_prefs(&mut self, message: &str) {
+        match ui_prefs::save(&self.prefs_path, &self.prefs) {
+            Ok(()) => self.set_notice(message, false),
+            Err(error) => self.set_notice(&format!("Mini HUD 已更新，但无法保存界面设置：{error}"), true),
+        }
+    }
+
+    fn toggle_mini_hud(&mut self) {
+        self.prefs.mini_hud = !self.prefs.mini_hud;
+        self.apply_mini_hud_style();
+        self.update_mini_hud();
+        let message = if self.prefs.mini_hud {
+            "Mini HUD 已显示（托盘菜单可调整穿透/置顶/全屏隐藏）"
+        } else {
+            "Mini HUD 已隐藏"
+        };
+        self.persist_mini_prefs(message);
+    }
+
+    fn toggle_mini_click_through(&mut self) {
+        self.prefs.mini_hud_click_through = !self.prefs.mini_hud_click_through;
+        self.apply_mini_hud_style();
+        let message = if self.prefs.mini_hud_click_through {
+            "Mini HUD 鼠标穿透：开"
+        } else {
+            "Mini HUD 鼠标穿透：关（可按住拖动）"
+        };
+        self.persist_mini_prefs(message);
+    }
+
+    fn toggle_mini_always_on_top(&mut self) {
+        self.prefs.mini_hud_always_on_top = !self.prefs.mini_hud_always_on_top;
+        self.apply_mini_hud_style();
+        let message = if self.prefs.mini_hud_always_on_top {
+            "Mini HUD 始终置顶：开"
+        } else {
+            "Mini HUD 始终置顶：关"
+        };
+        self.persist_mini_prefs(message);
+    }
+
+    fn toggle_mini_hide_fullscreen(&mut self) {
+        self.prefs.mini_hud_hide_fullscreen = !self.prefs.mini_hud_hide_fullscreen;
+        self.update_mini_hud();
+        let message = if self.prefs.mini_hud_hide_fullscreen {
+            "Mini HUD 全屏时隐藏：开"
+        } else {
+            "Mini HUD 全屏时隐藏：关"
+        };
+        self.persist_mini_prefs(message);
+    }
+
+    fn toggle_autostart(&mut self) {
+        if cfg!(debug_assertions) {
+            self.set_notice("Auto-start is only supported by the installed release build.", true);
+            return;
+        }
+        let enabled = crate::autostart::is_enabled();
+        if enabled {
+            let prompt = "Disable auto-start?\n\nThis removes the Windows Task Scheduler logon task \"CLT ORBITAL Companion\" for your account. The companion keeps running until you quit it.";
+            if !message_box(prompt, WINDOW_TITLE, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) {
+                return;
+            }
+            match crate::autostart::disable() {
+                Ok(message) => {
+                    self.set_notice("Auto-start disabled", false);
+                    self.balloon(&message, false);
+                }
+                Err(error) => {
+                    self.set_notice("Could not disable auto-start", true);
+                    self.balloon(&format!("Could not disable auto-start: {error}"), true);
+                }
+            }
+        } else {
+            let exe = match std::env::current_exe() {
+                Ok(exe) => exe,
+                Err(error) => {
+                    self.set_notice("Could not resolve the executable for auto-start", true);
+                    self.balloon(&format!("Could not resolve the executable for auto-start: {error}"), true);
+                    return;
+                }
+            };
+            let prompt = format!(
+                "Enable auto-start at Windows logon?\n\nThis creates a Task Scheduler task named \"CLT ORBITAL Companion\" for your Windows account. It starts:\n{}\n\nwith the highest available privileges, so the full companion can start at logon without a UAC prompt. You can turn it off from this tray menu at any time.",
+                exe.display()
+            );
+            if !message_box(&prompt, WINDOW_TITLE, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) {
+                return;
+            }
+            match crate::autostart::enable(&exe) {
+                Ok(message) => {
+                    self.set_notice("Auto-start enabled", false);
+                    self.balloon(&message, false);
+                }
+                Err(error) => {
+                    self.set_notice("Could not enable auto-start", true);
+                    self.balloon(&format!("Could not enable auto-start: {error}"), true);
+                }
+            }
+        }
+    }
+
+    fn open_releases_page(&self) {
+        if !shell_open(crate::update::RELEASES_URL, None, None, false) {
+            self.balloon("Could not open the releases page.", true);
+        }
     }
 
     fn stop_service(&mut self) -> bool {
@@ -858,6 +1111,12 @@ impl LauncherState {
         if !self.panel.0.is_null() && !self.buttons.console.0.is_null() {
             unsafe {
                 let _ = EnableWindow(self.buttons.console, alive);
+                if !self.buttons.actions.0.is_null() {
+                    let _ = EnableWindow(self.buttons.actions, alive);
+                }
+                if !self.buttons.mini_hud.0.is_null() {
+                    let _ = EnableWindow(self.buttons.mini_hud, true);
+                }
             }
         }
     }
@@ -931,7 +1190,33 @@ impl LauncherState {
             152.0,
             38.0,
         )?;
-        self.buttons = CenterButtons { console };
+        let actions = create_center_button(
+            self.instance,
+            panel,
+            self.scale,
+            BTN_OPEN_ACTIONS,
+            "动作中心",
+            376.0,
+            444.0,
+            152.0,
+            38.0,
+        )?;
+        let mini_hud = create_center_button(
+            self.instance,
+            panel,
+            self.scale,
+            BTN_MINI_HUD,
+            "迷你 HUD",
+            540.0,
+            444.0,
+            152.0,
+            38.0,
+        )?;
+        self.buttons = CenterButtons {
+            console,
+            actions,
+            mini_hud,
+        };
         Ok(())
     }
 
@@ -971,6 +1256,13 @@ impl LauncherState {
         let url = format!("http://127.0.0.1:{}/", self.ai_port);
         if !shell_open(&url, None, None, false) {
             self.balloon("Could not open the default browser.", true);
+        }
+    }
+
+    fn open_actions(&self) {
+        let url = format!("http://127.0.0.1:{}/#actions", self.ai_port);
+        if !shell_open(&url, None, None, false) {
+            self.balloon("Could not open the default browser for the Actions Center.", true);
         }
     }
 
@@ -1046,6 +1338,11 @@ impl LauncherState {
     fn quit(&mut self) {
         self.quitting = true;
         self.remove_icon();
+        if !self.mini_hud.0.is_null() {
+            unsafe {
+                let _ = ShowWindow(self.mini_hud, SW_HIDE);
+            }
+        }
         if let Some(service) = &self.service {
             service.cancel();
         }
@@ -1072,8 +1369,10 @@ impl LauncherState {
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         }
         let center_label = wide("Open Companion Center");
+        let actions_label = wide("Open Actions Center");
         unsafe {
             let _ = AppendMenuW(menu, MF_STRING, MENU_OPEN_CENTER as usize, PCWSTR(center_label.as_ptr()));
+            let _ = AppendMenuW(menu, MF_STRING, MENU_OPEN_ACTIONS as usize, PCWSTR(actions_label.as_ptr()));
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         }
         for (id, label, enabled) in [
@@ -1085,6 +1384,62 @@ impl LauncherState {
             let flags = if enabled { MF_STRING } else { MF_STRING | MF_GRAYED };
             unsafe {
                 let _ = AppendMenuW(menu, flags, id as usize, PCWSTR(label.as_ptr()));
+            }
+        }
+        unsafe {
+            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+        }
+        let mini_items = [
+            (
+                MENU_MINI_HUD_TOGGLE,
+                if self.prefs.mini_hud {
+                    "Mini HUD: Hide".to_owned()
+                } else {
+                    "Mini HUD: Show".to_owned()
+                },
+            ),
+            (
+                MENU_MINI_HUD_CLICK,
+                format!(
+                    "Mini HUD click-through: {}",
+                    if self.prefs.mini_hud_click_through { "ON" } else { "OFF" }
+                ),
+            ),
+            (
+                MENU_MINI_HUD_TOPMOST,
+                format!(
+                    "Mini HUD always on top: {}",
+                    if self.prefs.mini_hud_always_on_top { "ON" } else { "OFF" }
+                ),
+            ),
+            (
+                MENU_MINI_HUD_FULLSCREEN,
+                format!(
+                    "Mini HUD hide on fullscreen: {}",
+                    if self.prefs.mini_hud_hide_fullscreen { "ON" } else { "OFF" }
+                ),
+            ),
+        ];
+        for (id, label) in mini_items {
+            let label = wide(&label);
+            unsafe {
+                let _ = AppendMenuW(menu, MF_STRING, id as usize, PCWSTR(label.as_ptr()));
+            }
+        }
+        let automation_items = [
+            (
+                MENU_AUTOSTART,
+                format!(
+                    "Auto-start at logon: {}",
+                    if crate::autostart::is_enabled() { "ON" } else { "OFF" }
+                ),
+            ),
+            (MENU_OPEN_RELEASES, "Open Releases Page".to_owned()),
+        ];
+        for (id, label) in automation_items {
+            let label = wide(&label);
+            unsafe {
+                let _ = AppendMenuW(menu, MF_STRING, id as usize, PCWSTR(label.as_ptr()));
             }
         }
         unsafe {
@@ -1123,9 +1478,16 @@ impl LauncherState {
             let _ = PostMessageW(Some(self.window), WM_NULL, WPARAM(0), LPARAM(0));
             match selected {
                 MENU_OPEN_CENTER => self.show_center(),
+                MENU_OPEN_ACTIONS => self.open_actions(),
                 MENU_OPEN_CONSOLE => self.open_console(),
                 MENU_COPY_TOKEN => self.copy_token(),
                 MENU_OPEN_LOGS => self.open_logs(),
+                MENU_MINI_HUD_TOGGLE => self.toggle_mini_hud(),
+                MENU_MINI_HUD_CLICK => self.toggle_mini_click_through(),
+                MENU_MINI_HUD_TOPMOST => self.toggle_mini_always_on_top(),
+                MENU_MINI_HUD_FULLSCREEN => self.toggle_mini_hide_fullscreen(),
+                MENU_AUTOSTART => self.toggle_autostart(),
+                MENU_OPEN_RELEASES => self.open_releases_page(),
                 MENU_RESTART => self.restart(),
                 MENU_QUIT => self.quit(),
                 _ => {}
@@ -1137,6 +1499,10 @@ impl LauncherState {
 impl Drop for LauncherState {
     fn drop(&mut self) {
         unsafe {
+            if !self.mini_hud.0.is_null() {
+                let _ = DestroyWindow(self.mini_hud);
+                self.mini_hud = HWND::default();
+            }
             if !self.panel.0.is_null() {
                 let _ = DestroyWindow(self.panel);
                 self.panel = HWND::default();
@@ -1161,6 +1527,14 @@ extern "system" fn tray_window_proc(window: HWND, message: u32, wparam: WPARAM, 
                 if let Some(state) = state_from_window(window) {
                     if !state.menu_open {
                         state.update_status();
+                    }
+                }
+                LRESULT(0)
+            }
+            WM_TIMER if wparam.0 == MINI_TIMER_ID => {
+                if let Some(state) = state_from_window(window) {
+                    if !state.menu_open {
+                        state.update_mini_hud();
                     }
                 }
                 LRESULT(0)
@@ -1359,6 +1733,224 @@ fn build_center_window(instance: HINSTANCE, icon_large: HICON, icon_small: HICON
         );
     }
     Ok(window)
+}
+
+fn build_mini_window(instance: HINSTANCE, scale: f32, prefs: &UiPrefs) -> Result<HWND> {
+    let class_name = wide(MINI_WINDOW_CLASS);
+    let title = wide("CLT // ORBITAL — Mini HUD");
+    let cursor = unsafe { LoadCursorW(None, IDC_ARROW) }.context("LoadCursorW failed")?;
+    let class = WNDCLASSEXW {
+        cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
+        style: windows::Win32::UI::WindowsAndMessaging::WNDCLASS_STYLES(0),
+        lpfnWndProc: Some(mini_window_proc),
+        hInstance: instance,
+        hCursor: cursor,
+        hbrBackground: HBRUSH(unsafe { GetStockObject(NULL_BRUSH) }.0),
+        lpszClassName: PCWSTR(class_name.as_ptr()),
+        ..Default::default()
+    };
+    unsafe {
+        let atom = RegisterClassExW(&class);
+        if atom == 0 {
+            let error = GetLastError();
+            if error.0 != 1410 {
+                bail!("RegisterClassExW failed for the Mini HUD with error {}", error.0);
+            }
+        }
+    }
+    let width = scale_px(MINI_CLIENT_WIDTH as f32, scale);
+    let height = scale_px(MINI_CLIENT_HEIGHT as f32, scale);
+    let mut work = RECT::default();
+    unsafe {
+        let _ = SystemParametersInfoW(
+            SPI_GETWORKAREA,
+            0,
+            Some(&mut work as *mut RECT as *mut core::ffi::c_void),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        );
+    }
+    if work.right <= work.left || work.bottom <= work.top {
+        let screen_width = unsafe { GetSystemMetrics(SM_CXSCREEN) };
+        let screen_height = unsafe { GetSystemMetrics(SM_CYSCREEN) };
+        work = RECT {
+            left: 0,
+            top: 0,
+            right: screen_width,
+            bottom: screen_height,
+        };
+    }
+    let min_x = work.left + 4;
+    let min_y = work.top + 4;
+    let max_x = (work.right - width - 4).max(min_x);
+    let max_y = (work.bottom - height - 4).max(min_y);
+    let default_x = (work.right - width - 18).max(min_x);
+    let default_y = (work.top + 18).max(min_y);
+    let x = prefs.mini_hud_x.unwrap_or(default_x).clamp(min_x, max_x);
+    let y = prefs.mini_hud_y.unwrap_or(default_y).clamp(min_y, max_y);
+    let mut ex = WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0;
+    if prefs.mini_hud_click_through {
+        ex |= WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0;
+    }
+    if prefs.mini_hud_always_on_top {
+        ex |= WS_EX_TOPMOST.0;
+    }
+    let window = unsafe {
+        CreateWindowExW(
+            WINDOW_EX_STYLE(ex),
+            PCWSTR(class_name.as_ptr()),
+            PCWSTR(title.as_ptr()),
+            WS_POPUP,
+            x,
+            y,
+            width,
+            height,
+            None,
+            None,
+            Some(instance),
+            None,
+        )
+    }
+    .context("CreateWindowExW for the Mini HUD failed")?;
+    Ok(window)
+}
+
+extern "system" fn mini_window_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    unsafe {
+        match message {
+            WM_ERASEBKGND => LRESULT(1),
+            WM_PAINT => {
+                if let Some(state) = state_from_window(window) {
+                    paint_mini_hud(state, window);
+                    LRESULT(0)
+                } else {
+                    DefWindowProcW(window, message, wparam, lparam)
+                }
+            }
+            WM_NCHITTEST => LRESULT(2), // HTCAPTION: drag when click-through is off
+            WM_EXITSIZEMOVE => {
+                if let Some(state) = state_from_window(window) {
+                    let mut rect = RECT::default();
+                    if GetWindowRect(window, &mut rect).is_ok() {
+                        state.prefs.mini_hud_x = Some(rect.left);
+                        state.prefs.mini_hud_y = Some(rect.top);
+                        if let Err(error) = ui_prefs::save(&state.prefs_path, &state.prefs) {
+                            tracing::warn!(%error, "could not persist Mini HUD position");
+                        }
+                    }
+                }
+                LRESULT(0)
+            }
+            _ => DefWindowProcW(window, message, wparam, lparam),
+        }
+    }
+}
+
+fn mini_rate(bytes_per_second: f64) -> String {
+    if !bytes_per_second.is_finite() || bytes_per_second < 0.0 {
+        return "--".to_owned();
+    }
+    if bytes_per_second >= 1_000_000.0 {
+        format!("{:.1}M/s", bytes_per_second / 1_000_000.0)
+    } else if bytes_per_second >= 1_000.0 {
+        format!("{:.0}K/s", bytes_per_second / 1_000.0)
+    } else {
+        format!("{bytes_per_second:.0}B/s")
+    }
+}
+
+fn paint_mini_hud(state: &LauncherState, window: HWND) {
+    unsafe {
+        let mut paint = PAINTSTRUCT::default();
+        let hdc = BeginPaint(window, &mut paint);
+        let canvas = Canvas {
+            hdc,
+            scale: state.scale,
+        };
+        let alive = state.service_alive();
+        let snapshot = if alive {
+            state.service.as_ref().and_then(ServiceHandle::snapshot)
+        } else {
+            None
+        };
+        let data = snapshot
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .map(|value| value.get("data").cloned().unwrap_or(value));
+        let metric = |key: &str| -> Option<f64> {
+            data.as_ref()
+                .and_then(|value| value.get("metrics"))
+                .and_then(|metrics| metrics.get(key))
+                .and_then(|value| value.as_f64())
+                .filter(|value| value.is_finite())
+        };
+        let cpu = metric("cpuLoad")
+            .map(|value| format!("{value:.0}%"))
+            .unwrap_or_else(|| "--".to_owned());
+        let memory = metric("memUsedPct")
+            .map(|value| format!("{value:.0}%"))
+            .unwrap_or_else(|| "--".to_owned());
+        let gpu = metric("gpuLoad")
+            .map(|value| format!("{value:.0}%"))
+            .unwrap_or_else(|| "--".to_owned());
+        let network = metric("netDownBps").map(mini_rate).unwrap_or_else(|| "--".to_owned());
+        let status = if alive && data.is_some() {
+            "LIVE"
+        } else if alive {
+            "WAIT"
+        } else {
+            "OFFLINE"
+        };
+        let clock = chrono::Local::now().format("%H:%M:%S").to_string();
+        let width = MINI_CLIENT_WIDTH as f32;
+        let height = MINI_CLIENT_HEIGHT as f32;
+        canvas.fill(0.0, 0.0, width, height, C_BG);
+        canvas.fill(0.0, 0.0, width, 2.0, C_CYAN);
+        canvas.frame(0.0, 0.0, width, height, C_BORDER_HI);
+        canvas.text(
+            12.0,
+            6.0,
+            220.0,
+            18.0,
+            "CLT // ORBITAL · MINI HUD",
+            state.fonts.mono_bold,
+            C_CYAN,
+            TEXT_LEFT,
+        );
+        canvas.text(
+            232.0,
+            6.0,
+            136.0,
+            18.0,
+            &format!("{status} · {clock}"),
+            state.fonts.small,
+            if alive { C_OK } else { C_WARN },
+            TEXT_RIGHT,
+        );
+        canvas.fill(12.0, 26.0, 356.0, 1.0, C_BORDER);
+        let columns = [
+            ("CPU", cpu.as_str(), C_INK),
+            ("MEM", memory.as_str(), C_INK),
+            ("GPU", gpu.as_str(), C_INK),
+            ("NET ↓", network.as_str(), C_CYAN),
+        ];
+        for (index, (label, value, color)) in columns.iter().enumerate() {
+            let x = 14.0 + index as f32 * 90.0;
+            canvas.text(x, 29.0, 84.0, 15.0, label, state.fonts.small, C_DIM, TEXT_LEFT);
+            canvas.text(x, 42.0, 84.0, 26.0, value, state.fonts.heading, *color, TEXT_LEFT);
+        }
+        canvas.fill(12.0, 72.0, 356.0, 1.0, C_BORDER);
+        canvas.text(
+            12.0,
+            74.0,
+            250.0,
+            16.0,
+            "LOCAL TELEMETRY · 托盘可调整显示",
+            state.fonts.small,
+            C_DIM,
+            TEXT_LEFT,
+        );
+        canvas.text(262.0, 74.0, 106.0, 16.0, "LOCAL ONLY", state.fonts.mono_bold, C_DIM, TEXT_RIGHT);
+        let _ = EndPaint(window, &paint);
+    }
 }
 
 fn paint_center(state: &LauncherState, window: HWND) {
@@ -1632,6 +2224,8 @@ extern "system" fn center_window_proc(window: HWND, message: u32, wparam: WPARAM
                     if let Some(state) = state_from_window(window) {
                         match id {
                             BTN_OPEN_CONSOLE => state.open_console(),
+                            BTN_OPEN_ACTIONS => state.open_actions(),
+                            BTN_MINI_HUD => state.toggle_mini_hud(),
                             BTN_COPY_TOKEN => state.copy_token(),
                             BTN_OPEN_LOGS => state.open_logs(),
                             BTN_RESTART => state.restart(),
@@ -1810,8 +2404,10 @@ pub fn run_tray(base_cli: Cli) -> Result<()> {
         }
         return Err(error);
     }
+    state.initialize_mini_hud();
     unsafe {
         SetTimer(Some(window), TIMER_ID, 2000, None);
+        SetTimer(Some(window), MINI_TIMER_ID, 1000, None);
     }
     state.update_status();
     // A freshly launched companion opens its control center so the user can see

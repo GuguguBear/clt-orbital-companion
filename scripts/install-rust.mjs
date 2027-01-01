@@ -14,7 +14,7 @@
  * project-root.txt hint is written next to it so the app can find ai/admin.html.
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,9 +29,41 @@ if (!existsSync(source)) {
 const localAppData = process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local');
 const directory = join(localAppData, 'CLT-ORBITAL', 'bin');
 const destination = join(directory, 'clt-backend.exe');
+const appDirectory = join(localAppData, 'CLT-ORBITAL');
+const uninstallDestination = join(appDirectory, 'uninstall.ps1');
+let replacedRunningCopy = false;
 try {
   mkdirSync(directory, { recursive: true });
-  copyFileSync(source, destination);
+  try {
+    copyFileSync(source, destination);
+  } catch (error) {
+    if (process.platform !== 'win32' || !existsSync(destination)) throw error;
+    // Windows permits renaming a running executable even though it cannot be
+    // overwritten. Keep the old process alive, install the new version at the
+    // stable path, and let the user quit/restart when convenient.
+    const stamp = new Date().toISOString().replace(/[-:.TZ]/g, '');
+    const backup = join(directory, `clt-backend.old-${stamp}.exe`);
+    renameSync(destination, backup);
+    try {
+      copyFileSync(source, destination);
+    } catch (copyError) {
+      try { renameSync(backup, destination); } catch { /* report the original error */ }
+      throw copyError;
+    }
+    replacedRunningCopy = true;
+    console.warn(`[rust-install] The previous executable was still running. The new version is installed at ${destination}.`);
+    console.warn(`[rust-install] Quit the old CLT Companion tray, then start the shortcut again to use the new version. Old file: ${backup}`);
+  }
+  copyFileSync(resolve(root, 'scripts/uninstall-rust.ps1'), uninstallDestination);
+  // Best-effort cleanup of earlier side-by-side copies. A still-running old
+  // process keeps its own renamed file locked; that is harmless and it will
+  // be removed by a later install.
+  for (const name of readdirSync(directory)) {
+    if (!/^clt-backend\.old-.*\.exe$/i.test(name)) continue;
+    try {
+      unlinkSync(join(directory, name));
+    } catch { /* still running or locked */ }
+  }
 } catch (error) {
   console.error(`[rust-install] Could not install the native backend at ${destination}: ${error.message}`);
   console.error('[rust-install] If an installed companion is running, quit it from its tray menu first.');
@@ -63,36 +95,35 @@ if (version.status === 0 && reported) console.log(`[rust-install] executable rep
 else console.error(`[rust-install] Warning: could not read the installed executable version (${version.error?.message ?? `exit ${version.status}`}).`);
 
 if (process.platform === 'win32' && process.env.CLT_SKIP_SHORTCUT !== '1') {
-  const script = [
-    "$ErrorActionPreference = 'Stop'",
-    'if ($env:CLT_SHORTCUT_DIR) { $desktop = $env:CLT_SHORTCUT_DIR } else { $desktop = [Environment]::GetFolderPath(\'Desktop\') }',
-    'if (-not $desktop) { throw \'Desktop folder is unavailable\' }',
-    'New-Item -ItemType Directory -Force -Path $desktop | Out-Null',
-    "$path = Join-Path $desktop 'CLT ORBITAL.lnk'",
-    '$shell = New-Object -ComObject WScript.Shell',
-    '$shortcut = $shell.CreateShortcut($path)',
-    '$shortcut.TargetPath = $env:CLT_SHORTCUT_TARGET',
-    '$shortcut.WorkingDirectory = $env:CLT_SHORTCUT_WORKDIR',
-    '$shortcut.IconLocation = $env:CLT_SHORTCUT_TARGET + \',0\'',
-    "$shortcut.Description = 'CLT // ORBITAL Companion'",
-    '$shortcut.Save()',
-    'Write-Output $path',
-  ].join('\n');
-  const shortcut = spawnSync(
-    'powershell.exe',
-    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
-    {
-      encoding: 'utf8',
-      env: {
-        ...process.env,
-        CLT_SHORTCUT_TARGET: destination,
-        CLT_SHORTCUT_WORKDIR: root,
-      },
-    },
-  );
-  const shortcutPath = String(shortcut.stdout ?? '').trim().split(/\r?\n/).pop();
-  if (shortcut.status === 0) console.log(`[rust-install] desktop shortcut: ${shortcutPath || 'CLT ORBITAL.lnk'}`);
-  else console.error(`[rust-install] Warning: could not create the desktop shortcut: ${String(shortcut.stderr ?? '').trim() || `exit ${shortcut.status}`}`);
+  const shortcutArgs = [
+    '-NoProfile',
+    '-NonInteractive',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    resolve(root, 'scripts/create-shortcuts.ps1'),
+    '-Target',
+    destination,
+    '-WorkingDirectory',
+    root,
+    '-UninstallScript',
+    uninstallDestination,
+  ];
+  if (process.env.CLT_SHORTCUT_DIR) shortcutArgs.push('-DesktopDirectory', process.env.CLT_SHORTCUT_DIR);
+  if (process.env.CLT_START_MENU_DIR) shortcutArgs.push('-StartMenuDirectory', process.env.CLT_START_MENU_DIR);
+  const shortcut = spawnSync('powershell.exe', shortcutArgs, { encoding: 'utf8' });
+  if (shortcut.status === 0) {
+    const paths = String(shortcut.stdout ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    for (const path of paths) console.log(`[rust-install] shortcut: ${path}`);
+    if (paths.length === 0) console.log('[rust-install] shortcuts created: CLT ORBITAL (desktop + Start Menu) and Uninstall CLT ORBITAL');
+  } else {
+    console.error(`[rust-install] Warning: could not create all shortcuts: ${String(shortcut.stderr ?? '').trim() || `exit ${shortcut.status}`}`);
+  }
 }
 console.log('[rust-install] Launch CLT // ORBITAL by double-clicking the installed clt-backend.exe or the CLT ORBITAL desktop shortcut; no cmd/VBS wrapper is needed.');
 console.log('[rust-install] The 03 cmd/VBS launchers remain available for compatibility.');
+console.log('[rust-install] Start Menu now lists CLT ORBITAL and Uninstall CLT ORBITAL. User settings and audit logs stay under %APPDATA%\\CLT-ORBITAL.');
+console.log('[rust-install] Optional auto-start at logon can be enabled or disabled from the companion tray menu.');
+if (replacedRunningCopy) {
+  console.log('[rust-install] Restart the companion from the CLT ORBITAL shortcut to load the newly installed version.');
+}

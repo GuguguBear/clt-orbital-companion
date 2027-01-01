@@ -54,6 +54,11 @@ pub struct Cli {
     #[arg(long)]
     pub once: bool,
 
+    /// Check the GitHub Releases API for a newer version and exit (explicit
+    /// network request; never runs during normal startup).
+    #[arg(long)]
+    pub check_update: bool,
+
     #[arg(long)]
     pub verbose: bool,
 
@@ -68,6 +73,15 @@ pub struct Cli {
     /// Let a token-holding client terminate validated, non-protected processes.
     #[arg(long)]
     pub allow_process_control: bool,
+
+    /// Enable the allowlisted native desktop actions and automation rules
+    /// (full-feature tray mode enables this automatically).
+    #[arg(long)]
+    pub allow_actions: bool,
+
+    /// Optional actions.json path (defaults to %APPDATA%\CLT-ORBITAL\actions.json).
+    #[arg(long, env = "CLT_ACTIONS_CONFIG")]
+    pub actions_config: Option<PathBuf>,
 
     #[arg(long, env = "CLT_NET_PROBE_HOST", default_value = "223.5.5.5")]
     pub probe_host: String,
@@ -159,6 +173,8 @@ impl Cli {
                 || self.local_events
                 || self.local_events_test
                 || self.allow_process_control
+                || self.allow_actions
+                || self.check_update
                 || self.parent_pid.is_some()
             {
                 return Err("--tray is a standalone launcher and cannot be combined with service options or a token".to_owned());

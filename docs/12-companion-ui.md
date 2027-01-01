@@ -1,10 +1,22 @@
-# 12 · 原生伴侣界面：独立 GUI 入口、单进程 Companion Center 与品牌图标（v2.6.0）
+# 12 · 原生伴侣界面：独立 GUI 入口、单进程 Companion Center、品牌图标与桌面扩展（v3.0.0）
 
-版本：**v2.6.0**（版本唯一来源：[package.json](../package.json)）<br>
+版本：**v3.0.0**（版本唯一来源：[package.json](../package.json)）<br>
 适用平台：Windows 10/11 x64<br>
-关联文档：[Rust 后台说明](../rust/README.md) · [迁移与验收](09-rust-backend-migration.md) · [验证报告](07-verification.md) · [AI Bridge](08-ai-bridge.md)
+关联文档：[Rust 后台说明](../rust/README.md) · [迁移与验收](09-rust-backend-migration.md) · [验证报告](07-verification.md) · [AI Bridge](08-ai-bridge.md) · [原生动作与自动化](13-native-actions.md) · [迷你 HUD 与桌面应用化](14-native-hud-and-desktop.md)
+
+> **v3.0.0 更新：** Companion Center 在原有五个操作之外增加 **“动作中心”**（打开 AI 控制台的 `#actions` 原生动作/自动化/审计面板）与 **“迷你 HUD”**（切换同进程的原生 380×92 遥测悬浮窗），共 **7 个按钮**。托盘菜单新增 `Open Actions Center`、Mini HUD 显示/穿透/置顶/全屏隐藏、`Auto-start at logon`（计划任务，默认关闭）与 `Open Releases Page`。动作必须经过原生 Windows 确认框（默认“否”）；AI 与语音的严格本地命令在模型调用前由 Rust 动作路由拦截，模型本身没有执行权限。动作/规则/审计见 [13](13-native-actions.md)，Mini HUD、安装/卸载、自启动与版本检查见 [14](14-native-hud-and-desktop.md)。
 
 ## 1. 这一版解决了什么
+
+### v3.0.0：动作中心与 Mini HUD
+
+1. **七个操作按钮**：打开 AI 控制台、复制共享令牌、打开日志、重启服务、退出伴侣、**动作中心**、**迷你 HUD**。服务停止时“打开 AI 控制台”和“动作中心”禁用；关闭窗口仍只隐藏。
+2. **动作中心**：点击后打开 `http://127.0.0.1:<aiPort>/#actions`，在 AI 控制台内提供音量/静音/媒体键/电源计划/Windows 设置页/网址/锁定、白名单应用与脚本按钮、规则状态、最近审计、配置路径与命令示例。每次执行先弹原生确认框；`DRY RUN` 模式只在测试/演示时由 `--dry-run-controls` 开启。
+3. **原生 Mini HUD**：可选的同进程 `CltMiniHud` 窗口，380×92 px@100% DPI，显示 CPU/MEM/GPU/下行网速；默认置顶+鼠标穿透，关闭穿透后可拖动，前台窗口覆盖所在显示器时自动隐藏。偏好文件 `ui.json`；Companion Center 按钮或托盘菜单切换。详见 [14](14-native-hud-and-desktop.md)。
+4. **托盘菜单扩展**：`Open Actions Center`、Mini HUD 四项开关/显示项、`Auto-start at logon`、`Open Releases Page`；保留原有托盘操作。
+5. **AI/语音动作入口**：动作中心按钮、`/api/actions/run` 和 `/api/chat` 严格本地命令共享同一 `ActionEngine` 与原生确认/审计；模型厂商不获得系统动作工具。详见 [13](13-native-actions.md)。
+
+### v2.6.0：独立 GUI 入口
 
 v2.5.0 已经把托盘宿主、Companion Center 和本地服务做成**一个进程、一枚托盘图标**，但正式入口仍是 `03-启动完整功能伴侣.cmd` / VBS。用户需要先找脚本、再点脚本才能启动一个桌面应用，这不像独立 EXE 的体验。
 
@@ -119,7 +131,7 @@ v2.6.0 把正式入口改成**直接双击独立的 `clt-backend.exe`**：
 - 服务启动由 [`service.rs`](../rust/clt-backend/src/service.rs) 的 `ServiceHandle` 管理：它创建专用线程和 Tokio runtime，等待本地端口就绪后返回；`--tray` 不再调用 `Command::new` 启动子进程。
 - 服务线程与 UI 线程通过 `std::process::id()` 报告同一个进程身份；默认 Rust 伴侣只注册一枚托盘图标，语音热键窗口与 HUD AI 入口仍然存在。
 - **重启服务**：取消旧服务的 `CancellationToken`，关闭 Companion WebSocket（在线客户端收到 `1001 companion restarting` 关闭帧）、AI Bridge（含语音线程）以及遥测/Toast/事件日志线程；等待旧线程退出后，在同一进程/同一 PID 内以相同参数启动新服务并重新绑定端口。不依赖 `--parent-pid` 看门狗。
-- **失败与恢复**：如果新服务因端口被占用等原因无法就绪，`ServiceHandle::start` 返回错误，Companion Center 切到 `OFFLINE`、禁用“打开 AI 控制台”并在底栏提示“重启失败，请打开日志查看详情”。冲突解除后再次点击“重启服务”即可恢复，进程无需退出。
+- **失败与恢复**：如果新服务因端口被占用等原因无法就绪，`ServiceHandle::start` 返回错误，Companion Center 切到 `OFFLINE`、禁用“打开 AI 控制台”与“动作中心”，并在底栏提示“重启失败，请打开日志查看详情”。冲突解除后再次点击“重启服务”即可恢复，进程无需退出。
 - **关闭窗口**只在 `WM_CLOSE` 中隐藏 Companion Center，主进程、托盘图标和服务继续运行。**退出伴侣**取消服务并结束这个唯一的进程；端口随之释放。
 - **日志**：宿主在每次启动时轮转 `companion.log` 与 `companion.err.log`（每流保留最近 5 份）；同一次运行内的“重启服务”追加到当前日志。服务的 tracing 日志直接写入 `companion.log`，panic 诊断由 panic hook 写入 `companion.err.log`。
 
@@ -143,13 +155,13 @@ AI 语音（`--assistant`）没有第二枚托盘图标。按 `Ctrl+Alt+Space` �
 | 区域 | 内容 |
 |---|---|
 | 标题栏 | `CLT // ORBITAL — 本地伴侣控制中心`，品牌图标，最小化/关闭；固定尺寸、不可从边缘拉伸 |
-| 品牌头 | 64 px 图标、产品名、`本地伴侣 · 控制中心 // LOCAL COMPANION`、版本号（v2.6.0）、`LOCAL ONLY` 徽标 |
+| 品牌头 | 64 px 图标、产品名、`本地伴侣 · 控制中心 // LOCAL COMPANION`、版本号（v3.0.0）、`LOCAL ONLY` 徽标 |
 | SERVICE LINK 卡 | 后台服务运行状态与 PID（标注“同进程”）；本地监听地址；共享令牌掩码；权限边界；在线/离线状态灯 |
 | 单进程说明 | “为什么只看到一个进程？”：说明宿主/控制中心/服务线程在同一进程；关闭窗口不退出，如何真正退出 |
-| 操作按钮 | 打开 AI 控制台、复制共享令牌、打开日志、重启服务、退出伴侣 |
+| 操作按钮 | 打开 AI 控制台、复制共享令牌、打开日志、重启服务、退出伴侣、**动作中心**、**迷你 HUD**（第二行四个按钮） |
 | 底栏 | 默认提示或最近操作结果（如“共享令牌已复制到剪贴板”“本地服务已重启”“重启失败，请打开日志查看详情”）；`LOCALHOST ONLY` |
 
-| 单进程服务运行中（v2.6.0） | 服务启动失败/已停止（v2.6.0） |
+| 单进程服务运行中（v3.0.0，7 按钮） | 服务启动失败/已停止（v3.0.0） |
 |---|---|
 | ![Companion Center 运行中](screenshots/companion-center.png) | ![Companion Center 离线](screenshots/companion-center-offline.png) |
 
@@ -158,23 +170,33 @@ AI 语音（`--assistant`）没有第二枚托盘图标。按 `Ctrl+Alt+Space` �
 | 按钮 | 行为 | 安全/隐私说明 |
 |---|---|---|
 | 打开 AI 控制台 | 用默认浏览器打开 `http://127.0.0.1:<aiPort>/` | 服务停止时按钮禁用；仅本机回环地址 |
+| 动作中心 | 用默认浏览器打开 `http://127.0.0.1:<aiPort>/#actions`，显示 AI 控制台内的动作/规则/审计面板 | 服务停止时按钮禁用；沿用回环 + Origin + token；每次交互动作仍需原生确认（默认“否”） |
+| 迷你 HUD | 切换 `CltMiniHud` 原生遥测悬浮窗的显示/隐藏 | 始终可用；只显示本地 CPU/MEM/GPU/下行网速摘要；偏好写入 `ui.json`，不显示 token、窗口标题或通知正文 |
 | 复制共享令牌 | 把 `.clt-process-token` 的当前值复制到系统剪贴板 | 只在用户显式点击时执行；不显示明文、不写日志；底栏提示结果 |
 | 打开日志 | 打开 `%LOCALAPPDATA%\CLT-ORBITAL\logs\` | 日志不含 token；可能含进程名、错误和 AI 端点，分享前请检查 |
 | 重启服务 | 取消并回收旧的服务线程/运行时，然后在**同一进程**内以相同参数重新启动 | PID 不变；在线的 HUD WebSocket 会收到关闭帧；旧服务正在处理的任务会被中断 |
 | 退出伴侣 | 移除唯一托盘图标、隐藏窗口、取消服务、退出消息循环 | 结束唯一的 `clt-backend.exe` 并释放 17890/17891（或自定义端口）；与“关闭窗口”不同 |
 
-服务状态每 2 秒更新一次。若服务意外退出或重启失败，卡片切到 `OFFLINE`、状态文字变为提示、AI 控制台按钮禁用；若存在托盘图标则发出托盘通知。点击“重启服务”即可重新创建服务线程并恢复。
+服务状态每 2 秒更新一次。若服务意外退出或重启失败，卡片切到 `OFFLINE`、状态文字变为提示、“打开 AI 控制台”与“动作中心”按钮禁用；若存在托盘图标则发出托盘通知。点击“重启服务”即可重新创建服务线程并恢复。
 
 ## 6. 托盘菜单与视觉
 
-默认 Rust 伴侣只注册**一枚**托盘图标，保留原有五个英文菜单项并新增第一项：
+默认 Rust 伴侣只注册**一枚**托盘图标。v3.0.0 的完整菜单按顺序为：
 
-1. `Open Companion Center`
-2. `Open AI Console`（服务停止时灰显）
-3. `Copy Shared Token`
-4. `Open Logs Folder`
-5. `Restart Companion`
-6. `Quit CLT Companion`
+1. 状态（Running/Stopped）
+2. `Open Companion Center`
+3. `Open Actions Center`
+4. `Open AI Console`（服务停止时灰显）
+5. `Copy Shared Token`
+6. `Open Logs Folder`
+7. `Mini HUD: Show/Hide`
+8. `Mini HUD click-through: ON/OFF`
+9. `Mini HUD always on top: ON/OFF`
+10. `Mini HUD hide on fullscreen: ON/OFF`
+11. `Auto-start at logon: ON/OFF`
+12. `Open Releases Page`
+13. `Restart Companion`
+14. `Quit CLT Companion`
 
 左键单击/双击托盘图标打开 Companion Center；右键打开上面的菜单。旧版本中双击直接打开 AI 控制台的行为，现在改为先进入控制中心，再由主按钮或旧菜单项打开 AI 控制台。
 
@@ -186,13 +208,13 @@ AI 语音的独立托盘图标与 `Talk to AI (Ctrl+Alt+Space)` / `Quit CLT assi
 
 ## 7. 权限、限制与已知边界
 
-- **UAC 仍然存在**：完整模式仍要读取 CPU 温度、事件日志、媒体键和进程结束能力，所以双击 exe/快捷方式/`03` 的 `--tray` 入口仍请求管理员权限。托盘化、品牌图标、原生窗口、单进程与 GUI 子系统都不降低权限，也不会自动开机启动；首次 UAC 后，同进程内的服务重启不再重新请求管理员权限。
+- **UAC 仍然存在**：完整模式仍要读取 CPU 温度、事件日志、媒体键和进程结束能力，所以双击 exe/快捷方式/`03` 的 `--tray` 入口仍请求管理员权限。托盘化、品牌图标、原生窗口、单进程与 GUI 子系统都不降低权限；登录自启动默认关闭，只有用户在托盘菜单显式确认启用 `Auto-start at logon` 计划任务后才会注册。首次 UAC 后，同进程内的服务重启不再重新请求管理员权限。
 - **未签名**：本仓库的 release 构建没有 Authenticode 证书。Windows 可能显示“未知发布者”；若 SmartScreen 因下载来源/声誉弹出提示，本应用不会绕过它。请只从你信任的本地构建或本仓库的发布来源获取。
 - **安装位置与 Lower Integrity**：安装脚本把 release 复制到 `%LOCALAPPDATA%\CLT-ORBITAL\bin\`。如果直接运行带 Low Mandatory Level 标签的工作区产物，Windows 可能以 Low Integrity 运行它，`Shell_NotifyIcon` 会失败（错误 5）。GUI 验证在未标记的临时目录运行 Medium Integrity 副本，与安装版环境一致。
 - **项目根提示**：`project-root.txt` 或 `CLT_PROJECT_ROOT` 必须指向实际项目目录；项目移动后重新运行 `npm run rust:install`。提示文件只用于定位本地 `ai/` 资源与 token，不授予额外权限；不放心的用户可以直接设置 `CLT_PROJECT_ROOT` 启动。
-- **快捷方式**：仅在运行 `npm run rust:install` 的 Windows 用户桌面创建；如果 Desktop 目录不可用会警告但不影响 exe 安装。`CLT_SKIP_SHORTCUT=1` 可跳过创建。快捷方式本身不是管理员入口，双击后仍由 exe 请求 UAC。
+- **快捷方式**：运行 `npm run rust:install` 时为当前 Windows 用户创建桌面 `CLT ORBITAL.lnk`、开始菜单 `CLT ORBITAL.lnk` 与开始菜单 `Uninstall CLT ORBITAL.lnk`，并把卸载脚本复制到 `%LOCALAPPDATA%\CLT-ORBITAL\uninstall.ps1`。`CLT_SKIP_SHORTCUT=1` 可跳过创建；`CLT_SHORTCUT_DIR` / `CLT_START_MENU_DIR` 可覆盖目录。快捷方式本身不是管理员入口，双击后仍由 exe 请求 UAC；卸载脚本不会删除项目目录、WE 项目、`.clt-process-token` 或 `%APPDATA%` 用户配置（除非显式 `-Purge`）。
 - **单进程取舍**：服务与 UI 共用进程地址空间；`ServiceHandle::start` 的端口就绪等待和重启/停止的可取消设计用于保证常开场景；服务线程发生 panic 时 UI 仍可保持并显示 `OFFLINE`，但进程级崩溃会同时影响界面与采集。
-- **自绘文本与辅助功能**：五个操作按钮是标准 Win32 `BUTTON` 控件，可由鼠标或 Win32 自动化点击触发；获得焦点时按钮自身响应空格键。本窗口未实现对话框式的 Tab 遍历（消息循环未使用 `IsDialogMessage`）；品牌头、状态值和说明文字是 GDI 自绘，不会作为独立控件暴露给 UI Automation/屏幕阅读器。
+- **自绘文本与辅助功能**：七个操作按钮（v3.0.0）是标准 Win32 `BUTTON` 控件，可由鼠标或 Win32 自动化点击触发；获得焦点时按钮自身响应空格键。本窗口未实现对话框式的 Tab 遍历（消息循环未使用 `IsDialogMessage`）；品牌头、状态值和说明文字是 GDI 自绘，不会作为独立控件暴露给 UI Automation/屏幕阅读器。
 - **DPI**：进程声明 System DPI Awareness，窗口尺寸、字体和按钮按系统 DPI 缩放。本次实机验证在 100%（96 DPI，2560×1440）完成；更高 DPI 与多显示器混合缩放仍需在目标机人工确认。
 - **主题**：窗口固定使用 OXIDE 舰系深色配色，不跟随 HUD 当前主题/皮肤切换。
 - **AI 控制台仍是网页**：Companion Center 是状态与操作中心，不承载聊天/语音设置；完整聊天和语音配置继续在 `http://127.0.0.1:<aiPort>/` 的本地 AI 控制台完成。
@@ -211,6 +233,9 @@ AI 语音的独立托盘图标与 `Talk to AI (Ctrl+Alt+Space)` / `Quit CLT assi
 | `CLT_LAUNCHER_SKIP_ELEVATION` | debug：跳过 UAC 自提升 |
 | `CLT_LAUNCHER_TEST_SHOW_CENTER` | debug：启动时自动显示 Companion Center |
 | `CLT_COMPANION_VERBOSE=1` | 服务线程写 debug 级别 tracing 日志 |
+| `CLT_ACTIONS_CONFIG` / `--actions-config` | v3.0.0：`actions.json` 动作/规则配置路径（默认 `%APPDATA%\CLT-ORBITAL\actions.json`） |
+| `CLT_UI_CONFIG` | v3.0.0：Mini HUD/界面偏好路径（默认 `%LOCALAPPDATA%\CLT-ORBITAL\ui.json`） |
+| `CLT_SKIP_SHORTCUT=1` / `CLT_SHORTCUT_DIR` / `CLT_START_MENU_DIR` | 仅安装器：跳过或覆盖桌面/开始菜单快捷方式目录 |
 | `CLT_SKIP_SHORTCUT` | 仅安装器：`1` 跳过桌面快捷方式创建 |
 | `CLT_SHORTCUT_DIR` | 仅安装器：覆盖桌面目录（测试/无桌面环境） |
 
@@ -221,10 +246,10 @@ release 启动会自动显示 Companion Center；debug 构建只有在设置 `CL
 升级步骤：
 
 1. 先退出旧 `CLT Companion` 托盘（`Quit CLT Companion`），不要在旧进程仍在运行时重复启动；
-2. 运行 `npm run rust:build`（需要 Windows SDK `rc.exe`）与 `npm run rust:install`，确认输出 `clt-backend 2.6.0`、hint 与桌面快捷方式；
-3. 直接双击桌面 `CLT ORBITAL` 快捷方式或已安装 exe，允许 UAC，确认只出现一个 `clt-backend.exe`、一枚品牌托盘图标与显示 v2.6.0 的 Companion Center；
+2. 运行 `npm run rust:build`（需要 Windows SDK `rc.exe`）与 `npm run rust:install`，确认输出 `clt-backend 3.0.0`、hint、桌面/开始菜单快捷方式与卸载脚本；
+3. 直接双击桌面 `CLT ORBITAL` 快捷方式或已安装 exe，允许 UAC，确认只出现一个 `clt-backend.exe`、一枚品牌托盘图标与显示 v3.0.0、7 个按钮的 Companion Center；
 4. 在 Wallpaper Engine 中重新打开/应用项目并不需要重做 `project.json`（本版不改 WE 属性），但要同步构建后的 `wallpaper/` 静态资源以保持版本一致。
 
-验证记录：Rust 单元测试 **139 通过 / 15 ignored**（新增无参数/CLI 分流 3 项与项目根 hint 校验 1 项；v2.5.0 的 135 项与 v2.4.0 的 GDI/ICO 守卫保留），集成 `companion_wire` 1 项、`native_runtime` 3 项通过；Node 单元 96/96、AI 37/37、主 E2E 21/21、AI E2E 2/2；最终 `npm run verify` 的完整日志、安装版大小、PE 属性与本机 WE 同步结果见 [07](07-verification.md) 的 v2.6.0 小节。
+验证记录（v3.0.0）：Rust 单元测试 **153 通过 / 15 ignored**（新增 actions 7、Bridge 动作 API/聊天 2、ui_prefs 2、autostart 1、update 2；保留 v2.6.0 的启动分流 3 项、hint 1 项、v2.5.0 的服务生命周期 1 项与 v2.4.0 的 GDI/ICO 守卫），集成 `companion_wire` 1 项、`native_runtime` 3 项通过；Node 单元 96/96、AI 37/37、主 E2E 21/21、AI E2E 2/2；最终 `npm run verify` 的完整日志、安装版大小、PE 属性与本机 WE 同步结果见 [07](07-verification.md) 的 v3.0.0 小节。
 
-本机 GUI 验证使用 **zero-argument** 启动 Medium Integrity debug 副本（cwd 为临时目录、`LOCALAPPDATA` 指向一个没有全局 hint 的临时目录、仅 exe 同目录有 `project-root.txt`），在 27990/27991 动态端口确认了 16 项检查全部通过：无参数会打开 Companion Center、提示文件能定位项目根、只有一个 `clt-backend.exe` 且两个端口由同一 PID 监听、`/api/assistant` 返回 `voiceReady=true`/`hotkeyRegistered=true`、关闭窗口只隐藏且托盘左键消息可重开、点击“重启服务”约 226 ms 完成并保持 PID、外部占用 27990 时显示 `OFFLINE` 且禁用 AI 控制台按钮、释放后重启恢复、点击“退出伴侣”后进程与端口全部释放。release 另行验证：PE 子系统为 GUI（2）、文件/产品版本 2.6.0、`--version`/`--help`/`--once` 通过管道输出正确、FileVersionInfo 正确。正式 release 的 UAC 同意框、真实桌面托盘点击与桌面双击体验仍需按 [09 §7](09-rust-backend-migration.md#7-仍需人工或环境相关确认的项目) 人工确认。
+本机 GUI 验证（v3.0.0）使用 **zero-argument** 启动 Medium Integrity debug 副本，cwd/`LOCALAPPDATA`/`APPDATA`/`CLT_UI_CONFIG`/`CLT_ACTIONS_CONFIG` 均指向隔离临时目录，仅 exe 同目录有 `project-root.txt`；在已有正式伴侣运行时使用独立端口/互斥量，不触碰旧 PID 或其窗口。**34 项检查通过**：no-arg 打开 Companion Center 与 tray host、hint 定位、单一测试进程持有两个端口、`/api/assistant` 可达、（无基线时）语音就绪/热键已注册、动作 API 启用且 `nativeConfirmation=true`（非 dry-run）、**真实原生确认框出现并点击“否”后动作取消且审计 source/kind/cancelled 正确**、7 个按钮（含动作中心/迷你 HUD）与动作按钮启用、Mini HUD 的 `CltMiniHud` 类/380×92/顶层+穿透+分层+工具窗样式、显示/隐藏与 `miniHud` 偏好持久化、关闭只隐藏、Mini HUD 在主窗口隐藏与服务离线时仍按偏好显示、托盘左键重开、点击“重启服务”约 0.2–0.4 秒内完成并保持 PID（最终复跑 439 ms）、端口冲突 OFFLINE/恢复、退出后测试进程/端口/Mini HUD 全部清理。release 另行验证：PE 子系统为 GUI（2）、FileVersion/ProductVersion 3.0.0、安装版 6,828,032 bytes、`--version`/`--help`/`--once` 通过管道、`--check-update` 显式访问 GitHub Releases API（当前仓库尚无已发布 Release，输出“未找到”并退出 0）、桌面/开始菜单/卸载快捷方式与卸载脚本、旧 2.6.0 进程仍在运行时安装器改名替换稳定路径且旧 PID 全程未被结束。正式 release 的 UAC 同意框、真实鼠标托盘点击、真实登录计划任务与高 DPI/多显示器观感仍需按 [09 §7](09-rust-backend-migration.md#7-仍需人工或环境相关确认的项目) 与 [14](14-native-hud-and-desktop.md) 人工确认。

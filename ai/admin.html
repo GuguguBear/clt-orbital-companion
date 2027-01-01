@@ -215,7 +215,10 @@
             <p class="eyebrow">DIALOGUE <span>// 03</span></p>
             <h2 id="chatTitle">实时对话</h2>
           </div>
-          <button id="newChatButton" class="btn small ghost" type="button">新对话</button>
+          <div class="chat-head-actions">
+            <button id="actionsToggle" class="btn small ghost" type="button" aria-haspopup="dialog" aria-controls="actionsOverlay">动作中心</button>
+            <button id="newChatButton" class="btn small ghost" type="button">新对话</button>
+          </div>
         </header>
 
         <div class="active-strip">
@@ -361,6 +364,122 @@
       </section>
     </section>
   </main>
+
+  <div id="actionsOverlay" class="actions-overlay" hidden>
+    <section class="actions-dialog" role="dialog" aria-modal="true" aria-labelledby="actionsTitle">
+      <header class="panel-head compact actions-head">
+        <div>
+          <p class="eyebrow">ACTIONS <span>// 04</span></p>
+          <h2 id="actionsTitle">动作中心</h2>
+        </div>
+        <div class="actions-head-buttons">
+          <button id="actionsReloadButton" class="btn small ghost" type="button">重新加载配置</button>
+          <button id="actionsCloseButton" class="btn small ghost" type="button">关闭</button>
+        </div>
+      </header>
+      <p id="actionsNotice" class="notice actions-notice" role="status" hidden></p>
+      <div id="actionsDisabled" class="actions-disabled" hidden></div>
+      <div id="actionsBody" class="actions-body">
+        <div class="actions-intro">
+          <p>这里的动作由本机 Rust 引擎执行。每次点击或语音命令都会弹出 <b>Windows 原生确认框</b>；确认前不会执行。所有结果写入本地审计日志，不发送给云端。</p>
+          <span id="actionsDryRun" class="tag warn" hidden>DRY RUN · 演练模式</span>
+        </div>
+
+        <div id="actionsGroups" class="actions-groups">
+          <section class="action-card">
+            <span class="summary-label">VOLUME</span>
+            <div class="action-inline">
+              <input id="actionsVolume" type="range" min="0" max="100" step="1" value="50" aria-label="系统音量">
+              <span id="actionsVolumeValue" class="action-value">50%</span>
+              <button id="actionsVolumeApply" class="btn small" type="button" data-action="setVolume">应用音量</button>
+            </div>
+          </section>
+          <section class="action-card">
+            <span class="summary-label">AUDIO</span>
+            <div class="action-row">
+              <button id="actionsMute" class="btn small" type="button" data-action="setMute:true">静音</button>
+              <button id="actionsUnmute" class="btn small ghost" type="button" data-action="setMute:false">取消静音</button>
+              <button id="actionsToggleMute" class="btn small ghost" type="button" data-action="toggleMute">切换静音</button>
+            </div>
+          </section>
+          <section class="action-card">
+            <span class="summary-label">POWER</span>
+            <div class="action-inline">
+              <select id="actionsPowerPlan" aria-label="电源计划">
+                <option value="powerSaver">节能</option>
+                <option value="balanced">平衡</option>
+                <option value="highPerformance">高性能</option>
+              </select>
+              <button id="actionsPowerApply" class="btn small" type="button">切换电源计划</button>
+            </div>
+          </section>
+          <section class="action-card">
+            <span class="summary-label">MEDIA</span>
+            <div class="action-row">
+              <button class="btn small ghost" type="button" data-action="media" data-key="prev">上一首</button>
+              <button class="btn small ghost" type="button" data-action="media" data-key="playpause">播放 / 暂停</button>
+              <button class="btn small ghost" type="button" data-action="media" data-key="next">下一首</button>
+            </div>
+          </section>
+          <section class="action-card">
+            <span class="summary-label">WINDOWS</span>
+            <div class="action-inline">
+              <select id="actionsSettingsPage" aria-label="Windows 设置页面">
+                <option value="notifications">通知 / 勿扰设置</option>
+                <option value="sound">声音设置</option>
+                <option value="power">电源设置</option>
+                <option value="bluetooth">蓝牙设置</option>
+                <option value="startup">启动项设置</option>
+                <option value="storage">存储设置</option>
+                <option value="network">网络设置</option>
+                <option value="display">显示设置</option>
+              </select>
+              <button id="actionsSettingsApply" class="btn small ghost" type="button">打开设置</button>
+              <button id="actionsLock" class="btn small danger" type="button" data-action="lock">锁定工作站</button>
+            </div>
+          </section>
+          <section class="action-card action-card-wide">
+            <span class="summary-label">OPEN URL</span>
+            <div class="action-inline">
+              <input id="actionsUrl" type="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://example.com">
+              <button id="actionsUrlApply" class="btn small" type="button">打开网址</button>
+            </div>
+          </section>
+        </div>
+
+        <section class="actions-section">
+          <h3><span>01</span> 已批准应用 <em>ALLOWLIST</em></h3>
+          <div id="actionsApps" class="action-row actions-apps"></div>
+          <p class="field-hint">只列出本机 <code>actions.json</code> 里的应用；应用和脚本的白名单不能通过 API 或 AI 添加。</p>
+        </section>
+        <section class="actions-section">
+          <h3><span>02</span> 已批准脚本 <em>CONFIRMED SCRIPTS</em></h3>
+          <div id="actionsScripts" class="action-row actions-scripts"></div>
+          <p id="actionsScriptsHint" class="field-hint">只支持白名单中的 .ps1 / .exe；脚本会以伴侣当前的管理员权限运行，执行前需要原生确认。</p>
+        </section>
+        <section class="actions-section">
+          <h3><span>03</span> 自动化规则 <em>LOCAL RULES</em></h3>
+          <p id="actionsAutomationState" class="field-hint"></p>
+          <div id="actionsRules" class="actions-rules"></div>
+          <p class="field-hint">自动化规则只在手动编辑 <code>actions.json</code> 并同时打开 <code>automationEnabled</code> 与具体规则后运行；API、AI 与语言模型不能创建或启用规则。</p>
+        </section>
+        <section class="actions-section">
+          <h3><span>04</span> 最近动作审计 <em>AUDIT</em></h3>
+          <div id="actionsAudit" class="actions-audit"></div>
+        </section>
+        <section class="actions-section">
+          <h3><span>05</span> 语音 / 文字命令 <em>LOCAL COMMANDS</em></h3>
+          <div id="actionsCommands" class="actions-commands"></div>
+          <p class="field-hint">只有下面这类严格指令会在本地匹配，其余文本仍原样交给所选语言模型；模型本身不能执行系统动作。桌面热键语音与对话输入都走同一个确认引擎。</p>
+        </section>
+        <section class="actions-section actions-config">
+          <h3><span>06</span> 本地配置 <em>LOCAL ONLY</em></h3>
+          <p class="actions-config-path"><span>ACTION CONFIG</span><code id="actionsConfigPath"></code></p>
+          <p class="field-hint">修改配置文件后点击“重新加载配置”。配置文件损坏时保留上一次有效配置并在上方显示错误；审计日志位于同目录的 <code>actions-audit.log</code>。</p>
+        </section>
+      </div>
+    </section>
+  </div>
 
   <div id="toastHost" class="toast-host" aria-live="polite" aria-atomic="true"></div>
   <script type="module" src="/admin.js"></script>

@@ -2257,6 +2257,11 @@ class AiBridge {
     try {
       if (url.pathname === '/api/status' && method === 'GET') {
         sendJson(res, 200, this.statusPayload());
+      } else if (url.pathname === '/api/actions' && method === 'GET') {
+        // v3.0.0 native actions exist only in the Rust backend. Report that
+        // honestly so the console can show its "unsupported" state without a
+        // browser-visible 404 error on every unlock.
+        sendJson(res, 200, { ok: true, enabled: false, unsupported: true, backend: 'node-legacy' });
       } else if (url.pathname === '/api/providers' && method === 'GET') {
         sendJson(res, 200, this.providersPayload());
       } else if (url.pathname === '/api/refresh' && method === 'POST') {
@@ -2299,12 +2304,12 @@ class AiBridge {
         sendJson(res, 200, { ok: true, provider, ...this.providersPayload() });
       } else {
         const known = [
-          '/api/status', '/api/providers', '/api/refresh', '/api/active', '/api/stop',
+          '/api/status', '/api/actions', '/api/providers', '/api/refresh', '/api/active', '/api/stop',
           '/api/presence', '/api/assistant', '/api/assistant/settings', '/api/assistant/reset',
           '/api/assistant/test-speech', '/api/chat',
         ];
         if (known.includes(url.pathname)) {
-          const isGet = url.pathname === '/api/status' || url.pathname === '/api/providers' || url.pathname === '/api/assistant';
+          const isGet = url.pathname === '/api/status' || url.pathname === '/api/actions' || url.pathname === '/api/providers' || url.pathname === '/api/assistant';
           sendError(res, 405, '不支持的请求方法', { allow: isGet ? 'GET' : 'POST' });
         } else {
           sendError(res, 404, '未找到该本地 AI 接口');

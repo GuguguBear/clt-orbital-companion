@@ -1,6 +1,6 @@
 {
   "name": "clt-orbital-hud",
-  "version": "2.6.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "description": "CLT // ORBITAL — a Wallpaper Engine web wallpaper with a silver sci-fi ring HUD and original SHIPBOARD shipboard themes, optional local companion telemetry, a local multi-vendor AI Bridge, and an offline Preset Studio.",
@@ -23,6 +23,7 @@
     "rust:check": "cargo check --manifest-path rust/Cargo.toml --workspace",
     "rust:build": "cargo build --manifest-path rust/Cargo.toml --release --bin clt-backend",
     "rust:install": "node scripts/install-rust.mjs",
+    "rust:uninstall": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/uninstall-rust.ps1",
     "rust:test": "cargo test --manifest-path rust/Cargo.toml --workspace",
     "rust:e2e": "node scripts/run-rust-e2e.mjs",
     "rust:run": "cargo run --manifest-path rust/Cargo.toml --bin clt-backend --",

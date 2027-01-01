@@ -21,6 +21,7 @@ use tokio::sync::{broadcast, watch, Mutex};
 use tokio_util::sync::CancellationToken;
 
 use crate::ai_bridge;
+use crate::actions;
 use crate::cli::Cli;
 use crate::eventlog;
 use crate::media;
@@ -33,6 +34,7 @@ use crate::voice_adapter;
 
 /// Channel used to tell the launcher whether the companion port is listening.
 pub type ServiceReady = Sender<std::result::Result<(), String>>;
+pub type SnapshotFeed = Arc<StdMutex<Option<String>>>;
 
 /// Sleep in short slices so a monitor thread can react to cancellation even
 /// when its normal poll interval is several seconds. Returns `true` when the
@@ -58,7 +60,12 @@ pub fn wait_for_stop(stop: &CancellationToken, duration: Duration) -> bool {
 /// Run the native companion service until `stop` is cancelled or a fatal
 /// startup/runtime error occurs. This is the previous `main` service body,
 /// now shared by the CLI and the tray host's in-process service thread.
-pub async fn run(mut cli: Cli, stop: CancellationToken, ready: Option<ServiceReady>) -> Result<()> {
+pub async fn run(
+    mut cli: Cli,
+    stop: CancellationToken,
+    ready: Option<ServiceReady>,
+    snapshot_feed: Option<SnapshotFeed>,
+) -> Result<()> {
     let token = cli.effective_token()?;
     if cli.notifications {
         tracing::info!("Windows toast notifications enabled (availability is reported dynamically)");
@@ -68,7 +75,12 @@ pub async fn run(mut cli: Cli, stop: CancellationToken, ready: Option<ServiceRea
     }
 
     let (latest_tx, _latest_rx) = watch::channel::<Option<String>>(None);
+    let snapshot_feed = snapshot_feed.unwrap_or_default();
+    let rule_feed = latest_tx.subscribe();
     let (events_tx, _events_rx) = broadcast::channel(64);
+    let action_engine = cli
+        .allow_actions
+        .then(|| actions::ActionEngine::new(cli.actions_config.clone(), cli.dry_run_controls));
 
     // Start the optional AI Bridge before the companion state so its port can
     // be advertised honestly in the HUD hello. A bridge failure must not take
@@ -104,6 +116,7 @@ pub async fn run(mut cli: Cli, stop: CancellationToken, ready: Option<ServiceRea
                         voice,
                         voice_events,
                         get_desktop_snapshot: Some(snapshot_source),
+                        actions: action_engine.clone(),
                         ..Default::default()
                     };
                     match ai_bridge::start_ai_bridge(options).await {
@@ -140,6 +153,7 @@ pub async fn run(mut cli: Cli, stop: CancellationToken, ready: Option<ServiceRea
         local_events_test: cli.local_events_test,
         local_events_live: cli.local_events,
         ai_bridge_port: bridge_port,
+        actions_enabled: action_engine.is_some(),
     };
     let nexttrace_bin = nexttrace::locate_binary(cli.nexttrace_bin.as_deref());
     let state = Arc::new(server::CompanionState {
@@ -163,6 +177,7 @@ pub async fn run(mut cli: Cli, stop: CancellationToken, ready: Option<ServiceRea
         event_log_ready: AtomicBool::new(false),
         hello_generation: watch::channel(0).0,
         stop: stop.clone(),
+        snapshot_feed: snapshot_feed.clone(),
     });
 
     let mut monitors = Vec::new();
@@ -182,6 +197,9 @@ pub async fn run(mut cli: Cli, stop: CancellationToken, ready: Option<ServiceRea
         cli.latency_host.clone(),
         stop.clone(),
     ));
+    if let Some(engine) = &action_engine {
+        monitors.push(engine.rule_monitor(rule_feed, stop.clone()));
+    }
 
     tracing::info!(version = version::APP_VERSION, port = cli.port, "clt-backend starting");
     let result = server::run(cli.port, state.clone(), stop.clone(), ready).await;
@@ -206,6 +224,7 @@ pub struct ServiceHandle {
     stop: CancellationToken,
     thread: Option<std::thread::JoinHandle<()>>,
     error: Arc<StdMutex<Option<String>>>,
+    snapshot_feed: SnapshotFeed,
 }
 
 impl ServiceHandle {
@@ -217,6 +236,8 @@ impl ServiceHandle {
         let stop_thread = stop.clone();
         let error: Arc<StdMutex<Option<String>>> = Arc::new(StdMutex::new(None));
         let error_thread = error.clone();
+        let snapshot_feed: SnapshotFeed = Arc::new(StdMutex::new(None));
+        let snapshot_feed_thread = snapshot_feed.clone();
         let (ready_tx, ready_rx) = mpsc::channel::<std::result::Result<(), String>>();
         let thread = std::thread::Builder::new()
             .name("clt-service".to_owned())
@@ -232,7 +253,12 @@ impl ServiceHandle {
                         return;
                     }
                 };
-                let result = runtime.block_on(run(cli, stop_thread, Some(ready_tx)));
+                let result = runtime.block_on(run(
+                    cli,
+                    stop_thread,
+                    Some(ready_tx),
+                    Some(snapshot_feed_thread),
+                ));
                 if let Err(error) = result {
                     let message = format!("{error:#}");
                     if let Ok(mut slot) = error_thread.lock() {
@@ -248,6 +274,7 @@ impl ServiceHandle {
                 stop,
                 thread: Some(thread),
                 error,
+                snapshot_feed,
             }),
             Ok(Err(message)) => {
                 stop.cancel();
@@ -283,6 +310,11 @@ impl ServiceHandle {
 
     pub fn last_error(&self) -> Option<String> {
         self.error.lock().ok().and_then(|slot| slot.clone())
+    }
+
+    /// Latest telemetry envelope for the native mini HUD (display only).
+    pub fn snapshot(&self) -> Option<String> {
+        self.snapshot_feed.lock().ok().and_then(|slot| slot.clone())
     }
 
     /// Signal shutdown without waiting (used when the whole process exits).

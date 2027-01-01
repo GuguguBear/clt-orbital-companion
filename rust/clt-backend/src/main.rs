@@ -1,9 +1,11 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod actions;
 mod ai_bridge;
 mod ai_providers;
 mod amd_temp;
 mod assistant;
+mod autostart;
 mod cli;
 mod eventlog;
 mod launcher;
@@ -20,6 +22,8 @@ mod service;
 mod telemetry;
 mod toast;
 mod token;
+mod ui_prefs;
+mod update;
 mod version;
 mod voice;
 mod voice_adapter;
@@ -46,6 +50,9 @@ async fn main() -> anyhow::Result<()> {
     }
     let mut cli = cli_from_args(raw_args);
     cli.validate().map_err(anyhow::Error::msg)?;
+    if cli.check_update {
+        return update::print_check().await;
+    }
     if cli.tray {
         // The tray host owns logging, the Win32 message loop and the
         // in-process service, so it must initialize tracing itself.
@@ -83,7 +90,7 @@ async fn main() -> anyhow::Result<()> {
             ctrl_stop.cancel();
         }
     });
-    service::run(cli, stop, None).await
+    service::run(cli, stop, None, None).await
 }
 
 /// A no-argument launch (double-click, shortcut, Explorer) is the GUI entry

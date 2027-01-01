@@ -40,7 +40,7 @@ impl MediaController {
     }
 }
 
-fn inject(action: &str) {
+pub(crate) fn inject(action: &str) {
     let Some((_, key)) = ACTIONS.iter().find(|(name, _)| *name == action) else { return };
     #[cfg(windows)]
     unsafe {
@@ -54,4 +54,3 @@ fn inject(action: &str) {
         let _ = key;
     }
 }
-
